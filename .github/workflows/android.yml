@@ -18,35 +18,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Configure stable preview signing if configured
-        shell: bash
+      - name: Configure pinned stable signing
         env:
-          KEYSTORE_B64: ${{ secrets.GRIZZLYLOG_KEYSTORE_B64 }}
-          STORE_PASSWORD: ${{ secrets.GRIZZLYLOG_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.GRIZZLYLOG_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.GRIZZLYLOG_KEY_PASSWORD }}
-          EXPECTED_SHA1: ${{ vars.GRIZZLYLOG_SIGNER_SHA1 }}
-        run: |
-          set -euo pipefail
-          if [[ -n "$KEYSTORE_B64$STORE_PASSWORD$KEY_ALIAS$KEY_PASSWORD$EXPECTED_SHA1" ]]; then
-            if [[ -z "$KEYSTORE_B64" || -z "$STORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" || -z "$EXPECTED_SHA1" ]]; then
-              echo "::error::Incomplete stable signing configuration. Refusing disposable fallback."
-              exit 1
-            fi
-            expected="$(printf '%s' "$EXPECTED_SHA1" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-            [[ "$expected" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Invalid signing fingerprint"; exit 1; }
-            umask 077
-            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/grizzlylog-signing.jks"
-            {
-              echo "GRIZZLYLOG_KEYSTORE=$RUNNER_TEMP/grizzlylog-signing.jks"
-              echo "GRIZZLYLOG_STORE_PASSWORD=$STORE_PASSWORD"
-              echo "GRIZZLYLOG_KEY_ALIAS=$KEY_ALIAS"
-              echo "GRIZZLYLOG_KEY_PASSWORD=$KEY_PASSWORD"
-              echo "GRIZZLYLOG_EXPECTED_SHA1=$expected"
-            } >> "$GITHUB_ENV"
-          else
-            echo "::warning::No stable signing secret configured; disposable debug certificate."
-          fi
+          GRIZZLYLOG_SIGNING_BUNDLE: ${{ secrets.GRIZZLYLOG_SIGNING_BUNDLE }}
+        run: python3 scripts/configure_signing.py
       - run: gradle --no-daemon :core:test :app:assembleDebug :app:lintDebug
       - name: Verify APK certificate
         shell: bash
@@ -54,18 +29,15 @@ jobs:
           set -euo pipefail
           report="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk)"
           printf '%s\n' "$report"
-          if [[ -n "${GRIZZLYLOG_EXPECTED_SHA1:-}" ]]; then
-            actual="$(printf '%s\n' "$report" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p' | tr '[:upper:]' '[:lower:]')"
-            [[ "$actual" == "$GRIZZLYLOG_EXPECTED_SHA1" ]] || { echo "::error::APK certificate differs from pinned signer"; exit 1; }
-            echo "Stable signing verified."
-          else
-            echo "::warning::Disposable debug build, not for OAuth registration or persistent user data."
-          fi
+          actual="$(printf '%s\n' "$report" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p' | tr '[:upper:]' '[:lower:]')"
+          actual256="$(printf '%s\n' "$report" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]')"
+          [[ "$actual" == "$GRIZZLYLOG_EXPECTED_SHA1" && "$actual256" == "$GRIZZLYLOG_EXPECTED_SHA256" ]] || { echo "::error::APK certificate differs from pinned signer"; exit 1; }
+          echo "Stable signing verified."
       - name: Remove private signing material
         if: always()
         run: rm -f "$RUNNER_TEMP/grizzlylog-signing.jks"
       - uses: actions/upload-artifact@v4
         with:
-          name: GrizzlyLog-debug
+          name: GrizzlyLog-stable-preview
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
