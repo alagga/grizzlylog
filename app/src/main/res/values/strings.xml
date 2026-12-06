@@ -200,4 +200,16 @@
     <string name="help_feedback">Prepare set and exercise feedback, then share each message in order and confirm sending. Missing video can be acknowledged.</string>
     <string name="help_history">Browse recorded sets by exercise or session.</string>
     <string name="refresh_plan">Refresh now</string>
+    <string name="workout_running_title">Workout running</string>
+    <string name="workout_paused">Workout paused</string>
+    <string name="workout_resume">Resume</string>
+    <string name="workout_pause">Pause</string>
+    <string name="workout_notification_channel">Active workout</string>
+    <string name="workout_notification_denied">Notifications disabled. Your workout continues; enable notifications in Android settings.</string>
+    <string name="target_field">Target: %1$s</string>
+    <string name="checklist_checked">Checked off</string>
+    <string name="unsaved_set_changes">Changes not saved</string>
+    <string name="actual_values_label">Recorded values</string>
+    <string name="suggested_values_label">Editable values – not yet recorded</string>
+    <string name="legacy_read_only">Historical layout · read only</string>
 </resources>

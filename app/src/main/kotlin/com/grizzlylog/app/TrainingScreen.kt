@@ -47,14 +47,14 @@ private fun NumericCell(value:String,onChange:(String)->Unit,label:String,target
             textStyle=MaterialTheme.typography.titleMedium.copy(color=colors.onSurface,textAlign=TextAlign.Center),
             cursorBrush=SolidColor(colors.primary),modifier=Modifier.fillMaxWidth().semantics { contentDescription=label },
             decorationBox={ inner ->
-                Box(Modifier.fillMaxWidth().heightIn(min=46.dp).background(colors.surfaceVariant,RoundedCornerShape(9.dp))
+                Box(Modifier.fillMaxWidth().heightIn(min=46.dp).background(colors.surface,RoundedCornerShape(9.dp))
                     .border(1.dp,colors.outlineVariant,RoundedCornerShape(9.dp)).padding(horizontal=3.dp,vertical=10.dp),
                     contentAlignment=Alignment.Center) {
                     if(value.isBlank()) Text("—",color=colors.onSurfaceVariant,style=MaterialTheme.typography.titleMedium)
                     inner()
                 }
             })
-        Text(target.ifBlank{"—"},style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant,textAlign=TextAlign.Center)
+        Text(if(target.isBlank()) "—" else stringResource(R.string.target_field,target),style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant,textAlign=TextAlign.Center)
     }
 }
 
@@ -95,7 +95,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     }
     if(before.isNotBlank()) Text(stringResource(R.string.previous_value,before),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(s.ambiguousReps) Text(stringResource(R.string.ambiguous_reps),color=MaterialTheme.colorScheme.tertiary,style=MaterialTheme.typography.bodySmall)
-    if(s.rawActual.isNotBlank() && s.actual==null) Text(stringResource(R.string.raw_entry,s.rawActual),style=MaterialTheme.typography.bodySmall)
+    if(s.rawActual.isNotBlank() && (s.actual==null || s.actual.rpe==null && s.rawActual.contains("@"))) Text(stringResource(R.string.raw_entry,s.rawActual),style=MaterialTheme.typography.bodySmall)
     if(shared!=null && local==null && s.actual==null) Text(stringResource(R.string.shared_weight_hint,shared),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
     if(suggested!=null && local==null && s.actual==null) Text(stringResource(R.string.suggested_kg,decimalText(suggested)),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
@@ -116,7 +116,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
         }
     }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Text(stringResource(R.string.coach_under_fields),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f))
+        Text(stringResource(if(marked) R.string.checklist_checked else if(recorded && !unchanged) R.string.unsaved_set_changes else if(recorded) R.string.actual_values_label else R.string.suggested_values_label),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f))
         TextButton(onClick={rpe=TrainingInputs.stepRpe(rpe,-1,s.target.rpe)},enabled=!saving,contentPadding=PaddingValues(horizontal=8.dp)) {
             Text("− 0,5",style=MaterialTheme.typography.labelLarge)
         }
@@ -168,9 +168,9 @@ private fun Color.luminanceCompat():Float=red*.2126f+green*.7152f+blue*.0722f
 @Composable
 fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,List<String>>,
                   persistentNotes:Map<String,PersonalNote>,changed:Boolean,saving:Boolean,
-                  onSave:(LocalSession)->Unit,onSaveResult:(LocalSession,(Boolean)->Unit)->Unit,onLink:(String)->Unit,
+                  onSave:(LocalSession)->Unit,onSaveResult:(LocalSession,(Boolean)->Unit)->Unit,onFinishResult:(LocalSession,(Boolean)->Unit)->Unit,onLink:(String)->Unit,
                   onVideo:(LocalSession,LocalSet)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
-                  onEvent:(String)->Unit,onFinished:()->Unit,modifier:Modifier=Modifier) {
+                  onEvent:(String)->Unit,onPauseToggle:()->Unit,onFinished:()->Unit,modifier:Modifier=Modifier) {
     var feedback by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var personal by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var finish by rememberSaveable(session.id) { mutableStateOf(false) }
@@ -189,13 +189,14 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(session.id,session.timing) {
         now=System.currentTimeMillis()
-        while(session.timing.running) { delay(1000);now=System.currentTimeMillis() }
+        while(session.timing.running && !session.timing.paused) { delay(1000);now=System.currentTimeMillis() }
     }
     val total=WorkoutChecklist.total(plan)
     val completed=WorkoutChecklist.done(plan,session.sets.keys,session.checkedItems)
     Column(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text(session.block+" · "+session.week,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f))
+            if(session.timing.running) TextButton(onClick=onPauseToggle,enabled=!saving) { Text(stringResource(if(session.timing.paused) R.string.workout_resume else R.string.workout_pause)) }
             TextButton(onClick={finish=true},enabled=!saving) { Text(stringResource(if(session.finished) R.string.edit_session else R.string.finish_session_short)) }
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -322,7 +323,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                 Row { TextButton(onClick={rpe=TrainingInputs.stepRpe(rpe,-1,null)}){Text("− 0,5")};TextButton(onClick={rpe=TrainingInputs.stepRpe(rpe,1,null)}){Text("+ 0,5")} }
             }
         },confirmButton={TextButton(enabled=valid&&!saving,onClick={
-            onSaveResult(session.copy(rpe=rpe,finished=true,timing=session.timing.finish(System.currentTimeMillis()))) { if(it){finish=false;onEvent("session_finished");onFinished()} }
+            onFinishResult(session.copy(rpe=rpe,finished=true,timing=session.timing.finish(System.currentTimeMillis()))) { if(it){finish=false;onEvent("session_finished");onFinished()} }
         }){Text(stringResource(R.string.save_local))}},dismissButton={TextButton(onClick={finish=false}){Text(stringResource(android.R.string.cancel))}})
     }
 }
