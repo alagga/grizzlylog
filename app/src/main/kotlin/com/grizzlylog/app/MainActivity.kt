@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private val cache by lazy { PlanCache(this) }
     private var sessions by mutableStateOf<List<LocalSession>>(emptyList())
     private var screen by mutableIntStateOf(1)
+    private var settingsSection by mutableStateOf(SettingsSection.ROOT)
     private var detailContext by mutableStateOf<String?>(null)
     private var blockPicker by mutableStateOf(false)
     private var manualBlockId:Int?=null
@@ -314,8 +315,18 @@ class MainActivity : ComponentActivity() {
             else lightColorScheme(primary=Color(0xFF765600),background=Color(0xFFF5F5F5))
         MaterialTheme(colorScheme=scheme) {
             Surface(modifier=Modifier.fillMaxSize()) {
-                BackHandler(settings || detailContext!=null || (screen==1 && workoutOpen) || screen!=1) { if(settings) settings=false else if(detailContext!=null) detailContext=null else if(screen==0 && blockPicker) blockPicker=false else if(screen==0 && chosen!=null) blockPicker=true else if(screen==1 && workoutOpen) workoutOpen=false else { screen=1;workoutOpen=false } }
-                if(settings) { SettingsView(); return@Surface }
+                val stateHolder=rememberSaveableStateHolder()
+                fun navigateUp() {
+                    when {
+                        settings -> if(settingsSection==SettingsSection.ROOT) settings=false else settingsSection=SettingsSection.ROOT
+                        detailContext!=null -> detailContext=null
+                        screen==1 && workoutOpen -> workoutOpen=false
+                        screen==0 && blockPicker -> blockPicker=false
+                        else -> { screen=1;workoutOpen=false }
+                    }
+                }
+                BackHandler(settings || detailContext!=null || (screen==1 && workoutOpen) || screen!=1) { navigateUp() }
+                if(settings) { SettingsView(::navigateUp); return@Surface }
                 val data=imported
                 val discovery=remember(data) { data?.let { GridDiscovery.discover(it.grid) } }
                 val groups=discovery?.days?.flatMap { it.weeks }?.groupBy { it.startColumn }?.values?.map { list->list.firstOrNull { it.publication==Publication.AVAILABLE } ?: list.first() }.orEmpty()
@@ -356,7 +367,6 @@ class MainActivity : ComponentActivity() {
                 val persistentNotes=remember(sessions,scope,active) {
                     (sessions.filter { scope.isNotBlank() && it.sheetScope==scope }+listOfNotNull(active)).flatMap { it.personalNotes.entries }.groupBy { it.key }.mapValues { (_,entries)->entries.maxBy { it.value.updated }.value }
                 }
-                val stateHolder=rememberSaveableStateHolder()
                 var planMenu by remember { mutableStateOf(false) }
                 var connectionDialog by remember { mutableStateOf(false) }
                 var editLink by remember { mutableStateOf("") }
@@ -381,24 +391,37 @@ class MainActivity : ComponentActivity() {
                     dismissButton={TextButton(onClick={connectionDialog=false}){Text(stringResource(android.R.string.cancel))}})
                 val changed=context!=null && plan!=null && sessions.any { it.context==context && it.fingerprint!=plan.fingerprint }
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal=14.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                        Image(painterResource(R.drawable.ic_bear),contentDescription=null,modifier=Modifier.size(42.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.app_name),style=MaterialTheme.typography.headlineSmall)
-                            if(offline) Text(stringResource(R.string.offline_plan),style=MaterialTheme.typography.labelSmall)
+                    val isWorkout=screen==1 && workoutOpen && plan!=null && active!=null && data!=null
+                    val isDetail=screen==1 && detail!=null
+                    val isBlockPicker=screen==0 && blockPicker
+                    val nested=isWorkout || isDetail || isBlockPicker
+                    val title=when {
+                        isDetail -> detail!!.plan.day.title
+                        isWorkout -> plan!!.day.title
+                        isBlockPicker -> stringResource(R.string.training_blocks)
+                        screen==0 -> chosen?.name ?: stringResource(R.string.nav_plan)
+                        screen==1 -> stringResource(R.string.nav_training)
+                        screen==2 -> stringResource(R.string.feedback)
+                        else -> stringResource(R.string.history)
+                    }
+                    GrizzlyTopBar(title,onUp=if(nested) ::navigateUp else null) {
+                        if(screen==0 && !isBlockPicker && chosen!=null) IconButton(onClick={blockPicker=true}) {
+                            Icon(painterResource(R.drawable.ic_layers),stringResource(R.string.choose_block))
                         }
-                        if(screen==0) Box {
-                            IconButton(onClick={planMenu=true}) { Icon(painterResource(R.drawable.ic_more),contentDescription=stringResource(R.string.plan_menu)) }
+                        Box {
+                            IconButton(onClick={planMenu=true}) { Icon(painterResource(R.drawable.ic_more),stringResource(R.string.more_options)) }
                             DropdownMenu(expanded=planMenu,onDismissRequest={planMenu=false}) {
-                                DropdownMenuItem(text={Text(stringResource(R.string.plan_connection))},onClick={planMenu=false;editLink=link;connectionDialog=true},enabled=!busy)
-                                DropdownMenuItem(text={Text(stringResource(R.string.refresh_plan))},onClick={planMenu=false;refresh(interactive=true)},enabled=link.isNotBlank()&&!busy)
-                                DropdownMenuItem(text={Text(stringResource(R.string.settings))},onClick={planMenu=false;settings=true})
+                                if(screen==0 || screen==1) {
+                                    DropdownMenuItem(text={Text(stringResource(R.string.plan_connection))},onClick={planMenu=false;editLink=link;connectionDialog=true},enabled=!busy)
+                                    DropdownMenuItem(text={Text(stringResource(R.string.refresh_plan))},onClick={planMenu=false;refresh(interactive=true)},enabled=link.isNotBlank()&&!busy)
+                                    HorizontalDivider()
+                                }
+                                DropdownMenuItem(text={Text(stringResource(R.string.settings))},onClick={planMenu=false;settingsSection=SettingsSection.ROOT;settings=true},
+                                    leadingIcon={Icon(painterResource(R.drawable.ic_settings),null)})
                             }
-                        } else IconButton(onClick={settings=true}) { Icon(painterResource(R.drawable.ic_settings),contentDescription=stringResource(R.string.settings)) }
+                        }
                     }
-                    }
-                    Spacer(Modifier.height(6.dp))
+                    if(offline && status==null) Text(stringResource(R.string.offline_plan),modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     status?.let { message ->
                         Text(stringResource(message),modifier=Modifier.padding(horizontal=14.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -407,17 +430,17 @@ class MainActivity : ComponentActivity() {
                     stateHolder.SaveableStateProvider(screen) {
                     when {
                         screen==1 && detail!=null -> PlanDayDetail(detail,saving||busy,running.any { it.id!=detail.session?.id },
-                            {detailContext=null},{startItem(detail)})
+                            {startItem(detail)})
                         screen==1 && workoutOpen && plan!=null && active!=null && data!=null -> WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },
                             { url->runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { toast(R.string.network_error) } },
                             ::selectVideo,{ screen=2;workoutOpen=false },::copyText,{ event->diagnostics.event(event) },
-                            {workoutOpen=false},{workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp))
+                            {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp))
                         screen==1 -> TrainingWeekScreen(chosen?.name.orEmpty(),groups,trainingColumn,weekItems,running,saving||busy,
                             {col->trainingWeek=col},
                             {item->detailContext=item.context;workoutOpen=false},
                             {screen=0},
                             {s,rpe->saveSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) {diagnostics.event("session_finished");refreshAfterWorkout()} }},
-                            Modifier.fillMaxSize(),weekStatuses,defaultWeek)
+                            Modifier.fillMaxSize(),weekStatuses)
                         screen==2 -> FeedbackScreen(feedbackSessions,saving,{ s,done->saveSession(s,done) },::selectVideo,::shareFeedback,::copyText,Modifier.fillMaxSize().padding(horizontal=12.dp))
                         screen==3 -> HistoryScreen(sessions,chosen?.name.orEmpty(),allItems,Modifier.fillMaxSize().padding(horizontal=12.dp))
                         else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
@@ -431,7 +454,6 @@ class MainActivity : ComponentActivity() {
                             if(tabs.isNotEmpty() && (blockPicker || chosen==null)) {
                                 item {
                                     Column(Modifier.padding(horizontal=12.dp)) {
-                                        Text(stringResource(R.string.choose_block),style=MaterialTheme.typography.headlineSmall)
                                         TextButton(onClick={
                                             manualBlockId=null
                                             sheetId?.let { getPreferences(MODE_PRIVATE).edit().remove(preferenceKey(it,"manual_block")).apply() }
@@ -448,20 +470,13 @@ class MainActivity : ComponentActivity() {
                                             Text(tab.name,style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
                                             if(tab.id==chosen?.id) Icon(painterResource(R.drawable.ic_done),null,tint=MaterialTheme.colorScheme.primary)
                                             if(tab.id in newBlocks) Badge()
-                                            Text("  ›",style=MaterialTheme.typography.headlineSmall)
+                                            Icon(painterResource(R.drawable.ic_chevron_right),null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }
                             } else if(data!=null && discovery!=null && chosen!=null) {
                                 item {
                                     Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
-                                        Row(verticalAlignment=Alignment.CenterVertically) {
-                                            IconButton(onClick={blockPicker=true}) {
-                                                Icon(painterResource(R.drawable.ic_back),stringResource(R.string.choose_block))
-                                            }
-                                            Text(chosen?.name.orEmpty(),style=MaterialTheme.typography.headlineMedium,modifier=Modifier.weight(1f))
-                                            IconButton(onClick={blockPicker=true}) {Icon(painterResource(R.drawable.ic_layers),stringResource(R.string.choose_block))}
-                                        }
                                         if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
                                         Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.titleMedium)
                                     }
@@ -484,7 +499,7 @@ class MainActivity : ComponentActivity() {
                     }
                     }
                     }
-                    NavigationBar(containerColor=MaterialTheme.colorScheme.surface,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)) {
+                    if(!nested) NavigationBar(containerColor=MaterialTheme.colorScheme.surface,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)) {
                         val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.history)
                         val icons=listOf(R.drawable.ic_nav_plan,R.drawable.ic_nav_training,R.drawable.ic_nav_feedback,R.drawable.ic_nav_history)
                         labels.forEachIndexed { index,id ->
@@ -507,7 +522,7 @@ class MainActivity : ComponentActivity() {
                 .onFailure { diagnostics.event("exercise_link_failed") }
         }) { Text(stringResource(R.string.open_link)) }
     }
-    @Composable private fun SettingsView() {
+    @Composable private fun SettingsView(onUp:()->Unit) {
         var capacity by remember { mutableIntStateOf(diagnostics.capacity) }
         var recording by remember { mutableStateOf(diagnostics.recording) }
         var result by remember { mutableStateOf("") }
@@ -530,16 +545,43 @@ class MainActivity : ComponentActivity() {
         }
         if(confirm==3) AlertDialog(onDismissRequest={confirm=0},title={Text(stringResource(R.string.new_recording_title))},text={Text(stringResource(R.string.new_recording_warning))},confirmButton={TextButton(onClick={diagnostics.recording(true);recording=true;confirm=0}) {Text(stringResource(R.string.start_recording))}},dismissButton={TextButton(onClick={confirm=0}) {Text(stringResource(android.R.string.cancel))}})
         if(confirm==1||confirm==2) AlertDialog(onDismissRequest={confirm=0},title={Text(stringResource(R.string.root_warning_title))},text={Text(stringResource(R.string.root_warning))},confirmButton={TextButton(onClick={val a=confirm;confirm=0;buffer(a)}){Text(stringResource(android.R.string.ok))}},dismissButton={TextButton(onClick={confirm=0}){Text(stringResource(android.R.string.cancel))}})
-        LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            item { TextButton(onClick={settings=false},enabled=!working){Text(stringResource(R.string.back))}; Text(stringResource(R.string.settings),style=MaterialTheme.typography.headlineMedium) }
-            item { Text(stringResource(R.string.diagnostics),style=MaterialTheme.typography.titleLarge); Text(stringResource(R.string.diagnostics_info)) }
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            GrizzlyTopBar(stringResource(when(settingsSection) {
+                SettingsSection.ROOT -> R.string.settings
+                SettingsSection.DIAGNOSTICS -> R.string.diagnostics
+                SettingsSection.BACKUP -> R.string.backup_title
+                SettingsSection.DEVELOPER -> R.string.developer_settings
+            }),onUp=onUp)
+            if(settingsSection==SettingsSection.ROOT) {
+                SettingsDestination(stringResource(R.string.diagnostics),stringResource(R.string.settings_diagnostics_summary)) { settingsSection=SettingsSection.DIAGNOSTICS }
+                HorizontalDivider()
+                SettingsDestination(stringResource(R.string.backup_title),stringResource(R.string.settings_backup_summary)) { settingsSection=SettingsSection.BACKUP }
+                HorizontalDivider()
+                SettingsDestination(stringResource(R.string.developer_settings),stringResource(R.string.settings_developer_summary)) { settingsSection=SettingsSection.DEVELOPER }
+            } else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                when(settingsSection) {
+                    SettingsSection.DIAGNOSTICS -> {
+                        item { Text(stringResource(R.string.diagnostics_info)) }
             item { Button(onClick={export(true)},enabled=!working,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.last_five))} }
             item { Text(stringResource(if(recording) R.string.recording_active else if(diagnostics.hasRecording) R.string.recording_available else R.string.recording_idle),style=MaterialTheme.typography.bodyMedium); Button(onClick={if(recording){diagnostics.recording(false);recording=false}else if(diagnostics.hasRecording){confirm=3}else{diagnostics.recording(true);recording=true}},enabled=!working,modifier=Modifier.fillMaxWidth()) { Text(stringResource(if(recording) R.string.stop_recording else R.string.start_recording)) } }
             item { OutlinedButton(onClick={export(false)},enabled=!working&&diagnostics.hasRecording,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.share_recording))} }
             item { Text(stringResource(R.string.app_buffer)); Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){ for(m in listOf(1,8)) FilterChip(selected=capacity==m,onClick={diagnostics.size(m);capacity=m},label={Text("$m MiB")}) } }
+                    }
+                    SettingsSection.BACKUP -> {
+                        item {
+                            Text(stringResource(R.string.backup_info))
+                            Spacer(Modifier.height(12.dp))
+                            Button(onClick={exportBackup.launch("GrizzlyLog-backup.json")},enabled=!saving,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.backup_export))}
+                            OutlinedButton(onClick={importBackup.launch(arrayOf("application/json","text/plain"))},enabled=!saving,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.backup_import))}
+                        }
+                    }
+                    SettingsSection.DEVELOPER -> {
             item { HorizontalDivider(); Text(stringResource(R.string.system_buffer),style=MaterialTheme.typography.titleMedium); OutlinedButton(onClick={buffer(0)},enabled=!working){Text(stringResource(R.string.inspect_buffer))}; OutlinedButton(onClick={confirm=1},enabled=!working){Text(stringResource(R.string.increase_buffer))}; OutlinedButton(onClick={confirm=2},enabled=!working){Text(stringResource(R.string.restore_buffer))}; if(working) LinearProgressIndicator(); if(result.isNotBlank()) Text(result) }
-            item { HorizontalDivider(); Text(stringResource(R.string.backup_title),style=MaterialTheme.typography.titleMedium);Text(stringResource(R.string.backup_info));Button(onClick={exportBackup.launch("GrizzlyLog-backup.json")},enabled=!saving){Text(stringResource(R.string.backup_export))};OutlinedButton(onClick={importBackup.launch(arrayOf("application/json","text/plain"))},enabled=!saving){Text(stringResource(R.string.backup_import))} }
-            item { HorizontalDivider(); Text(stringResource(R.string.setup_info)); Text("SHA-1: ${fingerprint()}",style=MaterialTheme.typography.labelSmall) }
+                        item { HorizontalDivider(); Text(stringResource(R.string.setup_info)); Text("SHA-1: ${fingerprint()}",style=MaterialTheme.typography.labelSmall) }
+                    }
+                    SettingsSection.ROOT -> Unit
+                }
+            }
         }
     }
 }

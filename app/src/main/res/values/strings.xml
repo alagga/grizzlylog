@@ -184,4 +184,10 @@
     <string name="feedback_waive_mark_info">The coach requested a video. Confirm that you sent this feedback without a video.</string>
     <string name="feedback_waive_share_info">The coach requested a video for this set. Do you want to share the written feedback without it?</string>
     <string name="feedback_share_without_video">Share without video</string>
+    <string name="training_blocks">Training blocks</string>
+    <string name="more_options">More options</string>
+    <string name="developer_settings">Advanced settings</string>
+    <string name="settings_diagnostics_summary">Record and share app logs</string>
+    <string name="settings_backup_summary">Export or restore local workouts</string>
+    <string name="settings_developer_summary">System log buffer and signing certificate</string>
 </resources>

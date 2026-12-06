@@ -44,7 +44,6 @@ fun FeedbackScreen(sessions:List<LocalSession>,saving:Boolean,
     val queue=session?.queue()
     LazyColumn(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
         item {
-            Text(stringResource(R.string.feedback),style=MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.feedback_intro),style=MaterialTheme.typography.bodySmall)
             if(sessions.isEmpty()) Text(stringResource(R.string.no_local_workouts))
         }

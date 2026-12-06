@@ -47,3 +47,6 @@ Supersedes nested week/day navigation in Plan. Plan ends at the selected block's
 
 ## Forgotten video exception and clean header
 Required filming is not an absolute send blocker: with recorded actuals and nonempty set feedback, show a confirmation before text-only sharing or manual sent mark. Retain the filming requirement and content-bound receipt; changing/adding media reopens the item. Missing set feedback remains blocking. Header shows GrizzlyLog only in normal state; offline/error information retained. GL-004 appearance customization deferred.
+
+## Navigation refinement
+Supersedes earlier shared brand header and active-week chip styling: small destination app bar, consistent overflow, Up on nested views, root-only bottom navigation, settings categories. Selected week alone has selection styling, independent of latest week and status. Plan block cards still show current-week outline. All existing training, feedback, diagnostics and backup data flows unchanged.

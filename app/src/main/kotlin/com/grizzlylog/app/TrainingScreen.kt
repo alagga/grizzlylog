@@ -160,7 +160,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                   persistentNotes:Map<String,PersonalNote>,changed:Boolean,saving:Boolean,
                   onSave:(LocalSession)->Unit,onSaveResult:(LocalSession,(Boolean)->Unit)->Unit,onLink:(String)->Unit,
                   onVideo:(LocalSession,LocalSet)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
-                  onEvent:(String)->Unit,onBack:()->Unit,onFinished:()->Unit,modifier:Modifier=Modifier) {
+                  onEvent:(String)->Unit,onFinished:()->Unit,modifier:Modifier=Modifier) {
     var feedback by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var personal by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var finish by rememberSaveable(session.id) { mutableStateOf(false) }
@@ -184,12 +184,8 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     val total=plan.exercises.sumOf { it.sets.size }
     val completed=plan.exercises.sumOf { e->e.sets.count { s-> session.sets.containsKey(setKey(e,s)) || s.actual!=null } }
     Column(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically) {
-            IconButton(onClick=onBack,enabled=!saving) { Icon(painterResource(R.drawable.ic_back),stringResource(R.string.back)) }
-            Text(session.block+" · "+session.week,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Text(plan.day.title,style=MaterialTheme.typography.headlineSmall,modifier=Modifier.weight(1f))
+            Text(session.block+" · "+session.week,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f))
             TextButton(onClick={finish=true},enabled=!saving) { Text(stringResource(if(session.finished) R.string.edit_session else R.string.finish_session_short)) }
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
