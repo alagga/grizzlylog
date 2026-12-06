@@ -8,3 +8,6 @@
 - Local logs and feedback must survive plan refresh, hiding or removal; immutable snapshots, no cascading deletes; explicit backup/restore.
 - No automatic WhatsApp send. Handoff is not confirmed delivery.
 - German and English resources, accessible UI, dark/light modes. No invented results or builds.
+
+- Maintain docs/HANDOFF.md after every milestone: exact branch/commit, verification, limitations, user-approved decisions, next steps. A new chat must be able to resume without relying on chat history.
+- Preserve exercise label snapshots and distinguish variant aliases from movement-family relationships and slot continuity. Never rewrite historical exercise labels or merge variant PRs.
