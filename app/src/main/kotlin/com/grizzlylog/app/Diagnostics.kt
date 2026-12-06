@@ -17,11 +17,18 @@ class Diagnostics(private val context:Context) {
     private val recorded=File(context.filesDir,"diagnostics-recorded.txt")
     val capacity:Int get()=prefs.getInt("capacity_mib",1).coerceIn(1,8)
     val recording:Boolean get()=prefs.getBoolean("recording",false)
+    val hasRecording:Boolean get()=recorded.exists() && recorded.length()>0
     @Synchronized fun size(mib:Int) { require(mib==1 || mib==8); prefs.edit().putInt("capacity_mib",mib).apply(); trim(events,capacity); trim(recorded,capacity) }
     @Synchronized fun recording(on:Boolean) {
-        if(on && !recording) recorded.delete()
-        prefs.edit().putBoolean("recording",on).apply()
-        event(if(on) "record_start" else "record_stop")
+        if(on==recording) return
+        if(on) {
+            recorded.delete()
+            check(prefs.edit().putBoolean("recording",true).commit())
+            event("record_start")
+        } else {
+            event("record_stop")
+            check(prefs.edit().putBoolean("recording",false).commit())
+        }
     }
     @Synchronized fun event(code:String,count:Int?=null) {
         require(code.matches(Regex("[a-z_]{1,60}")))

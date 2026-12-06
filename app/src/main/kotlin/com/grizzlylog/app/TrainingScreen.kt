@@ -99,8 +99,8 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
         FilledIconButton(onClick={
             val actual=candidate ?: return@FilledIconButton
             val v=LocalSet(k,e.name,s.index,e.sets.size,actual,local?.note.orEmpty(),local?.video,false)
-            onSave(session.copy(sets=session.sets+(k to v),finished=false)) { ok ->
-                if(ok) { onEvent("set_saved");if(!recorded) onRest() }
+            onSave(session.copy(sets=session.sets+(k to v))) { ok ->
+                if(ok) { onEvent("set_saved");if(!recorded && !session.finished) onRest() }
             }
         },enabled=candidate!=null&&!saving&&(!checked||local==null),
             colors=IconButtonDefaults.filledIconButtonColors(containerColor=MaterialTheme.colorScheme.primary,contentColor=MaterialTheme.colorScheme.onPrimary,
@@ -145,7 +145,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     }
     if(remove && local!=null) AlertDialog(onDismissRequest={remove=false},title={Text(stringResource(R.string.clear_local_set))},
         text={Text(stringResource(R.string.clear_local_confirm))},
-        confirmButton={TextButton(onClick={onSave(session.copy(sets=session.sets-k,finished=false)) { if(it){remove=false;onEvent("set_removed")} }},enabled=!saving) { Text(stringResource(R.string.clear_local_set)) }},
+        confirmButton={TextButton(onClick={onSave(session.copy(sets=session.sets-k)) { if(it){remove=false;onEvent("set_removed")} }},enabled=!saving) { Text(stringResource(R.string.clear_local_set)) }},
         dismissButton={TextButton(onClick={remove=false}) { Text(stringResource(android.R.string.cancel)) }})
 }
 
@@ -156,7 +156,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                   persistentNotes:Map<String,PersonalNote>,changed:Boolean,saving:Boolean,
                   onSave:(LocalSession)->Unit,onSaveResult:(LocalSession,(Boolean)->Unit)->Unit,onLink:(String)->Unit,
                   onVideo:(LocalSession,LocalSet)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
-                  onEvent:(String)->Unit,modifier:Modifier=Modifier) {
+                  onEvent:(String)->Unit,onBack:()->Unit,onFinished:()->Unit,modifier:Modifier=Modifier) {
     var feedback by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var personal by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var finish by rememberSaveable(session.id) { mutableStateOf(false) }
@@ -172,17 +172,25 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
         }
         if(deadline==0L) seconds=0
     }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(session.id,session.timing) {
+        now=System.currentTimeMillis()
+        while(session.timing.running) { delay(1000);now=System.currentTimeMillis() }
+    }
     val total=plan.exercises.sumOf { it.sets.size }
     val completed=plan.exercises.sumOf { e->e.sets.count { s-> session.sets.containsKey(setKey(e,s)) || s.actual!=null } }
     Column(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(session.block+" · "+session.week,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            TextButton(onClick=onBack,enabled=!saving) { Text(stringResource(R.string.week_overview)) }
+            Text(session.block+" · "+session.week,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text(plan.day.title,style=MaterialTheme.typography.headlineSmall,modifier=Modifier.weight(1f))
             TextButton(onClick={finish=true},enabled=!saving) { Text(stringResource(if(session.finished) R.string.edit_session else R.string.finish_session_short)) }
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text(stringResource(R.string.progress_sets,completed,total),style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f))
-            Text(stringResource(if(session.finished) R.string.finished_local else R.string.local_only),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.workout_duration,formatWorkoutTime(session.timing.elapsed(now))),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
         }
         LinearProgressIndicator(progress={if(total==0) 0f else completed.toFloat()/total},modifier=Modifier.fillMaxWidth())
         if(changed) Text(stringResource(R.string.changed_plan),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
@@ -289,7 +297,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                 Row { TextButton(onClick={rpe=TrainingInputs.stepRpe(rpe,-1,null)}){Text("− 0,5")};TextButton(onClick={rpe=TrainingInputs.stepRpe(rpe,1,null)}){Text("+ 0,5")} }
             }
         },confirmButton={TextButton(enabled=valid&&!saving,onClick={
-            onSaveResult(session.copy(rpe=rpe,finished=true)) { if(it){finish=false;onEvent("session_finished")} }
+            onSaveResult(session.copy(rpe=rpe,finished=true,timing=session.timing.finish(System.currentTimeMillis()))) { if(it){finish=false;onEvent("session_finished");onFinished()} }
         }){Text(stringResource(R.string.save_local))}},dismissButton={TextButton(onClick={finish=false}){Text(stringResource(android.R.string.cancel))}})
     }
 }
@@ -312,7 +320,8 @@ fun ArchiveScreen(sessions:List<LocalSession>,feedbackMode:Boolean,onCopy:(Strin
                 Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text(w.block+" · "+w.week,style=MaterialTheme.typography.titleMedium)
                     Text(w.day+" · "+java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(java.util.Date(w.changed)),style=MaterialTheme.typography.bodySmall)
-                    Text(stringResource(if(w.finished) R.string.finished_local else R.string.draft_local),style=MaterialTheme.typography.labelMedium)
+                    Text(stringResource(if(w.finished) R.string.finished_local else if(w.timing.running) R.string.workout_running else R.string.draft_local),style=MaterialTheme.typography.labelMedium)
+                    if(w.timing.startedAt!=null) Text(stringResource(R.string.workout_duration,formatWorkoutTime(w.timing.elapsed(System.currentTimeMillis()))),style=MaterialTheme.typography.bodyMedium)
                     if(w.rpe.isNotBlank()) Text("Session RPE: "+w.rpe)
                     Row {
                         TextButton(onClick={expanded=if(expanded==w.id) null else w.id}) { Text(stringResource(R.string.details)) }

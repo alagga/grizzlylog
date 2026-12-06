@@ -117,4 +117,22 @@
     <string name="current_feedback">Coach feedback: %1$s</string>
     <string name="backup_count">Imported %1$d new sessions; existing sessions unchanged.</string>
     <string name="clear_local_confirm">Remove this locally saved set and its feedback/video link? The sheet remains unchanged.</string>
+    <string name="week_overview">Training week</string>
+    <string name="workout_duration">Duration: %1$s</string>
+    <string name="workout_running">In progress</string>
+    <string name="week_progress">%1$d / %2$d workouts completed</string>
+    <string name="start_workout">Start workout</string>
+    <string name="resume_workout">Resume workout</string>
+    <string name="view_workout">View workout</string>
+    <string name="workout_upcoming">Upcoming</string>
+    <string name="finish_active_first">Finish the active workout first.</string>
+    <string name="detached_workout">This running workout is not in the displayed plan. Switch to its week or finish it here.</string>
+    <string name="detached_finish_info">Finish the saved workout with its current entries. Its plan is unavailable in this view.</string>
+    <string name="recording_active">Recording in progress</string>
+    <string name="recording_available">Recording available</string>
+    <string name="recording_idle">No recording yet</string>
+    <string name="start_recording">Start recording</string>
+    <string name="stop_recording">Stop recording</string>
+    <string name="new_recording_title">Start new recording?</string>
+    <string name="new_recording_warning">This replaces the previous recording. Share it first if you want to keep it.</string>
 </resources>

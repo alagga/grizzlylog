@@ -117,4 +117,22 @@
     <string name="current_feedback">Coach-Feedback: %1$s</string>
     <string name="backup_count">%1$d neue Trainings importiert; vorhandene bleiben unverändert.</string>
     <string name="clear_local_confirm">Diesen lokalen Satz samt Feedback und Videolink entfernen? Die Tabelle bleibt unverändert.</string>
+    <string name="week_overview">Trainingswoche</string>
+    <string name="workout_duration">Dauer: %1$s</string>
+    <string name="workout_running">Läuft</string>
+    <string name="week_progress">%1$d / %2$d Trainings abgeschlossen</string>
+    <string name="start_workout">Training starten</string>
+    <string name="resume_workout">Training fortsetzen</string>
+    <string name="view_workout">Training ansehen</string>
+    <string name="workout_upcoming">Anstehend</string>
+    <string name="finish_active_first">Beende zuerst das laufende Training.</string>
+    <string name="detached_workout">Dieses laufende Training gehört nicht zum angezeigten Plan. Wechsle zur passenden Woche oder beende es hier.</string>
+    <string name="detached_finish_info">Gespeichertes Training mit den vorhandenen Einträgen beenden. Sein Plan ist in dieser Ansicht nicht verfügbar.</string>
+    <string name="recording_active">Aufnahme läuft</string>
+    <string name="recording_available">Aufnahme vorhanden</string>
+    <string name="recording_idle">Noch keine Aufnahme</string>
+    <string name="start_recording">Logaufnahme starten</string>
+    <string name="stop_recording">Logaufnahme stoppen</string>
+    <string name="new_recording_title">Neue Logaufnahme starten?</string>
+    <string name="new_recording_warning">Die vorige Aufnahme wird ersetzt. Teile sie zuerst, wenn du sie behalten möchtest.</string>
 </resources>
