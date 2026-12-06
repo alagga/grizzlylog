@@ -81,3 +81,6 @@ User clarified that automatic periodic plan refresh should stay, with no manual 
 
 ## 0.2.2 build 15 manual refresh fallback
 Previous build 14 automatic-refresh commit b8606cdb10a354f5dc36df69f256a043b7088938 passed push 47700095892 and PR 47700100526. User requested restoring the menu action, not the pull gesture. Retain automatic polling; manual action bypasses cooldown and preserves workout freeze, offline cache and read-only safety. Increment versionCode to 15, retain versionName. CI/device validation pending.
+
+## Verified 0.2.2 build 15
+Feature d1f31aace562276da335935379aeb25b8b39986a passed push CI 47701808606 and PR CI 47701814386. Job 146247318596 passed core tests, assembleDebug, lintDebug and pinned APK certificate check. PR #19 merged into integration at ac9911551ce2bab6bc9d3b4eabf45dbe7c84024d. Artifact 16009533814 extracted as GrizzlyLog-0.2.2-build15.apk, 10051015 bytes, SHA-256 0dac9dbb2da42c7ec327f4bbeb1fdd71daeb3d503dbc763dd28297e603e7d86b. ZIP and APK CRC integrity and required manifest/classes entries verified. Automatic five-minute resumed-activity refresh plus manual overflow fallback, no pull gesture. Device acceptance and separate post-merge CI not independently verified at delivery. No Sheet writes or main merge.
