@@ -59,7 +59,7 @@ object Suggestions {
         if (!isAccessory || !sameExerciseContext || logged == null || current.kg != null) return null
         if (current.reps == null || current.reps != previous.reps || current.rpe == null ||
             previous.rpe == null || current.rpe.compareTo(previous.rpe) != 0) return null
-        return logged.kg.takeIf { logged.reps == current.reps }
+        return logged.kg
     }
 }
 fun SetSnapshot.caption(): String? = actual?.let {
