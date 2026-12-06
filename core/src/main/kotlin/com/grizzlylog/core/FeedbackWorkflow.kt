@@ -5,8 +5,8 @@ data class FeedbackSlot(val key:String,val exercise:String,val index:Int,val tot
                         val film:Boolean,val grouped:Boolean,val actual:Actual?=null)
 data class FeedbackEntry(val key:String,val exercise:String,val index:Int,val total:Int,val actual:Actual,
                          val note:String="",val video:String?=null)
-data class FeedbackPart(val id:String,val text:String,val video:String?=null,val missing:Boolean=false) {
-    val signature:String get()=PlanParser.digest(text.length.toString()+":"+text+"|"+video.orEmpty()+"|"+missing)
+data class FeedbackPart(val id:String,val text:String,val video:String?=null,val missing:Boolean=false,val missingVideo:Boolean=false) {
+    val signature:String get()=PlanParser.digest(text.length.toString()+":"+text+"|"+video.orEmpty()+"|"+missing+(if(missingVideo) "|video-waived" else ""))
 }
 data class FeedbackQueue(val parts:List<FeedbackPart>,val known:Boolean) {
     fun sent(part:FeedbackPart,receipts:Map<String,String>)=!part.missing && receipts[part.id]==part.signature
@@ -31,21 +31,24 @@ object FeedbackWorkflow {
             val es=source.filter { it.exercise==name }
             val groupKeys=es.filter { it.grouped && it.film }.map { it.group }.distinct()
             val chosen=groupKeys.associateWith { g->
-                es.filter { it.group==g }.mapNotNull { byKey[it.key] }.firstOrNull { !it.video.isNullOrBlank() && it.note.isNotBlank() }?.key
+                val candidates=es.filter { it.group==g }.mapNotNull { byKey[it.key] }.filter { it.note.isNotBlank() }
+                (candidates.firstOrNull { !it.video.isNullOrBlank() } ?: candidates.firstOrNull())?.key
             }
             val req=es.filter { it.film && !it.grouped }.map { it.key }.toSet()
             val optional=ordered.mapNotNull { byKey[it] }.filter { it.exercise==name && (it.note.isNotBlank() || !it.video.isNullOrBlank() || it.key in req) }
+            val requiredKeys=req+chosen.values.filterNotNull()
             val exNote=exerciseNotes[name].orEmpty()
             // Attach exercise feedback once to the first shareable set, preferentially a video.
-            val attach=optional.firstOrNull { !it.video.isNullOrBlank() && (it.key !in req || it.note.isNotBlank()) }?.key
-                ?: optional.firstOrNull { it.key !in req || (!it.video.isNullOrBlank() && it.note.isNotBlank()) }?.key
+            val attach=optional.firstOrNull { !it.video.isNullOrBlank() && (it.key !in requiredKeys || it.note.isNotBlank()) }?.key
+                ?: optional.firstOrNull { it.key !in requiredKeys || it.note.isNotBlank() }?.key
             for(key in ordered) {
                 val slot=es.firstOrNull { it.key==key }
                 val entry=byKey[key]?.takeIf { it.exercise==name }
-                if(key in req && (entry==null || entry.video.isNullOrBlank() || entry.note.isBlank())) {
+                if(key in requiredKeys && (entry==null || entry.note.isBlank())) {
                     body.add(FeedbackPart("set:"+key,name+" · "+(slot?.index ?: entry?.index ?: 1),missing=true))
                 } else if(entry!=null && (entry in optional || key in chosen.values)) {
-                    body.add(FeedbackPart("set:"+key,caption(entry,if(key==attach) exNote else ""),entry.video))
+                    body.add(FeedbackPart("set:"+key,caption(entry,if(key==attach) exNote else ""),entry.video,
+                        missingVideo=key in requiredKeys && entry.video.isNullOrBlank()))
                 }
             }
             for(g in groupKeys) if(chosen[g]==null) body.add(FeedbackPart("group:"+g,name,missing=true))

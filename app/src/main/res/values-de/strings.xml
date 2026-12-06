@@ -167,7 +167,7 @@
     <string name="feedback_no_items">Noch keine Feedbackpunkte.</string>
     <string name="feedback_step">Nachricht %1$d</string>
     <string name="feedback_shared">Als gesendet markiert</string>
-    <string name="feedback_missing_item">Pflichtvideo oder Satzfeedback fehlt.</string>
+    <string name="feedback_missing_item">Erforderliches Satzfeedback fehlt.</string>
     <string name="feedback_share_text">Text teilen</string>
     <string name="feedback_confirm_title">Nachricht gesendet?</string>
     <string name="feedback_confirm_info">Android kann die Zustellung nicht bestätigen. Markiere die Nachricht erst nach dem tatsächlichen Senden.</string>
@@ -179,4 +179,9 @@
     <string name="history_scope">Lokale Trainings und erkannte Einträge des aktuell geladenen Blocks. Ältere Blöcke nach Auswahl; keine geschätzten Daten.</string>
     <string name="history_set_count">%1$d Sätze</string>
     <string name="history_heaviest">Höchstes erfasstes Gewicht: %1$s kg</string>
+    <string name="feedback_video_missing">Angefordertes Video fehlt</string>
+    <string name="feedback_sent_without_video">Ohne Video als gesendet markiert</string>
+    <string name="feedback_waive_mark_info">Dein Coach hat ein Video angefordert. Bestätige, dass du das Feedback ohne Video gesendet hast.</string>
+    <string name="feedback_waive_share_info">Dein Coach hat für diesen Satz ein Video angefordert. Möchtest du das schriftliche Feedback trotzdem ohne Video teilen?</string>
+    <string name="feedback_share_without_video">Ohne Video teilen</string>
 </resources>

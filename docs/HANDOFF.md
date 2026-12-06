@@ -60,3 +60,6 @@ Feature e6e08c409f2381921d786edb84a5666467cc39bd passed push CI 47684303359 and 
 
 ## 0.2.2 build 11 navigation refinement
 User requested tapping Plan week to directly open Training tab for the same week, instead of duplicating the week view inside Plan. Removed redundant selectedWeek state and nested Plan day list. Handoff sets trainingWeek and screen, clears transient detail/workout presentation only; running persisted session is unchanged. Training retains explicit start and week selector; selector scrolls to selection. CI/device validation pending; no Sheets writes, no main merge.
+
+## 0.2.2 build 12 forgotten video
+Build 11 commit 610a8025a1d749933208aa2297816a51963d13b9 passed push 47694972342 and PR 47694978511, merged f9166f3688a0c705e2a8b42c3285c24479d3a44b. Build 12 removes normal preview subtitle, allows text-only required feedback after explicit missing-video confirmation (including grouped requests), binds exception to content receipt without changing old normal signatures, tests and docs. GL-004 theme customization added to backlog only. No Sheet writes. CI/device validation pending.
