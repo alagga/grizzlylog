@@ -195,8 +195,9 @@
     <string name="warmup_done">Aufwärmen erledigt</string>
     <string name="shared_weight_hint">Gemeinsames Tabellengewicht: %1$s kg (Vorschlag)</string>
     <string name="help_title">Hilfe</string>
-    <string name="help_plan">Wähle einen Block und eine Woche. Der Plan wird beim Öffnen und während der Nutzung automatisch aktualisiert.</string>
+    <string name="help_plan">Wähle einen Block und eine Woche. Der Plan wird beim Öffnen und während der Nutzung automatisch aktualisiert. Über das Menü kannst du auch sofort aktualisieren.</string>
     <string name="help_training">Öffne einen Tag, starte das Training, speichere Sätze oder hake das Aufwärmen ab. Beende mit Session-RPE. Abbrechen im Menü speichert einen Entwurf.</string>
     <string name="help_feedback">Bereite Satz- und Übungsfeedback vor, teile die Nachrichten der Reihe nach und bestätige den Versand. Fehlende Videos kannst du bestätigen.</string>
     <string name="help_history">Durchsuche aufgezeichnete Sätze nach Übung oder Training.</string>
+    <string name="refresh_plan">Jetzt aktualisieren</string>
 </resources>

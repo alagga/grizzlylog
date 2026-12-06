@@ -78,3 +78,6 @@ User screenshots show black header/settings rows against gray page. Unifies grap
 
 ## Build 14 automatic refresh follow-up
 User clarified that automatic periodic plan refresh should stay, with no manual refresh gesture/menu. Same unreleased build 14, new commit on PR #19. Restore five-minute resumed-activity polling plus initial/resume checks; stop callbacks when paused/destroyed. No closed-app scheduler or extra OAuth scope. Unchanged full imported projection and metadata skip reparsing/cache replacement; active workouts defer grid updates as before. No Sheet writes. CI/device validation pending.
+
+## 0.2.2 build 15 manual refresh fallback
+Previous build 14 automatic-refresh commit b8606cdb10a354f5dc36df69f256a043b7088938 passed push 47700095892 and PR 47700100526. User requested restoring the menu action, not the pull gesture. Retain automatic polling; manual action bypasses cooldown and preserves workout freeze, offline cache and read-only safety. Increment versionCode to 15, retain versionName. CI/device validation pending.

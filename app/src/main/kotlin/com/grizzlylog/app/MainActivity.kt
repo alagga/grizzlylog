@@ -442,6 +442,7 @@ class MainActivity : ComponentActivity() {
                             IconButton(onClick={planMenu=true}) { Icon(painterResource(R.drawable.ic_more),stringResource(R.string.more_options)) }
                             DropdownMenu(expanded=planMenu,onDismissRequest={planMenu=false}) {
                                 if(screen==0 || screen==1) {
+                                    DropdownMenuItem(text={Text(stringResource(R.string.refresh_plan))},onClick={planMenu=false;refresh(interactive=true)},enabled=link.isNotBlank()&&!busy&&!saving)
                                     DropdownMenuItem(text={Text(stringResource(R.string.plan_connection))},onClick={planMenu=false;editLink=link;connectionDialog=true},enabled=!busy)
                                     HorizontalDivider()
                                 }

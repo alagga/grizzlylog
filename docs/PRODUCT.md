@@ -55,3 +55,6 @@ Workout cancellation returns running session to a draft, resets timer, retains a
 
 ## Automatic plan refresh (supersedes pull-to-refresh)
 Read automatically on open/resume subject to a five-minute cooldown and every five minutes while the activity is resumed. No manual refresh menu item or pull gesture. No periodic OS background job while the app is closed; no new OAuth scope. Fetch tab metadata and the selected grid, compare the complete imported projection and skip parse/cache/UI replacement if unchanged. During an open/running workout defer grid replacement, still check metadata and refresh on finish/cancel if deferred. Preserve cached plan offline and allow explicit reconnection in Plan connection settings. Incoming read sync only; outgoing athlete edits remain a separate milestone.
+
+## Manual refresh fallback
+Automatic five-minute checks and initial/resume checks remain. Restore Refresh now in Plan/Training overflow; bypass the automatic cooldown, use explicit authorization recovery if needed, disable duplicate requests and defer grid replacement during an open/running workout. No pull gesture. No periodic closed-app scheduler.
