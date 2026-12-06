@@ -8,3 +8,5 @@
 - [ ] Later: exercise history, e1RM, PRs, SBD graphs, plate calculator, optional camera/warm-up.
 
 No live writes until test-copy acceptance. No main merge without approval. Current foundation is not a release.
+
+0.2.0 local preview implementation: parser, adaptive icon, local training/navigation, cached last plan, feedback and backup UI. Device acceptance, Room migration, robust history matching and sync remain outstanding. Use test copy; no write authorization requested yet.
