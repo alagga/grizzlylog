@@ -19,3 +19,9 @@ Use shared small Material TopAppBar with destination title, leading Up arrow for
 Official references: https://developer.android.com/develop/ui/compose/components/app-bars ; https://developer.android.com/develop/ui/compose/components/menu ; https://developer.android.com/design/ui/mobile/guides/layout-and-content/layout-and-nav-patterns ; https://developer.android.com/guide/navigation/principles ; https://developer.android.com/develop/ui/compose/accessibility/api-defaults .
 
 Device QA checklist: selected vs newest chip; all four root tabs; each overflow; block picker; day detail and workout Up/Back; open settings from draft and return; each settings child, recording start/stop/share, backup/restore, large font and light/dark. Actual device screenshot/TalkBack validation pending.
+
+Build 14: consistent graphite page and app-bar surfaces with explicitly controlled neutral container colors; branded root bar (bear + GrizzlyLog), child destination titles and Up retained. Settings categories use rounded inset cards with icons. Exercise cards have distinct tinted title area, outline, larger gaps and completion icon. Contextual Help in overflow instead of persistent feedback introduction. Pull-to-refresh on Plan/Training overview, no periodic polling.
+
+Automatic plan refresh supersedes the build-14 pull gesture: remove manual Refresh now and pull-to-refresh; normal automatic checks have no blocking full-screen indicator. Connection settings remain for setup/recovery. Help explains automatic refresh.
+
+Manual Refresh now is available in the Plan/Training overflow as a secondary action alongside automatic refresh. No pull gesture. Help describes both options.
