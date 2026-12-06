@@ -10,3 +10,6 @@
 No live writes until test-copy acceptance. No main merge without approval. Current foundation is not a release.
 
 0.2.0 local preview implementation: parser, adaptive icon, local training/navigation, cached last plan, feedback and backup UI. Device acceptance, Room migration, robust history matching and sync remain outstanding. Use test copy; no write authorization requested yet.
+
+## Requested feature backlog
+See [BACKLOG.md](BACKLOG.md) for tracked feature requests with stable IDs and acceptance criteria: GL-001 ongoing workout notification and pause/resume/end actions; GL-002 preferred WhatsApp coach recipient; GL-003 optional workout DND. All pending implementation.

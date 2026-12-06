@@ -1,0 +1,27 @@
+# Feature backlog
+
+This is the canonical backlog for newly requested features. Keep stable IDs, acceptance criteria, implementation status and verification evidence here. Entries are proposals until implemented and tested. Do not remove pending requests during unrelated iterations.
+
+## GL-001 — Ongoing workout notification
+- [ ] Persistent Android notification whenever a workout is started but not ended. Silent, low importance, shows current training day and elapsed active training time with a chronometer. Tapping opens the correct workout.
+- [ ] Expandable actions: Pause, Resume (depending on state), End workout. End opens the existing completion flow with mandatory Session RPE, rather than silently finishing or discarding data.
+- [ ] Persist pause/resume state and accumulated pause duration; exclude explicit pauses from measured training duration, preserve existing timing/backup compatibility. Ordinary rest periods still count.
+- [ ] Keep notification and session state coherent across backgrounding, process recreation and reopening. Remove notification only after confirmed completion or explicit cancellation. Avoid duplicate notifications/timers. Assess supported Android foreground-service/notification APIs, permissions and OS restrictions; handle denied notification permission without blocking training.
+- Acceptance: on Samsung/Android 13 and newer supported Android versions, notification appears after start, updates correctly, pause freezes elapsed time, resume continues it, end requests Session RPE, and completion removes notification. Test process recreation, notification denial and stale action/session IDs.
+- Priority: high (prevents forgotten training completion).
+
+## GL-002 — Preferred WhatsApp coach recipient
+- [ ] Optional settings entry to choose/save a preferred coach recipient (or phone number) for feedback and video handoff. Preserve current captions and explicit user-controlled send.
+- [ ] Investigate documented WhatsApp/Android sharing mechanisms for prefilling a specific chat, separately for text and video with caption, including WhatsApp Business if feasible. Do not assume recipient targeting is supported for media.
+- [ ] If reliable direct recipient selection is unavailable, retain normal share chooser and offer a supported text-to-chat shortcut where possible. No unofficial automation, accessibility-based clicking, silent send or claimed delivery. Never log recipient/contact details; allow changing/removing preference.
+- Acceptance: chosen coach opens/preselects where supported, correct content/caption, user confirms send, fallback works on unsupported installs, no wrong-recipient delivery.
+- Priority: normal; feasibility investigation required.
+
+## GL-003 — Optional Do Not Disturb during workout
+- [ ] Settings toggle, off by default, to enable Android Do Not Disturb automatically at explicit workout start. Request notification-policy access only when enabled.
+- [ ] Use a supported app-owned DND rule or compatible policy API as appropriate for Android version; preserve prior system/user state and avoid overwriting manual changes or unrelated rules. End/cancel releases only this app's change. Explicit pauses keep DND active by default unless user configures otherwise later.
+- [ ] Handle permission revoked/denied, process recreation, device reboot and abandoned sessions safely. Never block training or leave DND enabled indefinitely because of app failure; provide clear recovery and visible status.
+- Acceptance: opt-in starts DND with workout, completion restores prior behavior, pre-existing DND remains intact, manual user override and permission denial work, no unrelated notification policy changes.
+- Priority: normal.
+
+Added 2026-12-06 at user request. All three are TODO only; build 9 does not implement these features.
