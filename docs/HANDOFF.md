@@ -63,3 +63,6 @@ User requested tapping Plan week to directly open Training tab for the same week
 
 ## 0.2.2 build 12 forgotten video
 Build 11 commit 610a8025a1d749933208aa2297816a51963d13b9 passed push 47694972342 and PR 47694978511, merged f9166f3688a0c705e2a8b42c3285c24479d3a44b. Build 12 removes normal preview subtitle, allows text-only required feedback after explicit missing-video confirmation (including grouped requests), binds exception to content receipt without changing old normal signatures, tests and docs. GL-004 theme customization added to backlog only. No Sheet writes. CI/device validation pending.
+
+## Verified 0.2.2 build 12
+Feature 4fe6af34fb5e0a38269f1045a9ab16883baf5dea passed push CI 47695967645 and PR CI 47695974279. Job 146228896323 passed core tests, assembleDebug, lintDebug and pinned APK certificate verification. PR #17 merged into integration at 076b341dd9050f989db77f9b0158470e3cdf1073. Artifact 16007167623 extracted as GrizzlyLog-0.2.2-build12.apk, 10009156 bytes, SHA-256 e1a671811a9035742e1416afc62ddc2d9ea73cbc360075698edf07fd82a3a75a. Archive and APK CRC and required entries checked. Device acceptance and separate post-merge CI not independently verified at delivery. GL-004 appearance customization remains deferred. No Sheet writes or main merge.
