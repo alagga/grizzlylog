@@ -1,0 +1,10 @@
+# Roadmap
+- [x] Concept approved and requirements recorded.
+- [ ] 0.1.0: domain codec (first implementation), grid parser with synthetic fixtures, read-only OAuth import, hidden rows, day/week release detection, ambiguous mapping diagnostics. Acceptance: compare real plan read-only and no writes.
+- [ ] 0.2.0: native plan/training UI, previous-week matching and suggestions, Room persistence, mandatory session RPE, rest timer. Acceptance: offline restart and local history tests.
+- [ ] 0.3.0: safe synchronization against disposable copy, conflicts, retry/recovery, backup/restore. Acceptance: no changes outside explicit allowlist; hidden/moved/changed cells blocked.
+- [ ] 0.4.0: day feedback packet, videos, captions, share flow, archive and backup. Acceptance: notes survive refresh and process restart; test WhatsApp caption on actual phone.
+- [ ] 0.5.0: stable beta, integration tests, APK, user acceptance.
+- [ ] Later: exercise history, e1RM, PRs, SBD graphs, plate calculator, optional camera/warm-up.
+
+No live writes until test-copy acceptance. No main merge without approval. Current foundation is not a release.

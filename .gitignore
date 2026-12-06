@@ -1,0 +1,11 @@
+*.xlsx
+*.xls
+*.csv
+*.jks
+*.keystore
+*.apk
+local.properties
+.env
+.gradle/
+.idea/
+**/build/

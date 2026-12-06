@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">GrizzlyLog</string>
+    <string name="tagline">Train. Track. Get stronger.</string>
+    <string name="dev_title">Trainingsplan</string>
+    <string name="dev_body">Entwicklungsvorschau. Google Sheets ist noch nicht verbunden. Es werden keine Trainingsdaten verändert.</string>
+    <string name="status">Entwicklungsstand ohne Schreibzugriff</string>
+</resources>
