@@ -18,7 +18,36 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Configure stable preview signing if configured
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.GRIZZLYLOG_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.GRIZZLYLOG_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.GRIZZLYLOG_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.GRIZZLYLOG_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$KEYSTORE_B64" ]]; then
+            test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
+            umask 077
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/grizzlylog-signing.jks"
+            {
+              echo "GRIZZLYLOG_KEYSTORE=$RUNNER_TEMP/grizzlylog-signing.jks"
+              echo "GRIZZLYLOG_STORE_PASSWORD=$STORE_PASSWORD"
+              echo "GRIZZLYLOG_KEY_ALIAS=$KEY_ALIAS"
+              echo "GRIZZLYLOG_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::warning::No stable signing secret configured; disposable debug certificate."
+          fi
       - run: gradle --no-daemon :core:test :app:assembleDebug :app:lintDebug
+      - name: Verify APK certificate
+        shell: bash
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+      - name: Remove private signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/grizzlylog-signing.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: GrizzlyLog-debug

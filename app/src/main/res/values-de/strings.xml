@@ -19,4 +19,22 @@
     <string name="set_summary">Sätze: %1$s · Wdh: %2$s · Ziel-kg: %3$s · RPE: %4$s</string>
     <string name="actual">Ist: %1$s</string>
     <string name="film">Filmen</string>
+    <string name="settings">Einstellungen</string>
+    <string name="back">Zurück</string>
+    <string name="diagnostics">Diagnose</string>
+    <string name="diagnostics_info">Nur GrizzlyLog-Diagnoseereignisse werden erfasst. Keine Trainingsdaten, Links oder Zugangsdaten. Export nur manuell; vor dem Teilen prüfen.</string>
+    <string name="last_five">Letzte 5 Minuten teilen</string>
+    <string name="record">Diagnoseereignisse aufzeichnen</string>
+    <string name="share_recording">Aufzeichnung teilen</string>
+    <string name="app_buffer">Größe des App-Logpuffers</string>
+    <string name="system_buffer">Android-Logcat-Puffer (optional)</string>
+    <string name="inspect_buffer">Puffergrößen prüfen</string>
+    <string name="increase_buffer">Main-Puffer auf 8 MiB erhöhen (Root)</string>
+    <string name="restore_buffer">Ursprünglichen Main-Puffer wiederherstellen (Root)</string>
+    <string name="root_warning_title">Systemweite Pufferänderung</string>
+    <string name="root_warning">Benötigt Root. Ändert den Android-Main-Logcat-Puffer für alle Apps, belegt RAM und kann beim Neustart zurückgesetzt werden. Keine Änderung ohne Bestätigung. Wiederherstellung nur bei passender zuletzt gesetzter Größe.</string>
+    <string name="diagnostic_error">Diagnose fehlgeschlagen oder abgelehnt. Root-Zugriff und aktuelle Puffergröße prüfen.</string>
+    <string name="setup_info">Entwicklereinrichtung: Signatur-SHA-1</string>
+    <string name="open_link">Übungslink öffnen</string>
+    <string name="original_name">Früher erfasster Übungsname beibehalten</string>
 </resources>

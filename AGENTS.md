@@ -10,4 +10,4 @@
 - German and English resources, accessible UI, dark/light modes. No invented results or builds.
 
 - Maintain docs/HANDOFF.md after every milestone: exact branch/commit, verification, limitations, user-approved decisions, next steps. A new chat must be able to resume without relying on chat history.
-- Preserve exercise label snapshots and distinguish variant aliases from movement-family relationships and slot continuity. Never rewrite historical exercise labels or merge variant PRs.
+- Preserve completed exercise label snapshots; different variants and replacements are distinct exercises, never group in graphs or merge PRs. Coordinates are not stable identity. Maintain docs/LOGGING.md, privacy-safe diagnostics, and docs/SIGNING.md. Never commit signing material.

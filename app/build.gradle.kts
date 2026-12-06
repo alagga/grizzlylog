@@ -10,8 +10,18 @@ android {
         applicationId = "com.grizzlylog.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.1.0-import-preview"
+        versionCode = 3
+        versionName = "0.1.1-import-preview"
+    }
+    val stableStore = System.getenv("GRIZZLYLOG_KEYSTORE")
+    if (!stableStore.isNullOrBlank()) {
+        signingConfigs.create("stablePreview") {
+            storeFile = file(stableStore)
+            storePassword = requireNotNull(System.getenv("GRIZZLYLOG_STORE_PASSWORD"))
+            keyAlias = requireNotNull(System.getenv("GRIZZLYLOG_KEY_ALIAS"))
+            keyPassword = requireNotNull(System.getenv("GRIZZLYLOG_KEY_PASSWORD"))
+        }
+        buildTypes.getByName("debug").signingConfig = signingConfigs.getByName("stablePreview")
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -22,6 +32,7 @@ android {
 kotlin { jvmToolchain(17) }
 dependencies {
     implementation(project(":core"))
+    implementation("androidx.core:core-ktx:1.15.0")
     implementation("com.google.android.gms:play-services-auth:22.0.0")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
