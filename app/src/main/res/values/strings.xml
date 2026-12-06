@@ -102,4 +102,19 @@
     <string name="video_error">Video unavailable or permission denied</string>
     <string name="copied">Copied</string>
     <string name="local_save_error">Local storage error. Entry not confirmed.</string>
+    <string name="reps_short">Reps</string>
+    <string name="saved_set">Saved</string>
+    <string name="from_sheet">From sheet</string>
+    <string name="coach_under_fields">Coach targets below fields</string>
+    <string name="save_set">Save set</string>
+    <string name="finish_session_short">Finish</string>
+    <string name="sheet_notes">Sheet notes</string>
+    <string name="previous_notes">Previous week notes</string>
+    <string name="personal_notes">Personal notes</string>
+    <string name="add_note">Add note</string>
+    <string name="edit_note">Edit note</string>
+    <string name="personal_note_info">Kept for this exercise in this spreadsheet across training weeks and blocks. Not included in coach feedback. Clear the text to remove it.</string>
+    <string name="current_feedback">Coach feedback: %1$s</string>
+    <string name="backup_count">Imported %1$d new sessions; existing sessions unchanged.</string>
+    <string name="clear_local_confirm">Remove this locally saved set and its feedback/video link? The sheet remains unchanged.</string>
 </resources>

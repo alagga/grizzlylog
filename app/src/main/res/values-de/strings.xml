@@ -102,4 +102,19 @@
     <string name="video_error">Video nicht verfügbar oder Zugriff verweigert</string>
     <string name="copied">Kopiert</string>
     <string name="local_save_error">Speicherfehler. Eintrag nicht bestätigt.</string>
+    <string name="reps_short">Wdh</string>
+    <string name="saved_set">Gespeichert</string>
+    <string name="from_sheet">Aus Tabelle</string>
+    <string name="coach_under_fields">Sollwerte unter den Feldern</string>
+    <string name="save_set">Satz speichern</string>
+    <string name="finish_session_short">Abschließen</string>
+    <string name="sheet_notes">Tabellennotizen</string>
+    <string name="previous_notes">Notizen der Vorwoche</string>
+    <string name="personal_notes">Persönliche Notizen</string>
+    <string name="add_note">Notiz hinzufügen</string>
+    <string name="edit_note">Notiz bearbeiten</string>
+    <string name="personal_note_info">Bleibt für diese Übung in dieser Tabelle über Wochen und Blöcke erhalten. Wird nicht an den Coach gesendet. Zum Entfernen Text leeren.</string>
+    <string name="current_feedback">Coach-Feedback: %1$s</string>
+    <string name="backup_count">%1$d neue Trainings importiert; vorhandene bleiben unverändert.</string>
+    <string name="clear_local_confirm">Diesen lokalen Satz samt Feedback und Videolink entfernen? Die Tabelle bleibt unverändert.</string>
 </resources>

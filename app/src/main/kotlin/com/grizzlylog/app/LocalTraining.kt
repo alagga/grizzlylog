@@ -19,9 +19,14 @@ data class LocalSet(val key:String,val name:String,val number:Int,val total:Int,
             }
     }
 }
+data class PersonalNote(val text:String,val updated:Long) {
+    fun json()=JSONObject().put("text",text).put("updated",updated)
+    companion object { fun read(o:JSONObject)=PersonalNote(o.getString("text"),o.getLong("updated")).also { require(it.text.length<=10000 && it.updated>=0) } }
+}
 data class LocalSession(val id:String,val context:String,val fingerprint:String,val block:String,val week:String,val day:String,val dayNumber:Int,
     val sets:Map<String,LocalSet> = emptyMap(),val notes:String="",val exerciseNotes:Map<String,String> = emptyMap(),
-    val rpe:String="",val finished:Boolean=false,val changed:Long=System.currentTimeMillis()) {
+    val rpe:String="",val finished:Boolean=false,val changed:Long=System.currentTimeMillis(),
+    val sheetScope:String="",val personalNotes:Map<String,PersonalNote> = emptyMap()) {
     fun packet():String=buildString {
         append("Tag $dayNumber Training:")
         if(notes.isNotBlank()) append("\n").append(notes)
@@ -32,6 +37,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     fun json()=JSONObject().put("id",id).put("context",context).put("fingerprint",fingerprint).put("block",block).put("week",week)
         .put("day",day).put("dayNumber",dayNumber).put("sets",JSONArray(sets.values.map { it.json() })).put("notes",notes)
         .put("exerciseNotes",JSONObject(exerciseNotes)).put("rpe",rpe).put("finished",finished).put("changed",changed)
+        .put("sheetScope",sheetScope).put("personalNotes",JSONObject(personalNotes.mapValues { it.value.json() }))
     companion object {
         fun context(sheet:String,tab:Int,p:PlannedDay)=PlanParser.digest("$sheet|$tab|"+p.day.headerRow+"|"+p.week.startColumn)
         fun fresh(context:String,block:String,dayNumber:Int,p:PlannedDay)=LocalSession(UUID.randomUUID().toString(),context,p.fingerprint,block,p.week.label,p.day.title,dayNumber)
@@ -40,11 +46,14 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
             val sets=(0 until a.length()).map { LocalSet.read(a.getJSONObject(it)) }
             require(sets.map { it.key }.distinct().size==sets.size)
             val e=o.optJSONObject("exerciseNotes") ?: JSONObject()
+            val p=o.optJSONObject("personalNotes") ?: JSONObject()
             return LocalSession(o.getString("id"),o.getString("context"),o.getString("fingerprint"),o.getString("block"),o.getString("week"),
                 o.getString("day"),o.getInt("dayNumber"),sets.associateBy { it.key },o.optString("notes"),
-                e.keys().asSequence().associateWith { e.getString(it) },o.optString("rpe"),o.optBoolean("finished"),o.getLong("changed")).also {
+                e.keys().asSequence().associateWith { e.getString(it) },o.optString("rpe"),o.optBoolean("finished"),o.getLong("changed"),o.optString("sheetScope"),p.keys().asSequence().associateWith { PersonalNote.read(p.getJSONObject(it)) }).also {
                     require(it.id.length in 1..100 && it.dayNumber in 1..100 && it.notes.length<=20000)
                     require(it.context.matches(Regex("[0-9a-f]{64}")) && it.fingerprint.matches(Regex("[0-9a-f]{64}")))
+                    require(it.sheetScope.isBlank() || it.sheetScope.matches(Regex("[0-9a-f]{64}")))
+                    require(it.personalNotes.size<=1000 && it.personalNotes.keys.all { k->k.length in 1..1000 })
                     require(!it.finished || SessionDraft(it.id,it.dayNumber,sessionRpe=PlanParser.decimal(it.rpe)).canFinish())
                 }
         }
@@ -64,7 +73,7 @@ class LocalTraining(context:Context) {
         return updated
     }
     @Synchronized fun export():String=JSONObject().put("format","grizzlylog-v1").put("sessions",JSONArray(all().map { s ->
-        s.copy(sets=s.sets.mapValues { (_,v)->v.copy(video=null,sent=false) }).json()
+        s.copy(sets=s.sets.mapValues { (_,v)->v.copy(video=null) }).json()
     })).toString()
     @Synchronized fun restore(raw:String):Int {
         require(raw.length<=12000000)
@@ -74,7 +83,7 @@ class LocalTraining(context:Context) {
         require(rows.map { it.id }.distinct().size==rows.size)
         val edit=prefs.edit();var count=0
         for(s in rows) if(!prefs.contains(s.id)) {
-            edit.putString(s.id,s.copy(sets=s.sets.mapValues { (_,v)->v.copy(video=null,sent=false) }).json().toString());count++
+            edit.putString(s.id,s.copy(sets=s.sets.mapValues { (_,v)->v.copy(video=null) }).json().toString());count++
         }
         check(edit.commit());return count
     }

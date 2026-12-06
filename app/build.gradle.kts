@@ -10,8 +10,8 @@ android {
         applicationId = "com.grizzlylog.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.2.0-local-preview"
+        versionCode = 6
+        versionName = "0.2.1-training-preview"
     }
     val stableStore = System.getenv("GRIZZLYLOG_KEYSTORE")
     if (!stableStore.isNullOrBlank()) {

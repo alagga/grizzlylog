@@ -1,0 +1,30 @@
+package com.grizzlylog.core
+
+import java.math.BigDecimal
+
+/** Suggestions are editable initial values, not recorded performance. */
+object TrainingInputs {
+    private val number=Regex("[0-9]{1,6}(?:[.,][0-9]{1,4})?")
+    private fun numeric(s:String)=s.trim().takeIf { number.matches(it) }?.let(PlanParser::decimal)
+    fun defaultRpe(actual:Actual?,target:Prescription):BigDecimal? =
+        if(actual!=null) actual.rpe else target.rpe
+    fun stepRpe(raw:String,direction:Int,target:BigDecimal?):String {
+        require(direction==1 || direction==-1)
+        val current=numeric(raw)?.takeIf { it>=BigDecimal.ONE && it<=BigDecimal.TEN }
+        val value=if(current==null) target ?: BigDecimal("8")
+            else current.add(BigDecimal("0.5").multiply(BigDecimal(direction)))
+        return value.coerceIn(BigDecimal.ONE,BigDecimal.TEN).stripTrailingZeros().toPlainString().replace('.',',')
+    }
+    fun actual(reps:String,kg:String,rpe:String):Actual? {
+        val n=reps.toIntOrNull()?.takeIf { it in 1..1000 } ?: return null
+        val weight=numeric(kg)?.takeIf { it>=BigDecimal.ZERO && it<=BigDecimal("2000") } ?: return null
+        val intensity=if(rpe.isBlank()) null else (numeric(rpe) ?: return null)
+        return runCatching { Actual(n,weight,intensity) }.getOrNull()
+    }
+    fun notes(current:List<String>,previous:List<String>,sameExercise:Boolean):Pair<List<String>,List<String>> {
+        fun key(v:String)=v.trim().replace(Regex("\\s+")," ")
+        val now=current.filter { it.isNotBlank() }.distinctBy(::key)
+        val before=if(sameExercise) previous.filter { it.isNotBlank() }.distinctBy(::key).filter { v->now.none { key(it)==key(v) } } else emptyList()
+        return now to before
+    }
+}
