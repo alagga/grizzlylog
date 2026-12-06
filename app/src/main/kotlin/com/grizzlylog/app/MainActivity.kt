@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
         runCatching {
             contentResolver.openFileDescriptor(uri,"r")!!.close()
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("video/*").putExtra(Intent.EXTRA_STREAM,uri)
-                .putExtra(Intent.EXTRA_TEXT,s.caption()).setClipData(ClipData.newRawUri("video",uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),null))
+                .putExtra(Intent.EXTRA_TEXT,s.caption()).apply { clipData=ClipData.newRawUri("video",uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) },null))
         }.onFailure { toast(R.string.video_error) }
     }
     private val diagnostics by lazy { Diagnostics(this) }
