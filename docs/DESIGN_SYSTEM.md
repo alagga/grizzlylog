@@ -6,3 +6,5 @@ Training preview 0.2.1: fixed four-item bottom navigation with icons; compact wo
 Plan: block selector dropdown; connection hidden in overflow after initial setup; full-width descending week strip with completion check; tap day cards rather than repeated start buttons. Detail has explicit start/resume. Plan navigation badge for newly discovered blocks.
 
 Week status: green verified completed, gray unknown imported/history, orange in progress, neutral upcoming; active label independent of selected status. Same colors in Training chips and Plan week cards with day rows. Plan hierarchy block picker > weeks > days > day detail; selected block retained.
+
+Refined week strip: single-line labels, bold active/current and status-colored outline; no explicit Active text. Current plan week card has matching status border. Compact icon back/blocks control. Training and day details use back arrow. Separate Feedback list and exercise/session History. Two independent completion statuses displayed in Plan.

@@ -1,0 +1,59 @@
+package com.grizzlylog.core
+
+/** A film request on a grouped spreadsheet cell requires one chosen set, not every set. */
+data class FeedbackSlot(val key:String,val exercise:String,val index:Int,val total:Int,val group:String,
+                        val film:Boolean,val grouped:Boolean,val actual:Actual?=null)
+data class FeedbackEntry(val key:String,val exercise:String,val index:Int,val total:Int,val actual:Actual,
+                         val note:String="",val video:String?=null)
+data class FeedbackPart(val id:String,val text:String,val video:String?=null,val missing:Boolean=false) {
+    val signature:String get()=PlanParser.digest(text.length.toString()+":"+text+"|"+video.orEmpty()+"|"+missing)
+}
+data class FeedbackQueue(val parts:List<FeedbackPart>,val known:Boolean) {
+    fun sent(part:FeedbackPart,receipts:Map<String,String>)=!part.missing && receipts[part.id]==part.signature
+    fun complete(receipts:Map<String,String>)=known && parts.all { sent(it,receipts) }
+}
+object FeedbackWorkflow {
+    fun slots(plan:PlannedDay)=plan.exercises.filter { !it.warmup }.flatMap { e->
+        e.sets.map { s->FeedbackSlot(e.row.toString()+":"+s.index,e.name,s.index,e.sets.size,e.row.toString(),
+            s.film,e.layout==Layout.GROUPED,s.actual) }
+    }
+    fun caption(entry:FeedbackEntry,exerciseNote:String=""):String {
+        val head=SetSnapshot(entry.key,entry.exercise,entry.index,entry.total,Prescription(null,null,null),entry.actual,false,entry.note.trim()).caption().orEmpty().trimEnd()
+        return if(exerciseNote.isBlank()) head else head+"\n\n"+exerciseNote.trim()
+    }
+    fun queue(day:String,dayNumber:Int,slots:List<FeedbackSlot>?,entries:List<FeedbackEntry>,exerciseNotes:Map<String,String>,general:String):FeedbackQueue {
+        val source=slots.orEmpty()
+        val byKey=entries.associateBy { it.key }
+        val ordered=(source.map { it.key }+entries.map { it.key }).distinct()
+        val exercises=(source.map { it.exercise }+entries.map { it.exercise }+exerciseNotes.keys).distinct()
+        val body=mutableListOf<FeedbackPart>()
+        for(name in exercises) {
+            val es=source.filter { it.exercise==name }
+            val groupKeys=es.filter { it.grouped && it.film }.map { it.group }.distinct()
+            val chosen=groupKeys.associateWith { g->
+                es.filter { it.group==g }.mapNotNull { byKey[it.key] }.firstOrNull { !it.video.isNullOrBlank() && it.note.isNotBlank() }?.key
+            }
+            val req=es.filter { it.film && !it.grouped }.map { it.key }.toSet()
+            val optional=ordered.mapNotNull { byKey[it] }.filter { it.exercise==name && (it.note.isNotBlank() || !it.video.isNullOrBlank() || it.key in req) }
+            val exNote=exerciseNotes[name].orEmpty()
+            // Attach exercise feedback once to the first shareable set, preferentially a video.
+            val attach=optional.firstOrNull { !it.video.isNullOrBlank() && (it.key !in req || it.note.isNotBlank()) }?.key
+                ?: optional.firstOrNull { it.key !in req || (!it.video.isNullOrBlank() && it.note.isNotBlank()) }?.key
+            for(key in ordered) {
+                val slot=es.firstOrNull { it.key==key }
+                val entry=byKey[key]?.takeIf { it.exercise==name }
+                if(key in req && (entry==null || entry.video.isNullOrBlank() || entry.note.isBlank())) {
+                    body.add(FeedbackPart("set:"+key,name+" · "+(slot?.index ?: entry?.index ?: 1),missing=true))
+                } else if(entry!=null && (entry in optional || key in chosen.values)) {
+                    body.add(FeedbackPart("set:"+key,caption(entry,if(key==attach) exNote else ""),entry.video))
+                }
+            }
+            for(g in groupKeys) if(chosen[g]==null) body.add(FeedbackPart("group:"+g,name,missing=true))
+            if(exNote.isNotBlank() && attach==null) body.add(FeedbackPart("exercise:"+PlanParser.digest(name),name+": "+exNote.trim()))
+        }
+        if(general.isNotBlank()) body.add(FeedbackPart("day",general.trim()))
+        if(body.isEmpty()) return FeedbackQueue(emptyList(),slots!=null)
+        val heading=if(day.matches(Regex("(?i)^tag\\s+\\d+$"))) "$day Training:" else if(day.isNotBlank()) "$day Training:" else "Tag $dayNumber Training:"
+        return FeedbackQueue(listOf(FeedbackPart("heading",heading))+body,slots!=null)
+    }
+}

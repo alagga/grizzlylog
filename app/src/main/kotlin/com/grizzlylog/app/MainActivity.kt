@@ -1,8 +1,6 @@
 package com.grizzlylog.app
 
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -52,8 +50,7 @@ class MainActivity : ComponentActivity() {
     private var cacheReady=false
     private var resumed=false
     private var lastAttempt=0L
-    private val refreshHandler=Handler(Looper.getMainLooper())
-    private val refreshTick=object:Runnable { override fun run() { if(resumed) { refresh();refreshHandler.postDelayed(this,60_000L) } } }
+    private var deferredRefresh=false
     private data class RefreshRequest(val url:String,val id:String,val interactive:Boolean,val target:Int?,val freeze:Boolean)
     private var request:RefreshRequest?=null
     private var workoutOpen by mutableStateOf(false)
@@ -113,6 +110,24 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun selectVideo(s:LocalSession,v:LocalSet) { videoTarget=s.id to v.key;pickVideo.launch(arrayOf("video/*")) }
+    private fun shareFeedback(part:FeedbackPart):Boolean {
+        if(part.missing) return false
+        return runCatching {
+            val intent=Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT,part.text)
+            val video=part.video
+            if(video!=null) {
+                val uri=Uri.parse(video)
+                require(uri.scheme=="content")
+                contentResolver.openFileDescriptor(uri,"r")!!.close()
+                intent.type="video/*"
+                intent.putExtra(Intent.EXTRA_STREAM,uri)
+                intent.clipData=ClipData.newRawUri("video",uri)
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } else intent.type="text/plain"
+            startActivity(Intent.createChooser(intent,null))
+        }.onSuccess { diagnostics.event("feedback_share_opened") }
+            .onFailure { diagnostics.event("feedback_share_failed");toast(if(part.video!=null) R.string.video_error else R.string.feedback_share_failed) }.isSuccess
+    }
     private fun shareVideo(s:LocalSet) {
         val uri=s.video?.let(Uri::parse) ?: return
         runCatching {
@@ -187,13 +202,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumed=true
-        refreshHandler.removeCallbacks(refreshTick)
         refresh()
-        refreshHandler.postDelayed(refreshTick,60_000L)
     }
     override fun onPause() {
         resumed=false
-        refreshHandler.removeCallbacks(refreshTick)
         super.onPause()
     }
     private fun online():Boolean {
@@ -212,7 +224,7 @@ class MainActivity : ComponentActivity() {
             if(interactive) toast(R.string.finish_active_first);return
         }
         val now=SystemClock.elapsedRealtime()
-        if(!interactive && lastAttempt>0 && now-lastAttempt<5_000L) return
+        if(!interactive && lastAttempt>0 && now-lastAttempt<300_000L) return
         lastAttempt=now
         if(!online()) { offline=imported!=null;status=R.string.offline_sync;return }
         val freeze=id==sheetId && imported!=null && (workoutOpen || sessions.any { it.timing.running })
@@ -254,7 +266,7 @@ class MainActivity : ComponentActivity() {
                     runOnUiThread {
                         if(isDestroyed) return@runOnUiThread
                         updateBlockNotice(req.id,result,baseline);tabs=result;busy=false;request=null;status=null
-                        diagnostics.event("refresh_grid_deferred")
+                        deferredRefresh=true;diagnostics.event("refresh_grid_deferred")
                     }
                     return@execute
                 }
@@ -279,7 +291,7 @@ class MainActivity : ComponentActivity() {
                     sheetId=req.id;link=req.url;tabs=result;chosen=target;historicalNames=names;imported=grid
                     getPreferences(MODE_PRIVATE).edit().putString("sheet_link",link).putString(preferenceKey(req.id,"manual_block"),manualBlockId?.toString()).apply()
                     if(req.target!=null) { blockPicker=false;selectedWeek=null }
-                    busy=false;offline=false;request=null;status=null
+                    busy=false;offline=false;request=null;status=null;deferredRefresh=false
                     if(req.target!=null) acknowledgeBlocks()
                     diagnostics.event("refresh_completed")
                 }
@@ -290,7 +302,8 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun open(tab:SheetTab) { refresh(interactive=true,target=tab.id) }
-    override fun onDestroy() { refreshHandler.removeCallbacks(refreshTick);executor.shutdownNow();super.onDestroy() }
+    private fun refreshAfterWorkout() { if(deferredRefresh) { lastAttempt=0;refresh() } }
+    override fun onDestroy() { executor.shutdownNow();super.onDestroy() }
     @Suppress("DEPRECATION")
     private fun fingerprint():String = runCatching {
         val cert=packageManager.getPackageInfo(packageName,android.content.pm.PackageManager.GET_SIGNATURES).signatures!!.first().toByteArray()
@@ -316,9 +329,10 @@ class MainActivity : ComponentActivity() {
                     val sid=sheetId;val tab=chosen
                     if(sid==null || tab==null) emptyList() else allDays.map { (n,p)->
                         val ctx=LocalSession.context(sid,tab.id,p)
-                        TrainingDayItem(p,ctx,n,sessions.firstOrNull { it.context==ctx && it.fingerprint==p.fingerprint })
+                        TrainingDayItem(p,ctx,n,sessions.firstOrNull { it.context==ctx && it.fingerprint==p.fingerprint }?.withPlan(p))
                     }
                 }
+                val feedbackSessions=remember(sessions,allItems) { sessions.map { s->allItems.firstOrNull { it.session?.id==s.id }?.session ?: s } }
                 val defaultWeek=PlanSelection.newestWeek(groups)
                 val activeNumber=groups.firstOrNull { it.startColumn==defaultWeek }?.number
                 val weekStatuses=groups.associate { w->
@@ -340,7 +354,7 @@ class MainActivity : ComponentActivity() {
                 val scope=sheetId?.let(PlanParser::digest).orEmpty()
                 val saved=if(context!=null && plan!=null) sessions.firstOrNull { it.context==context && it.fingerprint==plan.fingerprint && (workoutId==null || it.id==workoutId) } else null
                 val fresh=remember(context,plan?.fingerprint) { if(context!=null && plan!=null) LocalSession.fresh(context,chosen!!.name,(discovery!!.days.indexOf(day)+1).coerceAtLeast(1),plan) else null }
-                val active=(saved ?: fresh?.takeIf { workoutId==null })?.let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it }
+                val active=(saved ?: fresh?.takeIf { workoutId==null })?.let { if(plan!=null) it.withPlan(plan) else it }?.let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it }
                 val persistentNotes=remember(sessions,scope,active) {
                     (sessions.filter { scope.isNotBlank() && it.sheetScope==scope }+listOfNotNull(active)).flatMap { it.personalNotes.entries }.groupBy { it.key }.mapValues { (_,entries)->entries.maxBy { it.value.updated }.value }
                 }
@@ -398,15 +412,16 @@ class MainActivity : ComponentActivity() {
                             {detailContext=null},{startItem(detail)})
                         screen==1 && workoutOpen && plan!=null && active!=null && data!=null -> WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },
                             { url->runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { toast(R.string.network_error) } },
-                            ::selectVideo,::shareVideo,::copyText,{ event->diagnostics.event(event) },
-                            {workoutOpen=false},{workoutOpen=false;workoutId=null;lastAttempt=0;refresh()},Modifier.fillMaxSize().padding(horizontal=12.dp))
+                            ::selectVideo,{ screen=2;workoutOpen=false },::copyText,{ event->diagnostics.event(event) },
+                            {workoutOpen=false},{workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp))
                         screen==1 -> TrainingWeekScreen(chosen?.name.orEmpty(),groups,trainingColumn,weekItems,running,saving||busy,
                             {col->trainingWeek=col},
                             {item->detailContext=item.context;workoutOpen=false},
                             {screen=0},
-                            {s,rpe->saveSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) {diagnostics.event("session_finished");lastAttempt=0;refresh()} }},
+                            {s,rpe->saveSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) {diagnostics.event("session_finished");refreshAfterWorkout()} }},
                             Modifier.fillMaxSize(),weekStatuses,defaultWeek)
-                        screen==2 || screen==3 -> ArchiveScreen(sessions,screen==2,::copyText,::shareVideo,{ s->saveSession(s) },saving,Modifier.fillMaxSize().padding(horizontal=12.dp))
+                        screen==2 -> FeedbackScreen(feedbackSessions,saving,{ s,done->saveSession(s,done) },::selectVideo,::shareFeedback,::copyText,Modifier.fillMaxSize().padding(horizontal=12.dp))
+                        screen==3 -> HistoryScreen(sessions,chosen?.name.orEmpty(),allItems,Modifier.fillMaxSize().padding(horizontal=12.dp))
                         else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
                             if(data==null && tabs.isEmpty()) item {
                                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -442,10 +457,13 @@ class MainActivity : ComponentActivity() {
                             } else if(data!=null && discovery!=null && chosen!=null) {
                                 item {
                                     Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
-                                        TextButton(onClick={if(visibleColumn!=null) selectedWeek=null else blockPicker=true}) {
-                                            Text(stringResource(if(visibleColumn!=null) R.string.all_weeks else R.string.choose_block))
+                                        Row(verticalAlignment=Alignment.CenterVertically) {
+                                            IconButton(onClick={if(visibleColumn!=null) selectedWeek=null else blockPicker=true}) {
+                                                Icon(painterResource(R.drawable.ic_back),stringResource(if(visibleColumn!=null) R.string.all_weeks else R.string.choose_block))
+                                            }
+                                            Text(chosen?.name.orEmpty(),style=MaterialTheme.typography.headlineMedium,modifier=Modifier.weight(1f))
+                                            if(visibleColumn==null) IconButton(onClick={blockPicker=true}) {Icon(painterResource(R.drawable.ic_layers),stringResource(R.string.choose_block))}
                                         }
-                                        Text(chosen?.name.orEmpty(),style=MaterialTheme.typography.headlineMedium)
                                         if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
                                         if(visibleColumn==null) Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.titleMedium)
                                     }

@@ -27,7 +27,13 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     val sets:Map<String,LocalSet> = emptyMap(),val notes:String="",val exerciseNotes:Map<String,String> = emptyMap(),
     val rpe:String="",val finished:Boolean=false,val changed:Long=System.currentTimeMillis(),
     val sheetScope:String="",val personalNotes:Map<String,PersonalNote> = emptyMap(),
-    val timing:WorkoutTiming=WorkoutTiming()) {
+    val timing:WorkoutTiming=WorkoutTiming(),
+    val feedbackSlots:List<FeedbackSlot>?=null,val receipts:Map<String,String> = emptyMap()) {
+    fun withPlan(plan:PlannedDay)=if(feedbackSlots==null) copy(feedbackSlots=FeedbackWorkflow.slots(plan)) else this
+    fun queue()=FeedbackWorkflow.queue(day,dayNumber,feedbackSlots,sets.values.map {
+        FeedbackEntry(it.key,it.name,it.number,it.total,it.actual,it.note,it.video)
+    },exerciseNotes,notes)
+    fun feedbackComplete()=finished && queue().complete(receipts)
     fun packet():String=buildString {
         append("Tag $dayNumber Training:")
         if(notes.isNotBlank()) append("\n").append(notes)
@@ -40,22 +46,39 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
         .put("exerciseNotes",JSONObject(exerciseNotes)).put("rpe",rpe).put("finished",finished).put("changed",changed)
         .put("sheetScope",sheetScope).put("personalNotes",JSONObject(personalNotes.mapValues { it.value.json() }))
         .put("startedAt",timing.startedAt ?: JSONObject.NULL).put("endedAt",timing.endedAt ?: JSONObject.NULL)
+        .put("feedbackSlots",feedbackSlots?.let { slots->JSONArray(slots.map { s->
+            JSONObject().put("key",s.key).put("exercise",s.exercise).put("index",s.index).put("total",s.total)
+                .put("group",s.group).put("film",s.film).put("grouped",s.grouped)
+                .put("actual",s.actual?.let { EntryCodec.encode(it,Prescription(null,null,null),Layout.GROUPED) } ?: JSONObject.NULL)
+        }) } ?: JSONObject.NULL).put("receipts",JSONObject(receipts))
     companion object {
         fun context(sheet:String,tab:Int,p:PlannedDay)=PlanParser.digest("$sheet|$tab|"+p.day.headerRow+"|"+p.week.startColumn)
-        fun fresh(context:String,block:String,dayNumber:Int,p:PlannedDay)=LocalSession(UUID.randomUUID().toString(),context,p.fingerprint,block,p.week.label,p.day.title,dayNumber)
+        fun fresh(context:String,block:String,dayNumber:Int,p:PlannedDay)=LocalSession(UUID.randomUUID().toString(),context,p.fingerprint,block,p.week.label,p.day.title,dayNumber,feedbackSlots=FeedbackWorkflow.slots(p))
         fun read(o:JSONObject):LocalSession {
             val a=o.getJSONArray("sets");require(a.length()<=1000)
             val sets=(0 until a.length()).map { LocalSet.read(a.getJSONObject(it)) }
             require(sets.map { it.key }.distinct().size==sets.size)
             val e=o.optJSONObject("exerciseNotes") ?: JSONObject()
             val p=o.optJSONObject("personalNotes") ?: JSONObject()
+            val receipts=o.optJSONObject("receipts") ?: JSONObject()
+            val slots=o.optJSONArray("feedbackSlots")?.let { arr->
+                require(arr.length()<=1000)
+                (0 until arr.length()).map { i->
+                    val s=arr.getJSONObject(i)
+                    FeedbackSlot(s.getString("key"),s.getString("exercise"),s.getInt("index"),s.getInt("total"),s.getString("group"),
+                        s.getBoolean("film"),s.getBoolean("grouped"),if(s.isNull("actual")) null else requireNotNull(EntryCodec.decode(s.getString("actual"),null,Layout.GROUPED))).also {
+                        require(it.key.length<=160 && it.exercise.isNotBlank() && it.index in 1..it.total && it.total<=100)
+                    }
+                }.also { require(it.map { s->s.key }.distinct().size==it.size) }
+            }
             return LocalSession(o.getString("id"),o.getString("context"),o.getString("fingerprint"),o.getString("block"),o.getString("week"),
                 o.getString("day"),o.getInt("dayNumber"),sets.associateBy { it.key },o.optString("notes"),
                 e.keys().asSequence().associateWith { e.getString(it) },o.optString("rpe"),o.optBoolean("finished"),o.getLong("changed"),o.optString("sheetScope"),p.keys().asSequence().associateWith { PersonalNote.read(p.getJSONObject(it)) },
-                WorkoutTiming(o.optLong("startedAt",0).takeIf { it>0 },o.optLong("endedAt",0).takeIf { it>0 })).also {
+                WorkoutTiming(o.optLong("startedAt",0).takeIf { it>0 },o.optLong("endedAt",0).takeIf { it>0 }),slots,receipts.keys().asSequence().associateWith { receipts.getString(it) }).also {
                     require(it.id.length in 1..100 && it.dayNumber in 1..100 && it.notes.length<=20000)
                     require(it.context.matches(Regex("[0-9a-f]{64}")) && it.fingerprint.matches(Regex("[0-9a-f]{64}")))
                     require(it.sheetScope.isBlank() || it.sheetScope.matches(Regex("[0-9a-f]{64}")))
+                    require(it.receipts.size<=3000 && it.receipts.values.all { v->v.matches(Regex("[0-9a-f]{64}")) })
                     require(it.personalNotes.size<=1000 && it.personalNotes.keys.all { k->k.length in 1..1000 })
                     require(!it.finished || !it.timing.running)
                     require(!it.finished || SessionDraft(it.id,it.dayNumber,sessionRpe=PlanParser.decimal(it.rpe)).canFinish())

@@ -1,0 +1,23 @@
+# Feedback workflow and user guide
+
+## Training versus feedback
+Training ends with Session RPE and a saved duration. Feedback may be completed on the same day or days later, without reopening or changing training time. Plan shows workout completion and separate feedback completion for each day and week. A week can be training-complete but feedback-open. No automatic sent/delivery claims.
+
+## What is required?
+A red individual set requests one video and nonempty set feedback. A red grouped accessory cell requests one chosen set of that exercise, not every set. Attach a video and write set-specific feedback for that chosen set. All other sets and exercises allow optional feedback and videos. Personal persistent exercise notes are private and are not coach feedback. A saved local session contains a snapshot of film requirements. Legacy sessions can be enriched only from an exact matching plan fingerprint; otherwise requirements are unknown, not silently assumed complete.
+
+## Sending
+In Feedback select the day. Prepare or edit each set, exercise feedback and general day feedback. Send one item at a time, in plan order:
+1. Heading: "Tag 1 Training:" or "Montag Training:" according to the day label.
+2. Each requested or optional set: video with caption, or text for sets without video. Example: "Kniebeuge Satz 2/3 5x150@8: Satzfeedback", followed by a blank line and exercise feedback. Exercise feedback attaches once to the first shareable video for that exercise, otherwise the first shareable set; if no set item exists, it is its own text message.
+3. Optional general day feedback as the last message.
+
+A required missing video or note blocks that item's send. The next unsent item is enabled in sequence. Android sharing opens the user's chosen app; user confirms sent after actual sending. A checkbox can be cleared or set manually. A changed message or attached video changes the content signature and invalidates the previous sent mark. No automatic WhatsApp send. A fully finished session with all required parts present and all current parts marked sent is feedback-complete. A finished session with known requirements and no feedback needed is complete without sending an empty heading. Unknown requirements are never green. Video files/URIs excluded from backup; restore can require reattaching videos and re-confirming media items.
+
+## FAQ
+- Can I add feedback tomorrow? Yes. Open Feedback and select the session; training timing and completion remain unchanged.
+- Forgot a video? The required item stays open; attach it to the correct set and write feedback.
+- WhatsApp failed? Uncheck the sent marker and retry.
+- Does the app know delivery status? No. A share handoff is not delivery; manually confirm.
+- Can I change exercise feedback after sharing? Yes. The affected caption becomes pending again.
+- Does feedback write to Google Sheets? No. Local preview is read-only. Safe actual-set synchronization is a separate milestone.

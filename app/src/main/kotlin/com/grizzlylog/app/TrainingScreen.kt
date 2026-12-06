@@ -118,18 +118,16 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
             Text("+ 0,5",style=MaterialTheme.typography.labelLarge)
         }
     }
+    if(s.film && e.layout!=Layout.GROUPED && (local?.note.isNullOrBlank() || local?.video==null)) Text(stringResource(R.string.feedback_missing_item),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
     if(local!=null) {
         if(local.note.isNotBlank()) Text(local.note,style=MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically) {
             TextButton(onClick={detail=true},enabled=!saving) { Text(stringResource(R.string.set_feedback)) }
             TextButton(onClick={onVideo(session,local)},enabled=!saving) { Text(stringResource(if(local.video==null) R.string.pick_video else R.string.replace_video)) }
-            if(local.video!=null) TextButton(onClick={onShare(local)},enabled=!saving) { Text(stringResource(R.string.share_video)) }
-            TextButton(onClick={onCopy(local.caption())}) { Text(stringResource(R.string.copy_caption)) }
+            TextButton(onClick={onShare(local)},enabled=!saving) { Text(stringResource(R.string.feedback_send_title)) }
+            TextButton(onClick={onCopy(session.captionFor(local))}) { Text(stringResource(R.string.copy_caption)) }
         }
-        if(local.video!=null || local.sent) Row(verticalAlignment=Alignment.CenterVertically) {
-            Checkbox(checked=local.sent,onCheckedChange={ sent->onSave(session.copy(sets=session.sets+(k to local.copy(sent=sent)))) { if(it) onEvent("video_sent_status_saved") } },enabled=!saving)
-            Text(stringResource(R.string.manually_sent),style=MaterialTheme.typography.bodySmall)
-        }
+
     }
     if(detail && local!=null) {
         var note by rememberSaveable(local.key,local.note) { mutableStateOf(local.note) }
@@ -181,7 +179,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     val completed=plan.exercises.sumOf { e->e.sets.count { s-> session.sets.containsKey(setKey(e,s)) || s.actual!=null } }
     Column(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
-            TextButton(onClick=onBack,enabled=!saving) { Text(stringResource(R.string.week_overview)) }
+            IconButton(onClick=onBack,enabled=!saving) { Icon(painterResource(R.drawable.ic_back),stringResource(R.string.back)) }
             Text(session.block+" · "+session.week,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -302,49 +300,3 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     }
 }
 
-@Composable
-fun ArchiveScreen(sessions:List<LocalSession>,feedbackMode:Boolean,onCopy:(String)->Unit,onShare:(LocalSet)->Unit,
-                  onSave:(LocalSession)->Unit,saving:Boolean,modifier:Modifier=Modifier) {
-    var expanded by remember { mutableStateOf<String?>(null) }
-    var query by remember { mutableStateOf("") }
-    val filtered=sessions.filter { w -> query.isBlank() || w.sets.values.any { it.name.contains(query,true) } || w.block.contains(query,true) }
-    LazyColumn(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)) {
-        item {
-            Text(stringResource(if(feedbackMode) R.string.feedback else R.string.history),style=MaterialTheme.typography.headlineSmall)
-            OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.search_history))},singleLine=true,modifier=Modifier.fillMaxWidth())
-            Text(stringResource(R.string.archive_info),style=MaterialTheme.typography.bodySmall)
-            if(filtered.isEmpty()) Text(stringResource(R.string.no_local_workouts))
-        }
-        items(filtered,key={it.id}) { w ->
-            Card {
-                Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Text(w.block+" · "+w.week,style=MaterialTheme.typography.titleMedium)
-                    Text(w.day+" · "+java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(java.util.Date(w.changed)),style=MaterialTheme.typography.bodySmall)
-                    Text(stringResource(if(w.finished) R.string.finished_local else if(w.timing.running) R.string.workout_running else R.string.draft_local),style=MaterialTheme.typography.labelMedium)
-                    if(w.timing.startedAt!=null) Text(stringResource(R.string.workout_duration,formatWorkoutTime(w.timing.elapsed(System.currentTimeMillis()))),style=MaterialTheme.typography.bodyMedium)
-                    if(w.rpe.isNotBlank()) Text("Session RPE: "+w.rpe)
-                    Row {
-                        TextButton(onClick={expanded=if(expanded==w.id) null else w.id}) { Text(stringResource(R.string.details)) }
-                        TextButton(onClick={onCopy(w.packet())}) { Text(stringResource(R.string.copy_packet)) }
-                    }
-                    if(expanded==w.id) {
-                        if(feedbackMode || w.notes.isNotBlank()) Text(w.packet())
-                        for(s in w.sets.values) {
-                            Text(s.name+" · "+s.number+"/"+s.total,style=MaterialTheme.typography.labelLarge)
-                            Text(s.actual.display())
-                            if(s.note.isNotBlank()) Text(s.note,style=MaterialTheme.typography.bodySmall)
-                            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                                TextButton(onClick={onCopy(s.caption())}){Text(stringResource(R.string.copy_caption))}
-                                if(s.video!=null) TextButton(onClick={onShare(s)}){Text(stringResource(R.string.share_video))}
-                            }
-                            if(s.video!=null || s.sent) Row(verticalAlignment=Alignment.CenterVertically) {
-                                Checkbox(s.sent,{onSave(w.copy(sets=w.sets+(s.key to s.copy(sent=it))))},enabled=!saving)
-                                Text(stringResource(R.string.manually_sent),style=MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
