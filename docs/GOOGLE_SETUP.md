@@ -5,3 +5,6 @@ End users simply authorize their Google account and paste a spreadsheet link. A 
 3. No web secret or access token in repository or APK. ChatGPT Drive connection is separate.
 4. Read-only preview; verify layout, hidden rows, grouped sets, exercise links and test copy before any writes.
 See SIGNING.md. Reference: https://developer.android.com/identity/authorization and https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/get.
+
+## Current setup sequence
+The user has created the Google Cloud project. Enable Google Sheets API, complete Google Auth Platform Branding, choose External audience (for a personal account), add the user's Google account as a test user, add spreadsheets.readonly under Data Access. Do not request Drive scopes. Create Android OAuth client only after obtaining the stable signing SHA-1 from scripts/setup_signing.py. This AuthorizationClient flow identifies the app by its package and certificate; no client secret or google-services.json required for this implementation. Live authentication remains unverified until the stable APK is tested. For eventual public distribution review OAuth verification requirements; testing does not establish public approval.
