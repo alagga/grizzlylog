@@ -33,7 +33,7 @@ data class TrainingDayItem(val plan:PlannedDay,val context:String,val dayNumber:
 @Composable
 fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:List<TrainingDayItem>,running:List<LocalSession>,
                        saving:Boolean,onWeek:(Int)->Unit,onOpen:(TrainingDayItem)->Unit,onPlan:()->Unit,
-                       onFinishDetached:(LocalSession,String)->Unit,modifier:Modifier=Modifier,weekStatuses:Map<Int,WeekStatus> = emptyMap(),activeWeek:Int?=null) {
+                       onFinishDetached:(LocalSession,String)->Unit,modifier:Modifier=Modifier,weekStatuses:Map<Int,WeekStatus> = emptyMap()) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var detached by remember { mutableStateOf<LocalSession?>(null) }
     LaunchedEffect(running.map { it.id }) {
@@ -43,14 +43,13 @@ fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:L
     LazyColumn(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=16.dp)) {
         item {
             Column(Modifier.padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.headlineSmall)
                 if(block.isNotBlank()) Text(block,style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 if(weeks.isEmpty()) {
                     Text(stringResource(R.string.select_day_first));TextButton(onClick=onPlan){Text(stringResource(R.string.nav_plan))}
                 }
             }
         }
-        if(weeks.isNotEmpty()) item { WeekStrip(weeks,selected,weekStatuses,activeWeek,onWeek) }
+        if(weeks.isNotEmpty()) item { WeekStrip(weeks,selected,weekStatuses,onWeek) }
         val elsewhere=running.filter { r->days.none { it.session?.id==r.id } }
         items(elsewhere,key={"running:"+it.id}) { r->
             Card(modifier=Modifier.padding(horizontal=12.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {

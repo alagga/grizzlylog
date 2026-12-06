@@ -18,6 +18,8 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.grizzlylog.core.*
 
 @Composable
@@ -37,7 +39,7 @@ fun weekStatusLabel(status:WeekStatus):Int=when(status) {
     WeekStatus.UPCOMING->R.string.week_upcoming
 }
 @Composable
-fun WeekStrip(weeks:List<WeekPreview>,selected:Int?,statuses:Map<Int,WeekStatus>,active:Int?,onWeek:(Int)->Unit) {
+fun WeekStrip(weeks:List<WeekPreview>,selected:Int?,statuses:Map<Int,WeekStatus>,onWeek:(Int)->Unit) {
     val ordered=weeks.sortedWith(compareByDescending<WeekPreview>{it.number}.thenByDescending{it.startColumn})
     val state=rememberLazyListState(initialFirstVisibleItemIndex=ordered.indexOfFirst { it.startColumn==selected }.coerceAtLeast(0))
     LaunchedEffect(selected,ordered.map { it.startColumn }) {
@@ -48,13 +50,15 @@ fun WeekStrip(weeks:List<WeekPreview>,selected:Int?,statuses:Map<Int,WeekStatus>
         items(ordered,key={it.startColumn}) { w->
             val status=statuses[w.startColumn] ?: WeekStatus.UPCOMING
             val color=weekStatusColor(status)
-            FilterChip(selected=w.startColumn==selected,onClick={onWeek(w.startColumn)},
-                label={Text(w.label,fontWeight=if(w.startColumn==active || w.startColumn==selected) FontWeight.Bold else FontWeight.Normal)},
-                border=FilterChipDefaults.filterChipBorder(enabled=true,selected=w.startColumn==selected,borderColor=if(w.startColumn==active) color else MaterialTheme.colorScheme.outlineVariant,selectedBorderColor=color,borderWidth=if(w.startColumn==active) 2.dp else 1.dp,selectedBorderWidth=if(w.startColumn==active) 2.dp else 1.dp),
+            val isSelected=w.startColumn==selected
+            val statusLabel=stringResource(weekStatusLabel(status))
+            FilterChip(selected=isSelected,onClick={onWeek(w.startColumn)},
+                label={Text(w.label,fontWeight=if(isSelected) FontWeight.Medium else FontWeight.Normal)},
+                border=FilterChipDefaults.filterChipBorder(enabled=true,selected=isSelected,borderColor=MaterialTheme.colorScheme.outlineVariant,selectedBorderColor=MaterialTheme.colorScheme.primary,borderWidth=1.dp,selectedBorderWidth=1.dp),
                 leadingIcon={ if(status==WeekStatus.COMPLETE) Icon(painterResource(R.drawable.ic_done),stringResource(weekStatusLabel(status)),Modifier.size(18.dp),tint=color)
-                    else Box(Modifier.size(9.dp).background(color,CircleShape).then(Modifier)) },
+                    else Box(Modifier.size(9.dp).background(color,CircleShape).semantics { contentDescription=statusLabel }) },
                 colors=FilterChipDefaults.filterChipColors(containerColor=if(status==WeekStatus.UPCOMING) Color.Transparent else color.copy(alpha=.10f),
-                    labelColor=color,selectedContainerColor=color.copy(alpha=.23f),selectedLabelColor=color))
+                    labelColor=MaterialTheme.colorScheme.onSurface,selectedContainerColor=MaterialTheme.colorScheme.primary.copy(alpha=.16f),selectedLabelColor=MaterialTheme.colorScheme.onSurface))
         }
     }
 }
@@ -66,7 +70,7 @@ fun WeekCard(week:WeekPreview,days:List<TrainingDayItem>,publications:List<Pair<
         Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(week.label,style=MaterialTheme.typography.titleLarge,fontWeight=if(active) FontWeight.Bold else FontWeight.Normal,modifier=Modifier.weight(1f))
-                Text("  ›",style=MaterialTheme.typography.headlineSmall)
+                Icon(painterResource(R.drawable.ic_chevron_right),null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(stringResource(weekStatusLabel(status)),color=color,style=MaterialTheme.typography.labelMedium)
             Text(stringResource(R.string.week_progress,days.count { it.complete },days.size),style=MaterialTheme.typography.bodySmall)
@@ -102,7 +106,7 @@ fun DayCard(item:TrainingDayItem,onOpen:()->Unit) {
                 if(item.complete) Icon(painterResource(R.drawable.ic_done),stringResource(R.string.finished_local),Modifier.size(21.dp),tint=weekStatusColor(WeekStatus.COMPLETE))
                 else if(item.importedFull) Text(stringResource(R.string.week_unknown),style=MaterialTheme.typography.labelSmall,color=weekStatusColor(WeekStatus.UNKNOWN))
                 else if(item.session?.timing?.running==true) Text(stringResource(R.string.workout_running),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelSmall)
-                else Text("›",style=MaterialTheme.typography.headlineSmall)
+                else Icon(painterResource(R.drawable.ic_chevron_right),null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(item.plan.exercises.filter { !it.warmup }.joinToString(" · ") { it.name },style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.progress_sets,item.recorded,item.total),style=MaterialTheme.typography.labelMedium)
@@ -112,10 +116,8 @@ fun DayCard(item:TrainingDayItem,onOpen:()->Unit) {
 }
 
 @Composable
-fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onBack:()->Unit,onStart:()->Unit,modifier:Modifier=Modifier) {
+fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onStart:()->Unit,modifier:Modifier=Modifier) {
     Column(modifier.fillMaxSize().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        IconButton(onClick=onBack){Icon(painterResource(R.drawable.ic_back),stringResource(R.string.back))}
-        Text(item.plan.day.title,style=MaterialTheme.typography.headlineMedium)
         Text(item.plan.week.label,style=MaterialTheme.typography.labelMedium)
         Text(stringResource(R.string.progress_sets,item.recorded,item.total))
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {

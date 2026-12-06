@@ -35,7 +35,6 @@ fun HistoryScreen(sessions:List<LocalSession>,block:String,days:List<TrainingDay
     val visible=grouped.entries.filter { (_,v)->v.any { it.name.contains(query,true) } }.sortedBy { it.value.first().name.lowercase() }
     LazyColumn(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)) {
         item {
-            Text(stringResource(R.string.history),style=MaterialTheme.typography.headlineSmall)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 FilterChip(mode==0,{mode=0;selected=null},{Text(stringResource(R.string.history_exercises))})
                 FilterChip(mode==1,{mode=1;selected=null},{Text(stringResource(R.string.history_sessions))})
