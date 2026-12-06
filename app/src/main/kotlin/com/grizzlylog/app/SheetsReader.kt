@@ -1,6 +1,7 @@
 package com.grizzlylog.app
 
 import com.grizzlylog.core.Grid
+import com.grizzlylog.core.ExerciseLinks
 import org.json.JSONObject
 import org.json.JSONArray
 import java.net.HttpURLConnection
@@ -8,7 +9,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 data class SheetTab(val id: Int,val name: String)
-data class ImportedGrid(val grid: Grid, val redCells: Set<Pair<Int,Int>>)
+data class ImportedGrid(val grid: Grid, val redCells: Set<Pair<Int,Int>>, val links: Map<Pair<Int,Int>,List<String>> = emptyMap())
 class SheetsFailure(val status: Int): Exception("Sheets HTTP $status")
 
 /** Network-only read adapter. No mutation endpoints. Token never logged or persisted. */
@@ -46,12 +47,13 @@ class SheetsReader(private val token: String) {
     }.map { it+offset }.toSet()
     fun grid(id: String, tab: SheetTab): ImportedGrid {
         val range="'"+tab.name.replace("'","''")+"'"
-        val fields="sheets(properties(sheetId),data(startRow,startColumn,rowData(values(formattedValue,effectiveFormat(textFormat(foregroundColor,foregroundColorStyle)),userEnteredFormat(textFormat(foregroundColor,foregroundColorStyle)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
+        val fields="sheets(properties(sheetId),data(startRow,startColumn,rowData(values(formattedValue,hyperlink,textFormatRuns(format(link)),effectiveFormat(textFormat(foregroundColor,foregroundColorStyle,link)),userEnteredFormat(textFormat(foregroundColor,foregroundColorStyle,link)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
         val sheet=get(id,mapOf("ranges" to range,"fields" to fields)).getJSONArray("sheets").getJSONObject(0)
         check(sheet.getJSONObject("properties").getInt("sheetId")==tab.id)
         val data=sheet.optJSONArray("data") ?: return ImportedGrid(Grid(emptyList()),emptySet())
         val rows=mutableListOf<MutableList<String>>()
         val red=mutableSetOf<Pair<Int,Int>>()
+        val links=mutableMapOf<Pair<Int,Int>,List<String>>()
         val hiddenRows=mutableSetOf<Int>(); val hiddenCols=mutableSetOf<Int>()
         for (i in 0 until data.length()) {
             val d=data.getJSONObject(i); val sr=d.optInt("startRow"); val sc=d.optInt("startColumn")
@@ -64,10 +66,16 @@ class SheetsReader(private val token: String) {
                     val cell=cells.optJSONObject(col) ?: continue
                     while(target.size<=sc+col) target.add("")
                     target[sc+col]=cell.optString("formattedValue","")
+                    val candidates=mutableListOf(cell.optString("hyperlink"))
+                    for (format in listOf("effectiveFormat","userEnteredFormat")) candidates.add(cell.optJSONObject(format)?.optJSONObject("textFormat")?.optJSONObject("link")?.optString("uri").orEmpty())
+                    val runs=cell.optJSONArray("textFormatRuns")
+                    for (n in 0 until (runs?.length() ?: 0)) candidates.add(runs?.optJSONObject(n)?.optJSONObject("format")?.optJSONObject("link")?.optString("uri").orEmpty())
+                    val safe=ExerciseLinks.collect(*candidates.toTypedArray())
+                    if(safe.isNotEmpty()) links[(sr+r) to (sc+col)]=safe
                     if (red(cell.optJSONObject("effectiveFormat")) || red(cell.optJSONObject("userEnteredFormat"))) red.add((sr+r) to (sc+col))
                 }
             }
         }
-        return ImportedGrid(Grid(rows,hiddenRows,hiddenCols),red)
+        return ImportedGrid(Grid(rows,hiddenRows,hiddenCols),red,links)
     }
 }
