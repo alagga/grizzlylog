@@ -45,3 +45,6 @@ Feature commit cb3f7caa6ef0dd2df532a0d13fcebc3cd9962030 passed PR CI 47676694774
 
 ## Plan refresh/navigation iteration (0.2.2 versionCode 8)
 User requested no visible version bump, newest numbered block and newest released week as defaults, descending weeks, completed marks, edge-to-edge week strip, day detail before start, connection in overflow, foreground auto-refresh and new-block badge. Implements silent read-only authorization, cached fallback, 60s foreground poll, manual recovery, sheet-scoped seen/unread IDs, block selection, deferred grid refresh during active training, shared week strip/detail. Existing backups and timing unchanged; CI and device tests pending. No Sheets writes. Main unchanged.
+
+## Week status and plan hierarchy (0.2.2 build 9)
+Build 8 feature 626e3ddbfadb7c98cf200ff12e1b99eed6431f3f passed push 47678977016 and PR 47678980882, merged 1c37689b0189dc438f4db9173d4dae2c8474dcce. Build 9 adds explicit completion evidence, status colors, active week label, block/week/day hierarchy, persisted manual block selection, tests for imported vs local completion. Imported complete-looking sessions remain viewable without auto-starting timer. No Sheets writes. CI/device tests pending.

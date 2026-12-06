@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
     private var sessions by mutableStateOf<List<LocalSession>>(emptyList())
     private var screen by mutableIntStateOf(1)
     private var detailContext by mutableStateOf<String?>(null)
+    private var blockPicker by mutableStateOf(false)
     private var manualBlockId:Int?=null
     private var newBlocks by mutableStateOf<Set<Int>>(emptySet())
     private var cacheReady=false
@@ -175,6 +176,7 @@ class MainActivity : ComponentActivity() {
                     sheetId=cached.sheet;chosen=cached.tab;tabs=cached.tabs;imported=cached.data;historicalNames=cached.names;offline=true
                     if(link.isBlank()) link="https://docs.google.com/spreadsheets/d/"+cached.sheet+"/edit"
                     newBlocks=getPreferences(MODE_PRIVATE).getStringSet(preferenceKey(cached.sheet,"unread"),emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
+                    manualBlockId=getPreferences(MODE_PRIVATE).getString(preferenceKey(cached.sheet,"manual_block"),null)?.toIntOrNull()
                 }
                 cacheReady=true
                 if(resumed) refresh()
@@ -275,7 +277,8 @@ class MainActivity : ComponentActivity() {
                     }
                     manualBlockId=if(req.target!=null) target.id else if(same) manual?.takeIf { id->blocks.any { it.id==id } } else null
                     sheetId=req.id;link=req.url;tabs=result;chosen=target;historicalNames=names;imported=grid
-                    getPreferences(MODE_PRIVATE).edit().putString("sheet_link",link).apply()
+                    getPreferences(MODE_PRIVATE).edit().putString("sheet_link",link).putString(preferenceKey(req.id,"manual_block"),manualBlockId?.toString()).apply()
+                    if(req.target!=null) { blockPicker=false;selectedWeek=null }
                     busy=false;offline=false;request=null;status=null
                     if(req.target!=null) acknowledgeBlocks()
                     diagnostics.event("refresh_completed")
@@ -299,7 +302,7 @@ class MainActivity : ComponentActivity() {
             else lightColorScheme(primary=Color(0xFF765600),background=Color(0xFFF5F5F5))
         MaterialTheme(colorScheme=scheme) {
             Surface(modifier=Modifier.fillMaxSize()) {
-                BackHandler(settings || detailContext!=null || (screen==1 && workoutOpen) || screen!=1) { if(settings) settings=false else if(detailContext!=null) detailContext=null else if(screen==1 && workoutOpen) workoutOpen=false else { screen=1;workoutOpen=false } }
+                BackHandler(settings || detailContext!=null || (screen==1 && workoutOpen) || screen!=1) { if(settings) settings=false else if(detailContext!=null) detailContext=null else if(screen==0 && blockPicker) blockPicker=false else if(screen==0 && selectedWeek!=null) selectedWeek=null else if(screen==0 && chosen!=null) blockPicker=true else if(screen==1 && workoutOpen) workoutOpen=false else { screen=1;workoutOpen=false } }
                 if(settings) { SettingsView(); return@Surface }
                 val data=imported
                 val discovery=remember(data) { data?.let { GridDiscovery.discover(it.grid) } }
@@ -317,11 +320,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val defaultWeek=PlanSelection.newestWeek(groups)
-                val completedWeeks=groups.filter { w->
-                    val pubs=discovery?.days.orEmpty().mapNotNull { d->d.weeks.firstOrNull { it.startColumn==w.startColumn }?.publication }
-                    PlanSelection.completedWeek(pubs,allItems.filter { it.plan.week.startColumn==w.startColumn }.map { it.complete })
-                }.map { it.startColumn }.toSet()
-                val visibleColumn=selectedWeek?.takeIf { c->groups.any { it.startColumn==c } } ?: defaultWeek
+                val activeNumber=groups.firstOrNull { it.startColumn==defaultWeek }?.number
+                val weekStatuses=groups.associate { w->
+                    val evidence=discovery?.days.orEmpty().map { d->
+                        val pub=d.weeks.firstOrNull { it.startColumn==w.startColumn }?.publication ?: Publication.NOT_RELEASED
+                        allItems.firstOrNull { it.plan.day.headerRow==d.headerRow && it.plan.week.startColumn==w.startColumn }?.evidence ?: DayEvidence(pub)
+                    }
+                    val olderBlock=PlanSelection.number(chosen?.name.orEmpty())?.let { n->catalog(tabs).mapNotNull { PlanSelection.number(it.name) }.any { it>n } } ?: false
+                    w.startColumn to WeekStatusPolicy.status(evidence,olderBlock || (activeNumber!=null && w.number<activeNumber))
+                }
+                val visibleColumn=selectedWeek?.takeIf { c->groups.any { it.startColumn==c } }
                 val trainingColumn=trainingWeek?.takeIf { c->groups.any { it.startColumn==c } } ?: defaultWeek
                 val weekItems=allItems.filter { it.plan.week.startColumn==trainingColumn }
                 val running=sessions.filter { it.timing.running }
@@ -340,7 +348,7 @@ class MainActivity : ComponentActivity() {
                 var planMenu by remember { mutableStateOf(false) }
                 var connectionDialog by remember { mutableStateOf(false) }
                 var editLink by remember { mutableStateOf("") }
-                var blockMenu by remember { mutableStateOf(false) }
+                
                 val detail=allItems.firstOrNull { it.context==detailContext }
                 fun startItem(item:TrainingDayItem) {
                     if(busy || saving) return
@@ -350,7 +358,7 @@ class MainActivity : ComponentActivity() {
                         selectedDay=item.plan.day.headerRow;workoutColumn=item.plan.week.startColumn
                         workoutId=id;workoutOpen=true;detailContext=null;screen=1
                     }
-                    if(item.complete || baseSession.timing.running) show(previous?.id)
+                    if(item.complete || item.importedFull || baseSession.timing.running) show(previous?.id)
                     else if(running.isEmpty()) saveSession(baseSession.copy(timing=baseSession.timing.start(System.currentTimeMillis()))) { ok->
                         if(ok) { diagnostics.event("workout_started");show(baseSession.id) }
                     }
@@ -397,7 +405,7 @@ class MainActivity : ComponentActivity() {
                             {item->detailContext=item.context;workoutOpen=false},
                             {screen=0},
                             {s,rpe->saveSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) {diagnostics.event("session_finished");lastAttempt=0;refresh()} }},
-                            Modifier.fillMaxSize(),completedWeeks)
+                            Modifier.fillMaxSize(),weekStatuses,defaultWeek)
                         screen==2 || screen==3 -> ArchiveScreen(sessions,screen==2,::copyText,::shareVideo,{ s->saveSession(s) },saving,Modifier.fillMaxSize().padding(horizontal=12.dp))
                         else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
                             if(data==null && tabs.isEmpty()) item {
@@ -407,36 +415,60 @@ class MainActivity : ComponentActivity() {
                                     Button(onClick={editLink=link;connectionDialog=true},enabled=!busy,modifier=Modifier.fillMaxWidth()) {Text("+  "+stringResource(R.string.add_plan))}
                                 }
                             }
-                            if(tabs.isNotEmpty()) item {
-                                Column(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                                    Text(stringResource(R.string.choose_block),style=MaterialTheme.typography.labelMedium)
-                                    Box {
-                                        OutlinedButton(onClick={blockMenu=true},enabled=!busy,modifier=Modifier.fillMaxWidth()) {
-                                            Text(chosen?.name.orEmpty(),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                                            Text("⌄")
-                                        }
-                                        DropdownMenu(expanded=blockMenu,onDismissRequest={blockMenu=false}) {
-                                            DropdownMenuItem(text={Text(stringResource(R.string.auto_latest_block))},onClick={blockMenu=false;manualBlockId=null;lastAttempt=0;refresh(interactive=true)})
-                                            catalog(tabs).forEach { tab ->
-                                                DropdownMenuItem(text={Text(tab.name+(if(tab.id in newBlocks) " •" else ""))},onClick={blockMenu=false;open(tab)},enabled=running.isEmpty()||chosen?.id==tab.id)
-                                            }
+                            if(tabs.isNotEmpty() && (blockPicker || chosen==null)) {
+                                item {
+                                    Column(Modifier.padding(horizontal=12.dp)) {
+                                        Text(stringResource(R.string.choose_block),style=MaterialTheme.typography.headlineSmall)
+                                        TextButton(onClick={
+                                            manualBlockId=null
+                                            sheetId?.let { getPreferences(MODE_PRIVATE).edit().remove(preferenceKey(it,"manual_block")).apply() }
+                                            blockPicker=false;selectedWeek=null;lastAttempt=0;refresh(interactive=true)
+                                        },enabled=!busy&&running.isEmpty()) {Text(stringResource(R.string.auto_latest_block))}
+                                    }
+                                }
+                                items(catalog(tabs),key={"block:"+it.id}) { tab->
+                                    Card(onClick={
+                                        if(tab.id==chosen?.id) { manualBlockId=tab.id;sheetId?.let { getPreferences(MODE_PRIVATE).edit().putString(preferenceKey(it,"manual_block"),tab.id.toString()).apply() };blockPicker=false;selectedWeek=null;acknowledgeBlocks() }
+                                        else open(tab)
+                                    },enabled=!busy&&(running.isEmpty()||chosen?.id==tab.id),modifier=Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
+                                        Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
+                                            Text(tab.name,style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
+                                            if(tab.id==chosen?.id) Icon(painterResource(R.drawable.ic_done),null,tint=MaterialTheme.colorScheme.primary)
+                                            if(tab.id in newBlocks) Badge()
+                                            Text("  ›",style=MaterialTheme.typography.headlineSmall)
                                         }
                                     }
-                                    if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
                                 }
-                            }
-                            if(data!=null && discovery!=null) {
+                            } else if(data!=null && discovery!=null && chosen!=null) {
+                                item {
+                                    Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
+                                        TextButton(onClick={if(visibleColumn!=null) selectedWeek=null else blockPicker=true}) {
+                                            Text(stringResource(if(visibleColumn!=null) R.string.all_weeks else R.string.choose_block))
+                                        }
+                                        Text(chosen?.name.orEmpty(),style=MaterialTheme.typography.headlineMedium)
+                                        if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
+                                        if(visibleColumn==null) Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.titleMedium)
+                                    }
+                                }
                                 if(groups.isEmpty()) item { Text(stringResource(R.string.unsupported),modifier=Modifier.padding(horizontal=12.dp)) }
-                                item { WeekStrip(groups,visibleColumn,completedWeeks,{ c->selectedWeek=c;detailContext=null }) }
-                                items(discovery.days,key={it.headerRow}) { d ->
-                                    val w=d.weeks.firstOrNull { it.startColumn==visibleColumn }
-                                    val p=allItems.firstOrNull { it.plan.day.headerRow==d.headerRow && it.plan.week.startColumn==visibleColumn }
-                                    if(w?.publication!=Publication.HIDDEN) Box(Modifier.padding(horizontal=12.dp)) {
-                                        if(p!=null) DayCard(p){detailContext=p.context}
-                                        else Card(Modifier.fillMaxWidth()) {
-                                            Column(Modifier.padding(14.dp)) {
-                                                Text(d.title,style=MaterialTheme.typography.titleMedium)
-                                                Text(stringResource(if(w?.publication==Publication.NEEDS_REVIEW) R.string.unsupported else R.string.not_released),style=MaterialTheme.typography.bodySmall)
+                                if(visibleColumn==null) {
+                                    items(groups.sortedWith(compareByDescending<WeekPreview>{it.number}.thenByDescending{it.startColumn}),key={"week:"+it.startColumn}) { w->
+                                        val ds=allItems.filter { it.plan.week.startColumn==w.startColumn }
+                                        val pubs=discovery.days.map { d->d.title to (d.weeks.firstOrNull { it.startColumn==w.startColumn }?.publication ?: Publication.NOT_RELEASED) }
+                                        Box(Modifier.padding(horizontal=12.dp)) { WeekCard(w,ds,pubs,weekStatuses[w.startColumn] ?: WeekStatus.UPCOMING,w.startColumn==defaultWeek){selectedWeek=w.startColumn} }
+                                    }
+                                } else {
+                                    item { WeekStrip(groups,visibleColumn,weekStatuses,defaultWeek,{ c->selectedWeek=c;detailContext=null }) }
+                                    items(discovery.days,key={it.headerRow}) { d ->
+                                        val w=d.weeks.firstOrNull { it.startColumn==visibleColumn }
+                                        val p=allItems.firstOrNull { it.plan.day.headerRow==d.headerRow && it.plan.week.startColumn==visibleColumn }
+                                        if(w?.publication!=Publication.HIDDEN) Box(Modifier.padding(horizontal=12.dp)) {
+                                            if(p!=null) DayCard(p){detailContext=p.context}
+                                            else Card(Modifier.fillMaxWidth()) {
+                                                Column(Modifier.padding(14.dp)) {
+                                                    Text(d.title,style=MaterialTheme.typography.titleMedium)
+                                                    Text(stringResource(if(w?.publication==Publication.NEEDS_REVIEW) R.string.unsupported else R.string.not_released),style=MaterialTheme.typography.bodySmall)
+                                                }
                                             }
                                         }
                                     }
@@ -450,7 +482,7 @@ class MainActivity : ComponentActivity() {
                         val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.history)
                         val icons=listOf(R.drawable.ic_nav_plan,R.drawable.ic_nav_training,R.drawable.ic_nav_feedback,R.drawable.ic_nav_history)
                         labels.forEachIndexed { index,id ->
-                            NavigationBarItem(selected=screen==index,onClick={detailContext=null;if(index==1 && screen==1) workoutOpen=false;if(index==0){acknowledgeBlocks();workoutOpen=false};screen=index;diagnostics.event("navigation_changed",index)},
+                            NavigationBarItem(selected=screen==index,onClick={detailContext=null;if(index==1 && screen==1) workoutOpen=false;if(index==0){if(screen!=0){selectedWeek=null;blockPicker=false};acknowledgeBlocks();workoutOpen=false};screen=index;diagnostics.event("navigation_changed",index)},
                                 icon={BadgedBox(badge={if(index==0 && newBlocks.isNotEmpty()) Badge {Text(newBlocks.size.toString())}}) { Icon(painterResource(icons[index]),contentDescription=null,modifier=Modifier.size(24.dp)) }},
                                 label={Text(stringResource(id),maxLines=1,style=MaterialTheme.typography.labelSmall)},
                                 colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.primary,

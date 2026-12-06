@@ -24,13 +24,16 @@ fun formatWorkoutTime(ms:Long?):String {
 data class TrainingDayItem(val plan:PlannedDay,val context:String,val dayNumber:Int,val session:LocalSession?) {
     val total:Int get()=plan.exercises.sumOf { it.sets.size }
     val recorded:Int get()=plan.exercises.sumOf { e->e.sets.count { s->session?.sets?.containsKey(e.row.toString()+":"+s.index)==true || s.actual!=null } }
-    val complete:Boolean get()=session?.finished==true || (session==null && total>0 && recorded==total)
+    val complete:Boolean get()=session?.finished==true
+    val importedFull:Boolean get()=session==null && total>0 && recorded==total && plan.exercises.none { it.countMismatch || it.raw.isNotBlank() }
+    val importedProgress:Boolean get()=plan.exercises.any { e->e.raw.isNotBlank() || e.sets.any { s->s.actual!=null || s.rawActual.isNotBlank() } }
+    val evidence:DayEvidence get()=DayEvidence(Publication.AVAILABLE,complete,session?.let { it.timing.startedAt!=null || it.sets.isNotEmpty() }==true,importedProgress,importedFull)
 }
 
 @Composable
 fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:List<TrainingDayItem>,running:List<LocalSession>,
                        saving:Boolean,onWeek:(Int)->Unit,onOpen:(TrainingDayItem)->Unit,onPlan:()->Unit,
-                       onFinishDetached:(LocalSession,String)->Unit,modifier:Modifier=Modifier,completeWeeks:Set<Int> = emptySet()) {
+                       onFinishDetached:(LocalSession,String)->Unit,modifier:Modifier=Modifier,weekStatuses:Map<Int,WeekStatus> = emptyMap(),activeWeek:Int?=null) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var detached by remember { mutableStateOf<LocalSession?>(null) }
     LaunchedEffect(running.map { it.id }) {
@@ -47,7 +50,7 @@ fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:L
                 }
             }
         }
-        if(weeks.isNotEmpty()) item { WeekStrip(weeks,selected,completeWeeks,onWeek) }
+        if(weeks.isNotEmpty()) item { WeekStrip(weeks,selected,weekStatuses,activeWeek,onWeek) }
         val elsewhere=running.filter { r->days.none { it.session?.id==r.id } }
         items(elsewhere,key={"running:"+it.id}) { r->
             Card(modifier=Modifier.padding(horizontal=12.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
