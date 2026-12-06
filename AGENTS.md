@@ -13,3 +13,5 @@
 - Preserve completed exercise label snapshots; different variants and replacements are distinct exercises, never group in graphs or merge PRs. Coordinates are not stable identity. Maintain docs/LOGGING.md, privacy-safe diagnostics, and docs/SIGNING.md. Never commit signing material.
 
 - Replacement context is a previous-week UI-only exception; never use it for exercise matching, charts, PRs or suggested weight. Tests must cover old→new→new and missing/hidden/ambiguous weeks.
+
+- APK delivery: after implementation, monitor CI within the active session until completion whenever possible, verify successful tests/build, integrate the approved feature branch, download the exact artifact and extract the standalone APK. Attach the APK directly in the same chat response, not a ZIP or merely an Actions link. If CI cannot finish within the session, explicitly report the blocker; never claim an unverified APK or promise background delivery.
