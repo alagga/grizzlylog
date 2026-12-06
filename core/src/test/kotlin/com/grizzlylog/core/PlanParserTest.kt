@@ -1,0 +1,34 @@
+package com.grizzlylog.core
+
+import kotlin.test.*
+
+class PlanParserTest {
+    @Test fun legacyGroups() {
+        assertEquals(listOf(12,11),PlanParser.groupedActual("12x150@8 11@8,5","10-12",2)?.map { it.reps })
+        assertEquals(listOf(12,11),PlanParser.groupedActual("235","12@8 11@8,5",2)?.map { it.reps })
+        assertNull(PlanParser.groupedActual("12x150@8/7 11@8","10-12",2))
+        assertNull(PlanParser.groupedActual("12@8 11@8","12",2))
+        assertNull(PlanParser.groupedActual("12x150@8; 11x150@8; 10x150@8","12",2))
+        assertNull(PlanParser.groupedActual("235","12",2))
+    }
+    @Test fun mergedSetsAndMismatch() {
+        val rows=MutableList(8){MutableList(9){""}}
+        rows[0][1]="Order";rows[0][2]="Monday";rows[0][3]="Woche 1"
+        rows[1][1]="Nr";rows[1][2]="Übung"
+        listOf("Sätze","Wdh","Ist-Kg","Ziel-Kg","RPE","Notizen").forEachIndexed { i,v -> rows[1][3+i]=v }
+        rows[2][2]="Squat";rows[2][3]="2";rows[2][4]="5";rows[2][5]="100@7";rows[3][4]="4";rows[3][7]="8"
+        rows[5][2]="Row";rows[5][3]="3";rows[5][4]="8-12";rows[5][7]="8"
+        val grid=Grid(rows,merges=listOf(MergeRegion(2,5,2,3),MergeRegion(2,5,3,4)))
+        val day=GridDiscovery.discover(grid).days.single()
+        val plan=PlanParser.day(grid,day,day.weeks.single(),setOf(3 to 5))
+        assertEquals(2,plan.exercises.first().sets.size)
+        assertTrue(plan.exercises.first().sets[1].film)
+        assertFalse(plan.exercises.first().countMismatch)
+        assertEquals(Layout.GROUPED,plan.exercises[1].layout)
+        assertEquals(3,plan.exercises[1].sets.size)
+        val hidden=grid.copy(hiddenRows=setOf(3))
+        val hd=GridDiscovery.discover(hidden).days.single()
+        assertTrue(PlanParser.day(hidden,hd,hd.weeks.single()).exercises.first().countMismatch)
+        assertNotEquals(plan.fingerprint,PlanParser.day(hidden,hd,hd.weeks.single()).fingerprint)
+    }
+}

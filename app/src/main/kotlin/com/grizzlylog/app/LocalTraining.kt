@@ -1,0 +1,81 @@
+package com.grizzlylog.app
+
+import android.content.Context
+import com.grizzlylog.core.*
+import org.json.JSONObject
+import org.json.JSONArray
+import java.util.UUID
+
+data class LocalSet(val key:String,val name:String,val number:Int,val total:Int,val actual:Actual,val note:String="",val video:String?=null,val sent:Boolean=false) {
+    fun caption()=SetSnapshot(key,name,number,total,Prescription(null,null,null),actual,false,note).caption().orEmpty()
+    fun json()=JSONObject().put("key",key).put("name",name).put("number",number).put("total",total)
+        .put("actual",EntryCodec.encode(actual,Prescription(null,null,null),Layout.GROUPED))
+        .put("note",note).put("video",video ?: JSONObject.NULL).put("sent",sent)
+    companion object {
+        fun read(o:JSONObject)=LocalSet(o.getString("key"),o.getString("name"),o.getInt("number"),o.getInt("total"),
+            requireNotNull(EntryCodec.decode(o.getString("actual"),null,Layout.GROUPED)),o.optString("note"),
+            if(o.isNull("video")) null else o.optString("video").takeIf { it.startsWith("content://") },o.optBoolean("sent")).also {
+                require(it.number in 1..it.total && it.total<=100 && it.name.isNotBlank() && it.note.length<=10000)
+            }
+    }
+}
+data class LocalSession(val id:String,val context:String,val fingerprint:String,val block:String,val week:String,val day:String,val dayNumber:Int,
+    val sets:Map<String,LocalSet> = emptyMap(),val notes:String="",val exerciseNotes:Map<String,String> = emptyMap(),
+    val rpe:String="",val finished:Boolean=false,val changed:Long=System.currentTimeMillis()) {
+    fun packet():String=buildString {
+        append("Tag $dayNumber Training:")
+        if(notes.isNotBlank()) append("\n").append(notes)
+        exerciseNotes.filterValues { it.isNotBlank() }.forEach { (k,v)->append("\n").append(k).append(": ").append(v) }
+        sets.values.filter { it.note.isNotBlank() }.forEach { append("\n").append(it.caption()) }
+        if(rpe.isNotBlank()) append("\nSession RPE: ").append(rpe)
+    }
+    fun json()=JSONObject().put("id",id).put("context",context).put("fingerprint",fingerprint).put("block",block).put("week",week)
+        .put("day",day).put("dayNumber",dayNumber).put("sets",JSONArray(sets.values.map { it.json() })).put("notes",notes)
+        .put("exerciseNotes",JSONObject(exerciseNotes)).put("rpe",rpe).put("finished",finished).put("changed",changed)
+    companion object {
+        fun context(sheet:String,tab:Int,p:PlannedDay)=PlanParser.digest("$sheet|$tab|"+p.day.headerRow+"|"+p.week.startColumn)
+        fun fresh(context:String,block:String,dayNumber:Int,p:PlannedDay)=LocalSession(UUID.randomUUID().toString(),context,p.fingerprint,block,p.week.label,p.day.title,dayNumber)
+        fun read(o:JSONObject):LocalSession {
+            val a=o.getJSONArray("sets");require(a.length()<=1000)
+            val sets=(0 until a.length()).map { LocalSet.read(a.getJSONObject(it)) }
+            require(sets.map { it.key }.distinct().size==sets.size)
+            val e=o.optJSONObject("exerciseNotes") ?: JSONObject()
+            return LocalSession(o.getString("id"),o.getString("context"),o.getString("fingerprint"),o.getString("block"),o.getString("week"),
+                o.getString("day"),o.getInt("dayNumber"),sets.associateBy { it.key },o.optString("notes"),
+                e.keys().asSequence().associateWith { e.getString(it) },o.optString("rpe"),o.optBoolean("finished"),o.getLong("changed")).also {
+                    require(it.id.length in 1..100 && it.dayNumber in 1..100 && it.notes.length<=20000)
+                    require(it.context.matches(Regex("[0-9a-f]{64}")) && it.fingerprint.matches(Regex("[0-9a-f]{64}")))
+                    require(!it.finished || SessionDraft(it.id,it.dayNumber,sessionRpe=PlanParser.decimal(it.rpe)).canFinish())
+                }
+        }
+    }
+}
+/** Each saved session is a standalone snapshot. A changed plan creates a new draft rather than replacing old records. */
+class LocalTraining(context:Context) {
+    private val prefs=context.getSharedPreferences("local_training_v1",Context.MODE_PRIVATE)
+    @Synchronized fun all():List<LocalSession> = prefs.all.values.mapNotNull { v ->
+        (v as? String)?.let { LocalSession.read(JSONObject(it)) }
+    }.sortedByDescending { it.changed }
+    @Synchronized fun save(s:LocalSession):LocalSession {
+        val updated=s.copy(changed=System.currentTimeMillis())
+        val raw=updated.json().toString()
+        LocalSession.read(JSONObject(raw))
+        check(prefs.edit().putString(updated.id,raw).commit())
+        return updated
+    }
+    @Synchronized fun export():String=JSONObject().put("format","grizzlylog-v1").put("sessions",JSONArray(all().map { s ->
+        s.copy(sets=s.sets.mapValues { (_,v)->v.copy(video=null,sent=false) }).json()
+    })).toString()
+    @Synchronized fun restore(raw:String):Int {
+        require(raw.length<=12000000)
+        val root=JSONObject(raw);require(root.getString("format")=="grizzlylog-v1")
+        val a=root.getJSONArray("sessions");require(a.length()<=5000)
+        val rows=(0 until a.length()).map { LocalSession.read(a.getJSONObject(it)) }
+        require(rows.map { it.id }.distinct().size==rows.size)
+        val edit=prefs.edit();var count=0
+        for(s in rows) if(!prefs.contains(s.id)) {
+            edit.putString(s.id,s.copy(sets=s.sets.mapValues { (_,v)->v.copy(video=null,sent=false) }).json().toString());count++
+        }
+        check(edit.commit());return count
+    }
+}

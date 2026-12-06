@@ -1,6 +1,13 @@
 package com.grizzlylog.app
 
 import android.os.Bundle
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
@@ -28,6 +35,69 @@ import java.util.concurrent.Executors
 import java.security.MessageDigest
 
 class MainActivity : ComponentActivity() {
+    private val local by lazy { LocalTraining(this) }
+    private val cache by lazy { PlanCache(this) }
+    private var sessions by mutableStateOf<List<LocalSession>>(emptyList())
+    private var screen by mutableIntStateOf(0)
+    private var selectedDay by mutableStateOf<Int?>(null)
+    private var selectedWeek by mutableStateOf<Int?>(null)
+    private var offline by mutableStateOf(false)
+    private var saving by mutableStateOf(false)
+    private var videoTarget:Pair<String,String>?=null
+    private val pickVideo=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val target=videoTarget;videoTarget=null
+        if(uri!=null && target!=null) {
+            val session=sessions.firstOrNull { it.id==target.first }
+            val set=session?.sets?.get(target.second)
+            if(session!=null && set!=null) {
+                try {
+                    contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    saveSession(session.copy(sets=session.sets+(set.key to set.copy(video=uri.toString(),sent=false))))
+                } catch(_:Exception) { toast(R.string.video_error) }
+            }
+        }
+    }
+    private val exportBackup=registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if(uri!=null) executor.execute {
+            val success=runCatching { contentResolver.openOutputStream(uri,"wt")!!.use { it.write(local.export().toByteArray(Charsets.UTF_8)) } }.isSuccess
+            runOnUiThread { toast(if(success) R.string.backup_saved else R.string.backup_error) }
+        }
+    }
+    private val importBackup=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if(uri!=null) executor.execute {
+            val result=runCatching {
+                val raw=contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(12000001) }
+                require(raw.size<=12000000);local.restore(raw.toString(Charsets.UTF_8));local.all()
+            }
+            runOnUiThread { result.onSuccess { sessions=it;toast(R.string.backup_restored) }.onFailure { toast(R.string.backup_error) } }
+        }
+    }
+    private fun java.io.InputStream.readNBytesCompat(max:Int):ByteArray {
+        val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192)
+        while(out.size()<max) {
+            val n=read(buffer,0,minOf(buffer.size,max-out.size()));if(n<=0) break;out.write(buffer,0,n)
+        }
+        return out.toByteArray()
+    }
+    private fun toast(id:Int) { Toast.makeText(this,getString(id),Toast.LENGTH_SHORT).show() }
+    private fun copyText(value:String) { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("GrizzlyLog",value));toast(R.string.copied) }
+    private fun saveSession(s:LocalSession) {
+        if(saving) return
+        saving=true
+        executor.execute {
+            val result=runCatching { local.save(s);local.all() }
+            runOnUiThread { saving=false;result.onSuccess { sessions=it;diagnostics.event("local_session_saved") }.onFailure { toast(R.string.local_save_error) } }
+        }
+    }
+    private fun selectVideo(s:LocalSession,v:LocalSet) { videoTarget=s.id to v.key;pickVideo.launch(arrayOf("video/*")) }
+    private fun shareVideo(s:LocalSet) {
+        val uri=s.video?.let(Uri::parse) ?: return
+        runCatching {
+            contentResolver.openFileDescriptor(uri,"r")!!.close()
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("video/*").putExtra(Intent.EXTRA_STREAM,uri)
+                .putExtra(Intent.EXTRA_TEXT,s.caption()).apply { clipData=ClipData.newRawUri("video",uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) },null))
+        }.onFailure { toast(R.string.video_error) }
+    }
     private val diagnostics by lazy { Diagnostics(this) }
     private val history by lazy { HistoryStore(this) }
     private val systemBuffer by lazy { SystemLogBuffer(this) }
@@ -52,13 +122,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         diagnostics.event("app_start")
+        link=getPreferences(MODE_PRIVATE).getString("sheet_link","").orEmpty()
+        executor.execute {
+            val saved=runCatching { local.all() }
+            val cached=runCatching { cache.read() }.getOrNull()
+            runOnUiThread {
+                saved.onSuccess { sessions=it }.onFailure { toast(R.string.local_save_error) }
+                if(cached!=null && imported==null && !busy) {
+                    sheetId=cached.sheet;chosen=cached.tab;tabs=cached.tabs;imported=cached.data;historicalNames=cached.names;offline=true
+                    if(link.isBlank()) link="https://docs.google.com/spreadsheets/d/"+cached.sheet+"/edit"
+                }
+            }
+        }
         setContent { Preview() }
     }
     private fun connect() {
         val id=SpreadsheetLink.parse(link)
         if(id==null) { status=R.string.link_error; return }
         diagnostics.event("connect_requested")
-        busy=true; status=null; tabs=emptyList(); chosen=null; imported=null; token=null; sheetId=id
+        busy=true; status=null; token=null
+        if(sheetId!=id) { tabs=emptyList();chosen=null;imported=null;historicalNames=emptyMap();selectedDay=null;selectedWeek=null }
+        sheetId=id;getPreferences(MODE_PRIVATE).edit().putString("sheet_link",link).apply()
         val req=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets.readonly"))).build()
         Identity.getAuthorizationClient(this).authorize(req)
             .addOnSuccessListener(this) { result ->
@@ -83,20 +167,22 @@ class MainActivity : ComponentActivity() {
             try {
                 val result=SheetsReader(value).tabs(id)
                 diagnostics.event("tabs_loaded",result.size)
-                runOnUiThread { if(!isDestroyed) { tabs=result; busy=false; status=if(result.isEmpty()) R.string.no_tabs else null } }
+                runOnUiThread { if(!isDestroyed) { tabs=result; busy=false; status=if(result.isEmpty()) R.string.no_tabs else null; val current=chosen; if(current!=null && result.any { it.id==current.id }) open(result.first { it.id==current.id }) } }
             } catch(e:Exception) { diagnostics.event("load_failed",(e as? SheetsFailure)?.status); runOnUiThread { if(!isDestroyed) { busy=false; status=error(e) } } }
         }
     }
     private fun open(tab:SheetTab) {
         val id=sheetId ?: return
         val t=token ?: return
-        busy=true; status=null; imported=null; chosen=tab
+        if(chosen?.id!=tab.id) { imported=null;selectedDay=null;selectedWeek=null };busy=true; status=null; chosen=tab
         executor.execute {
             try {
                 val result=SheetsReader(t).grid(id,tab)
                 val names=history.capture(id,tab.id,result)
+                cache.save(CachedPlan(id,tab,tabs,result,names))
+                diagnostics.event("parsed_days",GridDiscovery.discover(result.grid).days.size)
                 diagnostics.event("grid_loaded",result.grid.rows.size)
-                runOnUiThread { if(!isDestroyed) { historicalNames=names; imported=result; busy=false } }
+                runOnUiThread { if(!isDestroyed) { historicalNames=names; imported=result; busy=false;offline=false } }
             } catch(e:Exception) { diagnostics.event("load_failed",(e as? SheetsFailure)?.status); runOnUiThread { if(!isDestroyed) { busy=false; status=error(e) } } }
         }
     }
@@ -112,95 +198,83 @@ class MainActivity : ComponentActivity() {
             else lightColorScheme(primary=Color(0xFF765600),background=Color(0xFFF5F5F5))
         MaterialTheme(colorScheme=scheme) {
             Surface(modifier=Modifier.fillMaxSize()) {
+                BackHandler(settings || screen!=0) { if(settings) settings=false else screen=0 }
                 if(settings) { SettingsView(); return@Surface }
                 val data=imported
                 val discovery=remember(data) { data?.let { GridDiscovery.discover(it.grid) } }
-                var weekColumn by remember(data) { mutableStateOf<Int?>(null) }
-                val groups=discovery?.days?.flatMap { it.weeks }?.distinctBy { it.startColumn }.orEmpty()
-                val visibleColumn=weekColumn ?: groups.firstOrNull { it.publication==Publication.AVAILABLE }?.startColumn ?: groups.firstOrNull()?.startColumn
-                LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=16.dp)) {
-                    item {
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                            Image(painterResource(R.drawable.ic_bear),contentDescription=null,modifier=Modifier.size(56.dp))
-                            Column(Modifier.weight(1f)) { Text(stringResource(R.string.app_name),style=MaterialTheme.typography.headlineMedium); Text(stringResource(R.string.status)) }
-                            TextButton(onClick={settings=true}) { Text(stringResource(R.string.settings)) }
+                val groups=discovery?.days?.flatMap { it.weeks }?.groupBy { it.startColumn }?.values?.map { list->list.firstOrNull { it.publication==Publication.AVAILABLE } ?: list.first() }.orEmpty()
+                val visibleColumn=selectedWeek ?: groups.lastOrNull { it.publication==Publication.AVAILABLE }?.startColumn
+                val day=discovery?.days?.firstOrNull { it.headerRow==selectedDay }
+                val week=day?.weeks?.firstOrNull { it.startColumn==visibleColumn && it.publication==Publication.AVAILABLE }
+                val plan=remember(data,day,week,historicalNames) { if(data!=null && day!=null && week!=null) PlanParser.day(data.grid,day,week,data.redCells,historicalNames) else null }
+                val context=if(plan!=null && chosen!=null && sheetId!=null) LocalSession.context(sheetId!!,chosen!!.id,plan) else null
+                val saved=if(context!=null && plan!=null) sessions.firstOrNull { it.context==context && it.fingerprint==plan.fingerprint } else null
+                val fresh=remember(context,plan?.fingerprint) { if(context!=null && plan!=null) LocalSession.fresh(context,chosen!!.name,(discovery!!.days.indexOf(day)+1).coerceAtLeast(1),plan) else null }
+                val active=saved ?: fresh
+                val changed=context!=null && plan!=null && sessions.any { it.context==context && it.fingerprint!=plan.fingerprint }
+                Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=14.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        Image(painterResource(R.drawable.ic_bear),contentDescription=null,modifier=Modifier.size(42.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.app_name),style=MaterialTheme.typography.headlineSmall)
+                            Text(stringResource(if(offline) R.string.offline_plan else R.string.status),style=MaterialTheme.typography.labelSmall)
                         }
+                        IconButton(onClick={settings=true}) { Icon(painterResource(R.drawable.ic_settings),contentDescription=stringResource(R.string.settings)) }
                     }
-                    item {
-                        OutlinedTextField(link,{link=it},Modifier.fillMaxWidth(),label={Text(stringResource(R.string.sheet_link))},singleLine=true,enabled=!busy)
-                        Button(onClick={connect()},enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.connect)) }
-                        if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        status?.let { Text(stringResource(it),color=MaterialTheme.colorScheme.error) }
+                    val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.history)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        labels.forEachIndexed { index,id -> FilterChip(selected=screen==index,onClick={screen=index},label={Text(stringResource(id))}) }
                     }
-                    if(tabs.isNotEmpty()) item { Text(stringResource(R.string.choose_block),style=MaterialTheme.typography.titleLarge) }
-                    items(tabs,key={it.id}) { tab ->
-                        if(chosen==tab) Button(onClick={open(tab)},enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text(tab.name) }
-                        else OutlinedButton(onClick={open(tab)},enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text(tab.name) }
-                    }
-                    if(data!=null && discovery!=null) {
-                        if(groups.isEmpty()) item { Text(stringResource(R.string.unsupported)) }
-                        item { Text(stringResource(R.string.week),style=MaterialTheme.typography.titleLarge) }
-                        items(groups,key={it.startColumn}) { group ->
-                            FilterChip(selected=visibleColumn==group.startColumn,onClick={weekColumn=group.startColumn},label={Text(group.label)})
+                    Spacer(Modifier.height(8.dp))
+                    when(screen) {
+                        1 -> if(plan!=null && active!=null && data!=null) WorkoutScreen(plan,active,data.links,changed,saving,::saveSession,
+                            { url->runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { toast(R.string.network_error) } },
+                            ::selectVideo,::shareVideo,::copyText,Modifier.weight(1f))
+                        else Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.select_day_first));TextButton(onClick={screen=0}) { Text(stringResource(R.string.nav_plan)) }
                         }
-                        items(discovery.days,key={it.headerRow}) { day ->
-                            val week=day.weeks.firstOrNull { it.startColumn==visibleColumn }
-                            Card(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                    Text(day.title,style=MaterialTheme.typography.titleLarge)
-                                    if(week==null || week.publication!=Publication.AVAILABLE) {
-                                        Text(stringResource(when(week?.publication) {
-                                            Publication.HIDDEN -> R.string.hidden
-                                            Publication.NEEDS_REVIEW -> R.string.unsupported
-                                            else -> R.string.not_released
-                                        }))
-                                    } else {
-                                        val grid=data.grid
-                                        val anchor=(0 until grid.width).firstOrNull { grid.cell(day.headerRow,it).equals("Order",true) }
-                                        if(anchor!=null) for(r in week.visibleExerciseRows) {
-                                            HorizontalDivider()
-                                            val coachName=grid.cell(r,anchor+1)
-                                            val observed=historicalNames[r to week.startColumn] ?: coachName
-                                            Text(observed,style=MaterialTheme.typography.titleMedium)
-                                            if(observed!=coachName) Text(stringResource(R.string.original_name),style=MaterialTheme.typography.bodySmall)
-                                            Links(data.links[r to anchor+1].orEmpty()+data.links[r to (week.startColumn+5)].orEmpty())
-                                            val c=week.startColumn
-                                            Text(stringResource(R.string.set_summary,grid.cell(r,c),grid.cell(r,c+1),grid.cell(r,c+3).ifBlank{"—"},grid.cell(r,c+4).ifBlank{"—"}))
-                                            val actual=grid.cell(r,c+2)
-                                            if(actual.isNotBlank()) Text(stringResource(R.string.actual,actual))
-                                            PreviousExercises.find(grid,day,week,r,historicalNames)?.let { previous ->
-                                                Surface(color=MaterialTheme.colorScheme.surfaceVariant,shape=MaterialTheme.shapes.small,modifier=Modifier.fillMaxWidth()) {
-                                                    Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                                                        Text(stringResource(if(previous.replacement) R.string.previous_replacement else R.string.previous_week),
-                                                            style=MaterialTheme.typography.labelMedium,
-                                                            color=if(previous.replacement) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                                                        if(previous.replacement) Text(previous.name,style=MaterialTheme.typography.titleSmall)
-                                                        Text(previous.rawActual,style=MaterialTheme.typography.bodyMedium)
-                                                        if(previous.prescribedReps.isNotBlank()) Text(stringResource(R.string.previous_target_reps,previous.prescribedReps),style=MaterialTheme.typography.bodySmall)
-                                                        if(previous.replacement) Text(stringResource(R.string.replacement_explanation),style=MaterialTheme.typography.bodySmall)
-                                                    }
-                                                }
-                                            }
-                                            if((r to c+1) in data.redCells || (r to c+2) in data.redCells)
-                                                Text(stringResource(R.string.film),color=Color(0xFFE5484D))
-                                            val notes=grid.cell(r,c+5)
-                                            if(notes.isNotBlank()) Text(notes,style=MaterialTheme.typography.bodySmall)
-                                        }
-                                        if(anchor!=null) {
-                                            val end=discovery.days.firstOrNull{it.headerRow>day.headerRow}?.headerRow ?: grid.rows.size
-                                            for(r in day.headerRow+2 until end) if(r !in grid.hiddenRows && r !in week.visibleExerciseRows && anchor+1 !in grid.hiddenColumns && data.links[r to anchor+1].orEmpty().isNotEmpty()) {
-                                                Text(grid.cell(r,anchor+1),style=MaterialTheme.typography.titleMedium)
-                                                Links(data.links[r to anchor+1].orEmpty())
+                        2,3 -> ArchiveScreen(sessions,screen==2,::copyText,::shareVideo,::saveSession,saving,Modifier.weight(1f))
+                        else -> LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
+                            item {
+                                OutlinedTextField(link,{link=it},Modifier.fillMaxWidth(),label={Text(stringResource(R.string.sheet_link))},singleLine=true,enabled=!busy)
+                                Button(onClick={connect()},enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.connect)) }
+                                if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                status?.let { Text(stringResource(it),color=MaterialTheme.colorScheme.error) }
+                            }
+                            if(tabs.isNotEmpty()) item {
+                                Text(stringResource(R.string.choose_block),style=MaterialTheme.typography.titleMedium)
+                                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    tabs.forEach { tab -> FilterChip(selected=chosen?.id==tab.id,onClick={open(tab)},enabled=!busy && token!=null,label={Text(tab.name)}) }
+                                }
+                            }
+                            if(data!=null && discovery!=null) {
+                                if(groups.isEmpty()) item { Text(stringResource(R.string.unsupported)) }
+                                item {
+                                    Text(stringResource(R.string.week),style=MaterialTheme.typography.titleMedium)
+                                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                        groups.forEach { group -> FilterChip(selected=visibleColumn==group.startColumn,onClick={selectedWeek=group.startColumn},label={Text(group.label)}) }
+                                    }
+                                }
+                                items(discovery.days,key={it.headerRow}) { d ->
+                                    val w=d.weeks.firstOrNull { it.startColumn==visibleColumn }
+                                    val p=remember(data,d,w,historicalNames) { w?.takeIf { it.publication==Publication.AVAILABLE }?.let { PlanParser.day(data.grid,d,it,data.redCells,historicalNames) } }
+                                    Card(Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                            Text(d.title,style=MaterialTheme.typography.titleLarge)
+                                            if(p==null) Text(stringResource(when(w?.publication) {
+                                                Publication.HIDDEN -> R.string.hidden
+                                                Publication.NEEDS_REVIEW -> R.string.unsupported
+                                                else -> R.string.not_released
+                                            })) else {
+                                                p.exercises.forEach { e -> Text(e.name+(if(e.warmup) "" else " · "+e.count+" ×"),style=MaterialTheme.typography.bodyMedium) }
+                                                Button(onClick={selectedDay=d.headerRow;selectedWeek=w!!.startColumn;screen=1},modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.open_training)) }
                                             }
                                         }
                                     }
                                 }
                             }
+                            item { Text(stringResource(R.string.dev_body),style=MaterialTheme.typography.bodySmall) }
                         }
-                    }
-                    item {
-                        Text(stringResource(R.string.dev_body),style=MaterialTheme.typography.bodySmall)
-
                     }
                 }
             }
@@ -244,6 +318,7 @@ class MainActivity : ComponentActivity() {
             item { OutlinedButton(onClick={export(false)},enabled=!working,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.share_recording))} }
             item { Text(stringResource(R.string.app_buffer)); Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){ for(m in listOf(1,8)) FilterChip(selected=capacity==m,onClick={diagnostics.size(m);capacity=m},label={Text("$m MiB")}) } }
             item { HorizontalDivider(); Text(stringResource(R.string.system_buffer),style=MaterialTheme.typography.titleMedium); OutlinedButton(onClick={buffer(0)},enabled=!working){Text(stringResource(R.string.inspect_buffer))}; OutlinedButton(onClick={confirm=1},enabled=!working){Text(stringResource(R.string.increase_buffer))}; OutlinedButton(onClick={confirm=2},enabled=!working){Text(stringResource(R.string.restore_buffer))}; if(working) LinearProgressIndicator(); if(result.isNotBlank()) Text(result) }
+            item { HorizontalDivider(); Text(stringResource(R.string.backup_title),style=MaterialTheme.typography.titleMedium);Text(stringResource(R.string.backup_info));Button(onClick={exportBackup.launch("GrizzlyLog-backup.json")},enabled=!saving){Text(stringResource(R.string.backup_export))};OutlinedButton(onClick={importBackup.launch(arrayOf("application/json","text/plain"))},enabled=!saving){Text(stringResource(R.string.backup_import))} }
             item { HorizontalDivider(); Text(stringResource(R.string.setup_info)); Text("SHA-1: ${fingerprint()}",style=MaterialTheme.typography.labelSmall) }
         }
     }

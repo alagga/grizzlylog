@@ -6,10 +6,15 @@ import java.util.Locale
  * The future adapter must resolve formatted values, hiddenByUser/hiddenByFilter
  * and fetch the complete section, not truncate to visible cells.
  */
+data class MergeRegion(val firstRow:Int,val lastRow:Int,val firstColumn:Int,val lastColumn:Int) {
+    fun contains(row:Int,column:Int)=row in firstRow until lastRow && column in firstColumn until lastColumn
+}
 data class Grid(
     val rows: List<List<String>>,
     val hiddenRows: Set<Int> = emptySet(),
-    val hiddenColumns: Set<Int> = emptySet()
+    val hiddenColumns: Set<Int> = emptySet(),
+    val merges: List<MergeRegion> = emptyList(),
+    val dateCells: Set<Pair<Int,Int>> = emptySet()
 ) {
     val width: Int get() = rows.maxOfOrNull { it.size } ?: 0
     fun cell(row: Int, column: Int): String =
