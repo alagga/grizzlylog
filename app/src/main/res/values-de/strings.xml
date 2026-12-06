@@ -37,4 +37,8 @@
     <string name="setup_info">Entwicklereinrichtung: Signatur-SHA-1</string>
     <string name="open_link">Übungslink öffnen</string>
     <string name="original_name">Früher erfasster Übungsname beibehalten</string>
+    <string name="previous_replacement">Vorwoche – andere Übung</string>
+    <string name="previous_week">Vorwoche</string>
+    <string name="previous_target_reps">Vorgegebene Wdh: %1$s</string>
+    <string name="replacement_explanation">Nur als Vergleich. Getrennte Übungshistorie.</string>
 </resources>
