@@ -1,0 +1,2 @@
+# Design
+GrizzlyLog: original geometric bear mark (gold on onyx), black #121212, graphite #242424, gold #F0C064, white #F5F5F5, red #E5484D reserved for filming, green for completion. Material 3, large numeric input, accessible labels, light/dark theme. Main navigation Plan / Training / Feedback / Verlauf. Week status based on released days, not planned block length. Coach targets clearly distinct from actuals and suggestions. Approved mockup is design target; current shell is not final training UI.
