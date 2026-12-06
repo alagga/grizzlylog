@@ -49,6 +49,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
         .put("exerciseNotes",JSONObject(exerciseNotes)).put("rpe",rpe).put("finished",finished).put("changed",changed)
         .put("sheetScope",sheetScope).put("personalNotes",JSONObject(personalNotes.mapValues { it.value.json() }))
         .put("startedAt",timing.startedAt ?: JSONObject.NULL).put("endedAt",timing.endedAt ?: JSONObject.NULL)
+        .put("pausedAt",timing.pausedAt ?: JSONObject.NULL).put("pausedMillis",timing.pausedMillis)
         .put("feedbackSlots",feedbackSlots?.let { slots->JSONArray(slots.map { s->
             JSONObject().put("key",s.key).put("exercise",s.exercise).put("index",s.index).put("total",s.total)
                 .put("group",s.group).put("film",s.film).put("grouped",s.grouped)
@@ -78,7 +79,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
             return LocalSession(o.getString("id"),o.getString("context"),o.getString("fingerprint"),o.getString("block"),o.getString("week"),
                 o.getString("day"),o.getInt("dayNumber"),sets.associateBy { it.key },o.optString("notes"),
                 e.keys().asSequence().associateWith { e.getString(it) },o.optString("rpe"),o.optBoolean("finished"),o.getLong("changed"),o.optString("sheetScope"),p.keys().asSequence().associateWith { PersonalNote.read(p.getJSONObject(it)) },
-                WorkoutTiming(o.optLong("startedAt",0).takeIf { it>0 },o.optLong("endedAt",0).takeIf { it>0 }),slots,receipts.keys().asSequence().associateWith { receipts.getString(it) },checked).also {
+                WorkoutTiming(o.optLong("startedAt",0).takeIf { it>0 },o.optLong("endedAt",0).takeIf { it>0 },o.optLong("pausedAt",0).takeIf { it>0 },o.optLong("pausedMillis",0)),slots,receipts.keys().asSequence().associateWith { receipts.getString(it) },checked).also {
                     require(it.id.length in 1..100 && it.dayNumber in 1..100 && it.notes.length<=20000)
                     require(it.context.matches(Regex("[0-9a-f]{64}")) && it.fingerprint.matches(Regex("[0-9a-f]{64}")))
                     require(it.sheetScope.isBlank() || it.sheetScope.matches(Regex("[0-9a-f]{64}")))
@@ -94,29 +95,41 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
 /** Each saved session is a standalone snapshot. A changed plan creates a new draft rather than replacing old records. */
 class LocalTraining(context:Context) {
     private val prefs=context.getSharedPreferences("local_training_v1",Context.MODE_PRIVATE)
-    @Synchronized fun all():List<LocalSession> = prefs.all.values.mapNotNull { v ->
+    companion object { private val lock=Any() }
+    fun all():List<LocalSession> = synchronized(lock) { prefs.all.values.mapNotNull { v ->
         (v as? String)?.let { LocalSession.read(JSONObject(it)) }
-    }.sortedByDescending { it.changed }
-    @Synchronized fun save(s:LocalSession):LocalSession {
-        val updated=s.copy(changed=System.currentTimeMillis())
+    }.sortedByDescending { it.changed } }
+    fun save(s:LocalSession,timingChange:Boolean=false):LocalSession = synchronized(lock) {
+        val old=prefs.getString(s.id,null)?.let { LocalSession.read(JSONObject(it)) }
+        val current=if(!timingChange && old!=null) s.copy(timing=old.timing,finished=old.finished,rpe=old.rpe) else s
+        if(current.timing.running) check(all().none { it.id!=current.id && it.timing.running })
+        val updated=current.copy(changed=System.currentTimeMillis())
         val raw=updated.json().toString()
         LocalSession.read(JSONObject(raw))
         check(prefs.edit().putString(updated.id,raw).commit())
-        return updated
+        updated
     }
-    @Synchronized fun export():String=JSONObject().put("format","grizzlylog-v1").put("sessions",JSONArray(all().map { s ->
+    fun changeTiming(id:String,started:Long,pause:Boolean):LocalSession? = synchronized(lock) {
+        val current=all().singleOrNull { it.id==id && it.timing.running && it.timing.startedAt==started } ?: return@synchronized null
+        val next=if(pause) current.timing.pause(System.currentTimeMillis()) else current.timing.resume(System.currentTimeMillis())
+        save(current.copy(timing=next),true)
+    }
+    fun export():String=JSONObject().put("format","grizzlylog-v1").put("sessions",JSONArray(all().map { s ->
         s.copy(sets=s.sets.mapValues { (_,v)->v.copy(video=null) }).json()
     })).toString()
-    @Synchronized fun restore(raw:String):Int {
+    fun restore(raw:String):Int = synchronized(lock) {
         require(raw.length<=12000000)
         val root=JSONObject(raw);require(root.getString("format")=="grizzlylog-v1")
         val a=root.getJSONArray("sessions");require(a.length()<=5000)
         val rows=(0 until a.length()).map { LocalSession.read(a.getJSONObject(it)) }
         require(rows.map { it.id }.distinct().size==rows.size)
         val edit=prefs.edit();var count=0
+        var hasRunning=all().any { it.timing.running }
         for(s in rows) if(!prefs.contains(s.id)) {
-            edit.putString(s.id,s.copy(sets=s.sets.mapValues { (_,v)->v.copy(video=null) }).json().toString());count++
+            val restored=if(s.timing.running && hasRunning) s.abort() else s
+            if(restored.timing.running) hasRunning=true
+            edit.putString(s.id,restored.copy(sets=restored.sets.mapValues { (_,v)->v.copy(video=null) }).json().toString());count++
         }
-        check(edit.commit());return count
+        check(edit.commit());count
     }
 }

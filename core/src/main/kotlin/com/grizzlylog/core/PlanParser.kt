@@ -8,12 +8,13 @@ import java.util.Locale
 data class PlanSet(
     val index:Int, val row:Int, val reps:String, val kg:String, val rpe:String,
     val rawActual:String, val actual:Actual?, val film:Boolean, val notes:String,
-    val ambiguousReps:Boolean=false
+    val ambiguousReps:Boolean=false,
+    val importDetail:String="",val ambiguousKg:Boolean=false,val ambiguousRpe:Boolean=false
 ) {
     val target:Prescription get() = Prescription(
         reps.takeUnless { ambiguousReps }?.let(PlanParser::positiveInt),
-        PlanParser.decimal(kg)?.takeIf { it.signum()>=0 },
-        PlanParser.decimal(rpe)?.takeIf { it>=BigDecimal.ONE && it<=BigDecimal.TEN })
+        kg.takeUnless { ambiguousKg }?.let(PlanParser::decimal)?.takeIf { it.signum()>=0 },
+        rpe.takeUnless { ambiguousRpe }?.let(PlanParser::decimal)?.takeIf { it>=BigDecimal.ONE && it<=BigDecimal.TEN })
 }
 data class PlanExercise(
     val name:String,val row:Int,val count:Int,val layout:Layout,val sets:List<PlanSet>,
@@ -66,6 +67,9 @@ object PlanParser {
     }
     fun individualActual(raw:String,reps:Int?):Actual? {
         EntryCodec.decode(raw,reps,Layout.INDIVIDUAL)?.let { return it }
+        // A bounded RPE range or question mark suffix preserves reps/weight, not an invented RPE.
+        val uncertain=Regex("^(?:([0-9]+)\\s*[x×]\\s*)?($n)\\s*@\\s*(?:$n\\s*[-–/]\\s*$n|$n\\?)$").matchEntire(raw.trim())
+        if(uncertain!=null) return actual(uncertain.groupValues[1].toIntOrNull() ?: reps,decimal(uncertain.groupValues[2]),null)
         return actual(reps,decimal(raw),null)
     }
     /** Entire input must be understood. Explicit kg establishes context only inside this cell. */
@@ -104,6 +108,27 @@ object PlanParser {
         }
         if(raw.substring(end).any { !it.isWhitespace() && it!=';' }) return null
         return result.takeIf { it.size<=count }
+    }
+
+    /** Positional, partial decode only when semicolons/newlines explicitly delimit sets.
+     * Preserve raw text and never shift a later valid set over an ambiguous earlier set. */
+    fun groupedSlots(raw:String,repField:String,count:Int):List<Actual?>? {
+        groupedActual(raw,repField,count)?.let { return it }
+        val chunks=raw.split(Regex("[;\\n]+")).map { it.trim() }
+        if(chunks.size !in 2..count || chunks.any { it.isBlank() }) return null
+        val explicit=Regex("^([0-9]+)\\s*[x×]\\s*($n)\\s*@\\s*($n|\\?|$n\\s*[-–/]\\s*$n|$n\\?)$")
+        var kg:BigDecimal?=null
+        return chunks.map { token->
+            val m=explicit.matchEntire(token)
+            if(m!=null) {
+                kg=decimal(m.groupValues[2])
+                actual(m.groupValues[1].toIntOrNull(),kg,rpe(m.groupValues[3]))
+            } else {
+                val ab=abbreviated.matchEntire(token)
+                if(ab!=null) actual(ab.groupValues[1].toIntOrNull(),kg,rpe(ab.groupValues[2]))
+                else { kg=null;null }
+            }
+        }.takeIf { it.any { a->a!=null } }
     }
 
     fun day(grid:Grid,day:DayPreview,week:WeekPreview,red:Set<Pair<Int,Int>> = emptySet(),
@@ -148,20 +173,21 @@ object PlanParser {
                     val reps=g.cell(r,c+1); val raw=g.cell(r,c+2);val date=(r to c+1) in g.dateCells
                     PlanSet(i+1,r,reps,g.cell(r,c+3),g.cell(r,c+4),raw,
                         if((r to c+2) in g.dateCells) null else individualActual(raw,if(date) null else positiveInt(reps)),
-                        film(r),g.cell(r,c+5),date)
+                        film(r),g.cell(r,c+5),date,ambiguousKg=(r to c+3) in g.dateCells,ambiguousRpe=(r to c+4) in g.dateCells)
                 }
                 PlanExercise(name,row,count,Layout.INDIVIDUAL,sets,countMismatch=mergeMismatch || sets.size!=count)
             } else {
                 val reps=g.cell(row,c+1);val raw=g.cell(row,c+2)
                 val date=(row to c+1) in g.dateCells
-                val parsed=if((row to c+2) in g.dateCells) null else groupedActual(raw,reps,count)
+                val parsed=if((row to c+2) in g.dateCells) null else groupedSlots(raw,reps,count)
+                val strict=if((row to c+2) in g.dateCells) null else groupedActual(raw,reps,count)
                 val legacyReps=decimal(raw)!=null && abbreviated.containsMatchIn(reps.substringBefore(' '))
                 val sets=(1..count).map { i ->
                     PlanSet(i,row,if(legacyReps) "" else reps,g.cell(row,c+3),g.cell(row,c+4),"",
-                        parsed?.getOrNull(i-1),film(row), "",date || legacyReps)
+                        parsed?.getOrNull(i-1),film(row), "",date || legacyReps,ambiguousKg=(row to c+3) in g.dateCells,ambiguousRpe=(row to c+4) in g.dateCells)
                 }
                 PlanExercise(name,row,count,Layout.GROUPED,sets,
-                    raw=if(raw.isNotBlank() && parsed==null) raw else "",
+                    raw=if(raw.isNotBlank() && strict==null) raw else "",
                     notes=g.cell(row,c+5))
             }
         }

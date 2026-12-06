@@ -31,4 +31,15 @@ class PlanParserTest {
         assertTrue(PlanParser.day(hidden,hd,hd.weeks.single()).exercises.first().countMismatch)
         assertNotEquals(plan.fingerprint,PlanParser.day(hidden,hd,hd.weeks.single()).fingerprint)
     }
+    @Test fun preservePartialWithoutShifting() {
+        val x=PlanParser.groupedSlots("11x60@10; 10,5x57,5@10; 8x55@9","10-15",3)!!
+        assertEquals(11,x[0]?.reps)
+        assertNull(x[1])
+        assertEquals(8,x[2]?.reps)
+        assertNull(PlanParser.groupedSlots("bad; 9@8","10",2))
+        val a=PlanParser.individualActual("160@6-6,5",6)!!
+        assertEquals(6,a.reps)
+        assertNull(a.rpe)
+        assertNull(PlanParser.individualActual("@6",6))
+    }
 }

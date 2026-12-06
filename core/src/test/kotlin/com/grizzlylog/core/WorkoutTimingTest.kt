@@ -24,4 +24,17 @@ class WorkoutTimingTest {
         assertEquals(3,currentWorkoutWeek(listOf(WeekProgress(3,true,true),WeekProgress(10,false,false))))
         assertNull(currentWorkoutWeek(listOf(WeekProgress(3,false,false))))
     }
+    @Test fun explicitPauseAndFinish() {
+        val a=WorkoutTiming().start(1000)
+        val p=a.pause(5000)
+        assertTrue(p.running)
+        assertTrue(p.paused)
+        assertEquals(4000L,p.elapsed(15000))
+        assertEquals(p,p.pause(18000))
+        val r=p.resume(15000)
+        assertFalse(r.paused)
+        assertEquals(7000L,r.elapsed(18000))
+        assertEquals(4000L,p.finish(15000).elapsed(18000))
+        assertEquals(7000L,r.finish(18000).elapsed(21000))
+    }
 }
