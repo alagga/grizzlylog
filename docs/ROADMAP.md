@@ -13,3 +13,6 @@ No live writes until test-copy acceptance. No main merge without approval. Curre
 
 ## Requested feature backlog
 See [BACKLOG.md](BACKLOG.md) for tracked feature requests with stable IDs and acceptance criteria: GL-001 ongoing workout notification and pause/resume/end actions; GL-002 preferred WhatsApp coach recipient; GL-003 optional workout DND. All pending implementation.
+
+## Revised feedback workflow and sync
+See [FEEDBACK.md](FEEDBACK.md). Separate training/feedback completion, required film snapshot, delayed editing, ordered individual share and reversible content-bound receipts. Global imported history and charting remain pending. Outbound synchronization must be event-driven after explicit local changes with connectivity/retry and safe cell preflight; currently read-only. No minute polling.

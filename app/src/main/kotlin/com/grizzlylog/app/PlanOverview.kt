@@ -1,6 +1,8 @@
 package com.grizzlylog.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -41,7 +43,8 @@ fun WeekStrip(weeks:List<WeekPreview>,selected:Int?,statuses:Map<Int,WeekStatus>
             val status=statuses[w.startColumn] ?: WeekStatus.UPCOMING
             val color=weekStatusColor(status)
             FilterChip(selected=w.startColumn==selected,onClick={onWeek(w.startColumn)},
-                label={Column { Text(w.label); if(w.startColumn==active) Text(stringResource(R.string.week_active),style=MaterialTheme.typography.labelSmall) }},
+                label={Text(w.label,fontWeight=if(w.startColumn==active || w.startColumn==selected) FontWeight.Bold else FontWeight.Normal)},
+                border=FilterChipDefaults.filterChipBorder(enabled=true,selected=w.startColumn==selected,borderColor=if(w.startColumn==active) color else MaterialTheme.colorScheme.outlineVariant,selectedBorderColor=color,borderWidth=if(w.startColumn==active) 2.dp else 1.dp,selectedBorderWidth=if(w.startColumn==active) 2.dp else 1.dp),
                 leadingIcon={ if(status==WeekStatus.COMPLETE) Icon(painterResource(R.drawable.ic_done),stringResource(weekStatusLabel(status)),Modifier.size(18.dp),tint=color)
                     else Box(Modifier.size(9.dp).background(color,CircleShape).then(Modifier)) },
                 colors=FilterChipDefaults.filterChipColors(containerColor=if(status==WeekStatus.UPCOMING) Color.Transparent else color.copy(alpha=.10f),
@@ -53,15 +56,15 @@ fun WeekStrip(weeks:List<WeekPreview>,selected:Int?,statuses:Map<Int,WeekStatus>
 @Composable
 fun WeekCard(week:WeekPreview,days:List<TrainingDayItem>,publications:List<Pair<String,Publication>>,status:WeekStatus,active:Boolean,onOpen:()->Unit) {
     val color=weekStatusColor(status)
-    Card(onClick=onOpen,modifier=Modifier.fillMaxWidth()) {
+    Card(onClick=onOpen,modifier=Modifier.fillMaxWidth(),border=if(active) BorderStroke(2.dp,color) else null) {
         Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(week.label,style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
-                if(active) Text(stringResource(R.string.week_active),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
+                Text(week.label,style=MaterialTheme.typography.titleLarge,fontWeight=if(active) FontWeight.Bold else FontWeight.Normal,modifier=Modifier.weight(1f))
                 Text("  ›",style=MaterialTheme.typography.headlineSmall)
             }
             Text(stringResource(weekStatusLabel(status)),color=color,style=MaterialTheme.typography.labelMedium)
             Text(stringResource(R.string.week_progress,days.count { it.complete },days.size),style=MaterialTheme.typography.bodySmall)
+            if(days.any { it.complete }) Text(stringResource(R.string.feedback_week_progress,days.count { it.session?.feedbackComplete()==true },days.count { it.complete }),style=MaterialTheme.typography.bodySmall,color=weekStatusColor(if(days.filter { it.complete }.all { it.session?.feedbackComplete()==true }) WeekStatus.COMPLETE else WeekStatus.IN_PROGRESS))
             publications.filter { it.second!=Publication.HIDDEN }.forEach { (name,pub)->
                 val d=days.firstOrNull { it.plan.day.title==name }
                 val state=when {
@@ -74,7 +77,10 @@ fun WeekCard(week:WeekPreview,days:List<TrainingDayItem>,publications:List<Pair<
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(8.dp).background(weekStatusColor(state),CircleShape))
                     Text(name,modifier=Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
-                    Text(stringResource(if(pub==Publication.AVAILABLE) weekStatusLabel(state) else if(pub==Publication.NEEDS_REVIEW) R.string.unsupported else R.string.not_released),style=MaterialTheme.typography.labelSmall,color=weekStatusColor(state))
+                    Column(horizontalAlignment=Alignment.End) {
+                        Text(stringResource(if(pub==Publication.AVAILABLE) weekStatusLabel(state) else if(pub==Publication.NEEDS_REVIEW) R.string.unsupported else R.string.not_released),style=MaterialTheme.typography.labelSmall,color=weekStatusColor(state))
+                        if(d?.complete==true) Text(stringResource(if(d.session?.feedbackComplete()==true) R.string.feedback_done else R.string.feedback_pending),style=MaterialTheme.typography.labelSmall,color=weekStatusColor(if(d.session?.feedbackComplete()==true) WeekStatus.COMPLETE else WeekStatus.IN_PROGRESS))
+                    }
                 }
             }
         }
@@ -87,13 +93,14 @@ fun DayCard(item:TrainingDayItem,onOpen:()->Unit) {
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(item.plan.day.title,style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
-                if(item.complete) Icon(painterResource(R.drawable.ic_done),stringResource(R.string.finished_local),Modifier.size(21.dp),tint=MaterialTheme.colorScheme.primary)
+                if(item.complete) Icon(painterResource(R.drawable.ic_done),stringResource(R.string.finished_local),Modifier.size(21.dp),tint=weekStatusColor(WeekStatus.COMPLETE))
                 else if(item.importedFull) Text(stringResource(R.string.week_unknown),style=MaterialTheme.typography.labelSmall,color=weekStatusColor(WeekStatus.UNKNOWN))
                 else if(item.session?.timing?.running==true) Text(stringResource(R.string.workout_running),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelSmall)
                 else Text("›",style=MaterialTheme.typography.headlineSmall)
             }
             Text(item.plan.exercises.filter { !it.warmup }.joinToString(" · ") { it.name },style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.progress_sets,item.recorded,item.total),style=MaterialTheme.typography.labelMedium)
+            if(item.complete) Text(stringResource(if(item.session?.feedbackComplete()==true) R.string.feedback_done else R.string.feedback_pending),style=MaterialTheme.typography.labelMedium,color=weekStatusColor(if(item.session?.feedbackComplete()==true) WeekStatus.COMPLETE else WeekStatus.IN_PROGRESS))
         }
     }
 }
@@ -101,7 +108,7 @@ fun DayCard(item:TrainingDayItem,onOpen:()->Unit) {
 @Composable
 fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onBack:()->Unit,onStart:()->Unit,modifier:Modifier=Modifier) {
     Column(modifier.fillMaxSize().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        TextButton(onClick=onBack){Text(stringResource(R.string.week_overview))}
+        IconButton(onClick=onBack){Icon(painterResource(R.drawable.ic_back),stringResource(R.string.back))}
         Text(item.plan.day.title,style=MaterialTheme.typography.headlineMedium)
         Text(item.plan.week.label,style=MaterialTheme.typography.labelMedium)
         Text(stringResource(R.string.progress_sets,item.recorded,item.total))
