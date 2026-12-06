@@ -2,6 +2,8 @@ package com.grizzlylog.app
 
 import android.os.Bundle
 import android.os.SystemClock
+import android.os.Handler
+import android.os.Looper
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.content.ClipData
@@ -23,7 +25,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -53,6 +54,16 @@ class MainActivity : ComponentActivity() {
     private var resumed=false
     private var lastAttempt=0L
     private var deferredRefresh=false
+    private val refreshIntervalMs=300_000L
+    private val refreshHandler=Handler(Looper.getMainLooper())
+    private val refreshTick=object:Runnable {
+        override fun run() {
+            if(resumed) {
+                refresh()
+                refreshHandler.postDelayed(this,refreshIntervalMs)
+            }
+        }
+    }
     private data class RefreshRequest(val url:String,val id:String,val interactive:Boolean,val target:Int?,val freeze:Boolean)
     private var request:RefreshRequest?=null
     private var workoutOpen by mutableStateOf(false)
@@ -203,10 +214,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumed=true
+        refreshHandler.removeCallbacks(refreshTick)
         refresh()
+        refreshHandler.postDelayed(refreshTick,refreshIntervalMs)
     }
     override fun onPause() {
         resumed=false
+        refreshHandler.removeCallbacks(refreshTick)
         super.onPause()
     }
     private fun online():Boolean {
@@ -225,9 +239,9 @@ class MainActivity : ComponentActivity() {
             if(interactive) toast(R.string.finish_active_first);return
         }
         val now=SystemClock.elapsedRealtime()
-        if(!interactive && lastAttempt>0 && now-lastAttempt<300_000L) return
-        lastAttempt=now
+        if(!interactive && lastAttempt>0 && now-lastAttempt<refreshIntervalMs) return
         if(!online()) { offline=imported!=null;status=R.string.offline_sync;return }
+        lastAttempt=now
         val freeze=id==sheetId && imported!=null && (workoutOpen || sessions.any { it.timing.running })
         request=RefreshRequest(url,id,interactive,target,freeze)
         diagnostics.event(if(interactive) "connect_requested" else "auto_refresh_requested")
@@ -254,6 +268,8 @@ class MainActivity : ComponentActivity() {
         diagnostics.event("authorization_granted")
         val same=req.id==sheetId
         val baseline=if(same) tabs else emptyList()
+        val previousGrid=if(same) imported else null
+        val previousTab=if(same) chosen else null
         val manual=if(same) manualBlockId else null
         executor.execute {
             try {
@@ -272,6 +288,14 @@ class MainActivity : ComponentActivity() {
                     return@execute
                 }
                 val grid=reader.grid(req.id,target)
+                if(!req.interactive && !deferredRefresh && grid==previousGrid && target==previousTab && result==baseline) {
+                    runOnUiThread {
+                        if(isDestroyed) return@runOnUiThread
+                        busy=false;offline=false;request=null;status=null
+                        diagnostics.event("refresh_unchanged")
+                    }
+                    return@execute
+                }
                 val names=history.capture(req.id,target.id,grid)
                 val discovered=GridDiscovery.discover(grid.grid)
                 val plans=discovered.days.flatMap { d->d.weeks.filter { it.publication==Publication.AVAILABLE }.map { w->PlanParser.day(grid.grid,d,w,grid.redCells,names) } }
@@ -304,7 +328,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun open(tab:SheetTab) { refresh(interactive=true,target=tab.id) }
     private fun refreshAfterWorkout() { if(deferredRefresh) { lastAttempt=0;refresh() } }
-    override fun onDestroy() { executor.shutdownNow();super.onDestroy() }
+    override fun onDestroy() { refreshHandler.removeCallbacks(refreshTick);executor.shutdownNow();super.onDestroy() }
     @Suppress("DEPRECATION")
     private fun fingerprint():String = runCatching {
         val cert=packageManager.getPackageInfo(packageName,android.content.pm.PackageManager.GET_SIGNATURES).signatures!!.first().toByteArray()
@@ -419,7 +443,6 @@ class MainActivity : ComponentActivity() {
                             DropdownMenu(expanded=planMenu,onDismissRequest={planMenu=false}) {
                                 if(screen==0 || screen==1) {
                                     DropdownMenuItem(text={Text(stringResource(R.string.plan_connection))},onClick={planMenu=false;editLink=link;connectionDialog=true},enabled=!busy)
-                                    DropdownMenuItem(text={Text(stringResource(R.string.refresh_plan))},onClick={planMenu=false;refresh(interactive=true)},enabled=link.isNotBlank()&&!busy)
                                     HorizontalDivider()
                                 }
                                 if(isWorkout && active?.timing?.running==true) DropdownMenuItem(text={Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)},onClick={planMenu=false;abortTarget=active},enabled=!saving)
@@ -430,11 +453,11 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if(offline && status==null) Text(stringResource(R.string.offline_plan),modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    if(busy && (nested || screen>1)) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if(busy && (imported==null || request?.interactive==true)) LinearProgressIndicator(Modifier.fillMaxWidth())
                     status?.let { message ->
                         Text(stringResource(message),modifier=Modifier.padding(horizontal=14.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    PullToRefreshBox(isRefreshing=busy && !nested && screen<2,onRefresh={if(!nested && screen<2) refresh(interactive=true)},modifier=Modifier.weight(1f).fillMaxWidth()) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
                     stateHolder.SaveableStateProvider(screen) {
                     when {
                         screen==1 && detail!=null -> PlanDayDetail(detail,saving||busy,running.any { it.id!=detail.session?.id },

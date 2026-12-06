@@ -138,7 +138,6 @@
     <string name="week_completed">Week completed</string>
     <string name="plan_connection">Plan connection</string>
     <string name="plan_menu">Plan options</string>
-    <string name="refresh_plan">Refresh now</string>
     <string name="reconnect_needed">Google connection needs attention. Reconnect in Plan options.</string>
     <string name="offline_sync">Offline — showing the last saved plan.</string>
     <string name="no_plan">No training plan</string>
@@ -196,7 +195,7 @@
     <string name="warmup_done">Warm-up completed</string>
     <string name="shared_weight_hint">Shared sheet weight: %1$s kg (suggestion only)</string>
     <string name="help_title">Help</string>
-    <string name="help_plan">Select a block, then a week. Pull down to refresh the plan.</string>
+    <string name="help_plan">Select a block, then a week. The plan updates automatically when the app is opened and periodically while it is in use.</string>
     <string name="help_training">Open a day, start the workout, save sets or check off warm-ups. Finish with Session RPE. Cancel from the menu to keep a draft.</string>
     <string name="help_feedback">Prepare set and exercise feedback, then share each message in order and confirm sending. Missing video can be acknowledged.</string>
     <string name="help_history">Browse recorded sets by exercise or session.</string>

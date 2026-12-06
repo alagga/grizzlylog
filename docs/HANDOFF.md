@@ -75,3 +75,6 @@ Feature 84095c3312a990f3e84d5328625b600c688f08d0 passed push CI 47697799297 and 
 
 ## 0.2.2 build 14 workout usability
 User screenshots show black header/settings rows against gray page. Unifies graphite surfaces, restores root brand, rounded settings and separated exercise cards. Adds abort-to-draft with saved data preserved and timer reset, explicit warmup/unweighted checklist, grouped scalar shared weight suggestion (not actual), contextual help and pull-to-refresh. Original workbook Block 21 confirmed grouped Kettlebell Jumps 2x20 with scalar 8 and Tibial Rotations 2x10 without weight; current live week not independently inspected. Checklist JSON additive, no plan fingerprint changes. CI/device validation pending; no Sheets writes.
+
+## Build 14 automatic refresh follow-up
+User clarified that automatic periodic plan refresh should stay, with no manual refresh gesture/menu. Same unreleased build 14, new commit on PR #19. Restore five-minute resumed-activity polling plus initial/resume checks; stop callbacks when paused/destroyed. No closed-app scheduler or extra OAuth scope. Unchanged full imported projection and metadata skip reparsing/cache replacement; active workouts defer grid updates as before. No Sheet writes. CI/device validation pending.
