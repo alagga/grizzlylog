@@ -8,18 +8,75 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.grizzlylog.core.*
 
 @Composable
-fun WeekStrip(weeks:List<WeekPreview>,selected:Int?,complete:Set<Int>,onWeek:(Int)->Unit) {
+fun weekStatusColor(status:WeekStatus):Color {
+    val dark=isSystemInDarkTheme()
+    return when(status) {
+        WeekStatus.COMPLETE -> if(dark) Color(0xFF83D49A) else Color(0xFF24753B)
+        WeekStatus.IN_PROGRESS -> if(dark) Color(0xFFFFB45C) else Color(0xFFA64B00)
+        WeekStatus.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
+        WeekStatus.UPCOMING -> MaterialTheme.colorScheme.outline
+    }
+}
+fun weekStatusLabel(status:WeekStatus):Int=when(status) {
+    WeekStatus.COMPLETE->R.string.week_completed
+    WeekStatus.IN_PROGRESS->R.string.week_started
+    WeekStatus.UNKNOWN->R.string.week_unknown
+    WeekStatus.UPCOMING->R.string.week_upcoming
+}
+@Composable
+fun WeekStrip(weeks:List<WeekPreview>,selected:Int?,statuses:Map<Int,WeekStatus>,active:Int?,onWeek:(Int)->Unit) {
     val ordered=weeks.sortedWith(compareByDescending<WeekPreview>{it.number}.thenByDescending{it.startColumn})
     LazyRow(Modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         items(ordered,key={it.startColumn}) { w->
-            FilterChip(selected=w.startColumn==selected,onClick={onWeek(w.startColumn)},label={Text(w.label)},
-                leadingIcon=if(w.startColumn in complete) {{ Icon(painterResource(R.drawable.ic_done),stringResource(R.string.week_completed),Modifier.size(18.dp),tint=MaterialTheme.colorScheme.primary) }} else null)
+            val status=statuses[w.startColumn] ?: WeekStatus.UPCOMING
+            val color=weekStatusColor(status)
+            FilterChip(selected=w.startColumn==selected,onClick={onWeek(w.startColumn)},
+                label={Column { Text(w.label); if(w.startColumn==active) Text(stringResource(R.string.week_active),style=MaterialTheme.typography.labelSmall) }},
+                leadingIcon={ if(status==WeekStatus.COMPLETE) Icon(painterResource(R.drawable.ic_done),stringResource(weekStatusLabel(status)),Modifier.size(18.dp),tint=color)
+                    else Box(Modifier.size(9.dp).background(color,CircleShape).then(Modifier)) },
+                colors=FilterChipDefaults.filterChipColors(containerColor=if(status==WeekStatus.UPCOMING) Color.Transparent else color.copy(alpha=.10f),
+                    labelColor=color,selectedContainerColor=color.copy(alpha=.23f),selectedLabelColor=color))
+        }
+    }
+}
+
+@Composable
+fun WeekCard(week:WeekPreview,days:List<TrainingDayItem>,publications:List<Pair<String,Publication>>,status:WeekStatus,active:Boolean,onOpen:()->Unit) {
+    val color=weekStatusColor(status)
+    Card(onClick=onOpen,modifier=Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text(week.label,style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
+                if(active) Text(stringResource(R.string.week_active),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
+                Text("  ›",style=MaterialTheme.typography.headlineSmall)
+            }
+            Text(stringResource(weekStatusLabel(status)),color=color,style=MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.week_progress,days.count { it.complete },days.size),style=MaterialTheme.typography.bodySmall)
+            publications.filter { it.second!=Publication.HIDDEN }.forEach { (name,pub)->
+                val d=days.firstOrNull { it.plan.day.title==name }
+                val state=when {
+                    d?.complete==true -> WeekStatus.COMPLETE
+                    d?.session?.timing?.running==true || d?.session?.sets?.isNotEmpty()==true -> WeekStatus.IN_PROGRESS
+                    d?.importedFull==true || status==WeekStatus.UNKNOWN -> WeekStatus.UNKNOWN
+                    d?.importedProgress==true -> WeekStatus.IN_PROGRESS
+                    else -> WeekStatus.UPCOMING
+                }
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(8.dp).background(weekStatusColor(state),CircleShape))
+                    Text(name,modifier=Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(if(pub==Publication.AVAILABLE) weekStatusLabel(state) else if(pub==Publication.NEEDS_REVIEW) R.string.unsupported else R.string.not_released),style=MaterialTheme.typography.labelSmall,color=weekStatusColor(state))
+                }
+            }
         }
     }
 }
@@ -31,6 +88,7 @@ fun DayCard(item:TrainingDayItem,onOpen:()->Unit) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(item.plan.day.title,style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
                 if(item.complete) Icon(painterResource(R.drawable.ic_done),stringResource(R.string.finished_local),Modifier.size(21.dp),tint=MaterialTheme.colorScheme.primary)
+                else if(item.importedFull) Text(stringResource(R.string.week_unknown),style=MaterialTheme.typography.labelSmall,color=weekStatusColor(WeekStatus.UNKNOWN))
                 else if(item.session?.timing?.running==true) Text(stringResource(R.string.workout_running),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelSmall)
                 else Text("›",style=MaterialTheme.typography.headlineSmall)
             }
@@ -62,8 +120,8 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onBac
             }
         }
         if(otherRunning && !item.complete) Text(stringResource(R.string.finish_active_first),style=MaterialTheme.typography.bodySmall)
-        Button(onClick=onStart,enabled=!saving && (!otherRunning || item.complete),modifier=Modifier.fillMaxWidth()) {
-            Text(stringResource(when { item.session?.timing?.running==true->R.string.resume_workout;item.complete->R.string.view_workout;else->R.string.start_workout }))
+        Button(onClick=onStart,enabled=!saving && (!otherRunning || item.complete || item.importedFull),modifier=Modifier.fillMaxWidth()) {
+            Text(stringResource(when { item.session?.timing?.running==true->R.string.resume_workout;item.complete || item.importedFull->R.string.view_workout;else->R.string.start_workout }))
         }
         Spacer(Modifier.height(6.dp))
     }

@@ -4,3 +4,5 @@ GrizzlyLog: original geometric bear mark (gold on onyx), black #121212, graphite
 Training preview 0.2.1: fixed four-item bottom navigation with icons; compact workout header and sticky rest timer; inline kg/reps/RPE cells with coach targets beneath; explicit check to commit, green confirmed state; half-step RPE buttons; personal exercise notes separate from sheet notes and coach feedback. No changes written to Sheets. Use an original black/gold design inspired by conventional lifting trackers, not a copied brand UI.
 
 Plan: block selector dropdown; connection hidden in overflow after initial setup; full-width descending week strip with completion check; tap day cards rather than repeated start buttons. Detail has explicit start/resume. Plan navigation badge for newly discovered blocks.
+
+Week status: green verified completed, gray unknown imported/history, orange in progress, neutral upcoming; active label independent of selected status. Same colors in Training chips and Plan week cards with day rows. Plan hierarchy block picker > weeks > days > day detail; selected block retained.

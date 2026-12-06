@@ -146,4 +146,9 @@
     <string name="add_plan">Add training plan</string>
     <string name="auto_latest_block">Automatically select newest block</string>
     <string name="new_block_notice">%1$d new training block(s)</string>
+    <string name="week_started">In progress</string>
+    <string name="week_unknown">Completion unknown</string>
+    <string name="week_upcoming">Upcoming</string>
+    <string name="week_active">Active</string>
+    <string name="all_weeks">All weeks</string>
 </resources>
