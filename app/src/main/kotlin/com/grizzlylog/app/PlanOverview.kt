@@ -132,7 +132,7 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                             Text(stringResource(R.string.set_number,s.index)+" · "+stringResource(R.string.targets,s.reps.ifBlank{"—"},s.kg.ifBlank{"—"},s.rpe.ifBlank{"—"}),style=MaterialTheme.typography.bodySmall)
                             if(item.plan.week.legacy) {
                                 s.actual?.let { Text(stringResource(R.string.from_sheet)+": "+EntryCodec.encode(it,Prescription(null,null,null),Layout.GROUPED),style=MaterialTheme.typography.bodySmall) }
-                                if(s.rawActual.isNotBlank() && (s.actual==null || s.actual.rpe==null)) Text(s.rawActual,style=MaterialTheme.typography.bodySmall)
+                                if(s.rawActual.isNotBlank() && (s.actual==null || s.actual?.rpe==null)) Text(s.rawActual,style=MaterialTheme.typography.bodySmall)
                             }
                         }
                         (listOf(e.notes)+e.sets.map { it.notes }).filter { it.isNotBlank() }.distinct().forEach { Text(it,style=MaterialTheme.typography.bodySmall) }

@@ -95,7 +95,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     }
     if(before.isNotBlank()) Text(stringResource(R.string.previous_value,before),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(s.ambiguousReps) Text(stringResource(R.string.ambiguous_reps),color=MaterialTheme.colorScheme.tertiary,style=MaterialTheme.typography.bodySmall)
-    if(s.rawActual.isNotBlank() && (s.actual==null || s.actual.rpe==null && s.rawActual.contains("@"))) Text(stringResource(R.string.raw_entry,s.rawActual),style=MaterialTheme.typography.bodySmall)
+    if(s.rawActual.isNotBlank() && (s.actual==null || s.actual?.rpe==null && s.rawActual.contains("@"))) Text(stringResource(R.string.raw_entry,s.rawActual),style=MaterialTheme.typography.bodySmall)
     if(shared!=null && local==null && s.actual==null) Text(stringResource(R.string.shared_weight_hint,shared),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
     if(suggested!=null && local==null && s.actual==null) Text(stringResource(R.string.suggested_kg,decimalText(suggested)),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
