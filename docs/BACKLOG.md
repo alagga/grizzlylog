@@ -25,3 +25,9 @@ This is the canonical backlog for newly requested features. Keep stable IDs, acc
 - Priority: normal.
 
 Added 2026-12-06 at user request. All three are TODO only; build 9 does not implement these features.
+
+## GL-004 — App appearance and accent color
+- [ ] Settings: system default, light, dark graphite and true black (AMOLED) themes; independently select accent color, reset to default gold, persist choice.
+- [ ] Apply through central Material 3 color scheme throughout app, including system bars, dialogs and widgets. Preserve semantic red filming, green completion, orange pending and gray unknown; readable contrast for custom accent.
+- Acceptance: instant preview/change without losing drafts or navigation; theme survives restart; all screens legible in each theme; default/current appearance unchanged until selected.
+- Priority: later. Requested 2026-12-06; TODO only.

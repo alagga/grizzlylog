@@ -26,4 +26,32 @@ class FeedbackWorkflowTest {
         assertFalse(FeedbackWorkflow.queue("Tag 1",1,null,emptyList(),emptyMap(),"").complete(emptyMap()))
         assertTrue(FeedbackWorkflow.queue("Tag 1",1,emptyList(),emptyList(),emptyMap(),"").complete(emptyMap()))
     }
+    @Test fun forgottenVideoAllowsTextAfterAcknowledgment() {
+        val noVideo=entry.copy(video=null)
+        val q=FeedbackWorkflow.queue("Montag",1,listOf(slot),listOf(noVideo),mapOf("Squat" to "Exercise note"),"")
+        val part=q.parts.last()
+        assertFalse(part.missing)
+        assertTrue(part.missingVideo)
+        assertNull(part.video)
+        assertEquals("Squat Satz 1/2 5x150@8: Set note\n\nExercise note",part.text)
+        assertFalse(q.complete(mapOf("heading" to q.parts.first().signature)))
+        val receipts=q.parts.associate { it.id to it.signature }
+        assertTrue(q.complete(receipts))
+        val filmed=FeedbackWorkflow.queue("Montag",1,listOf(slot),listOf(entry),mapOf("Squat" to "Exercise note"),"")
+        assertFalse(filmed.complete(receipts))
+        assertTrue(FeedbackWorkflow.queue("Montag",1,listOf(slot),listOf(noVideo.copy(note="")),emptyMap(),"").parts.any { it.missing })
+        val optional=FeedbackWorkflow.queue("Montag",1,listOf(slot.copy(film=false)),listOf(noVideo),emptyMap(),"")
+        assertFalse(optional.parts.last().missingVideo)
+    }
+    @Test fun groupedForgottenVideoAndPreferenceForRealVideo() {
+        val group=listOf(slot.copy(grouped=true),slot.copy(key="18:2",index=2,grouped=true))
+        val noVideo=entry.copy(video=null)
+        val q=FeedbackWorkflow.queue("Tag 1",1,group,listOf(noVideo),emptyMap(),"")
+        assertEquals(2,q.parts.size)
+        assertTrue(q.parts.last().missingVideo)
+        assertFalse(q.parts.any { it.missing })
+        val filmed=FeedbackWorkflow.queue("Tag 1",1,group,listOf(noVideo,entry.copy(key="18:2",index=2)),emptyMap(),"")
+        assertFalse(filmed.parts.any { it.missing || it.missingVideo })
+        assertTrue(FeedbackWorkflow.queue("Tag 1",1,group,listOf(noVideo.copy(note="")),emptyMap(),"").parts.any { it.missing })
+    }
 }

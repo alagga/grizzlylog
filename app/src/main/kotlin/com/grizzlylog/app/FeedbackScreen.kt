@@ -37,6 +37,9 @@ fun FeedbackScreen(sessions:List<LocalSession>,saving:Boolean,
     var dayEditor by rememberSaveable { mutableStateOf(false) }
     var pendingShare by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingSignature by rememberSaveable { mutableStateOf<String?>(null) }
+    var warningPart by rememberSaveable { mutableStateOf<String?>(null) }
+    var warningSignature by rememberSaveable { mutableStateOf<String?>(null) }
+    var warningMarkOnly by rememberSaveable { mutableStateOf(false) }
     val session=sessions.firstOrNull { it.id==expanded }
     val queue=session?.queue()
     LazyColumn(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
@@ -49,7 +52,7 @@ fun FeedbackScreen(sessions:List<LocalSession>,saving:Boolean,
             val q=w.queue()
             val sent=q.parts.count { q.sent(it,w.receipts) }
             val missing=q.parts.count { it.missing }
-            Card(onClick={expanded=if(expanded==w.id) null else w.id;setEditor=null;exerciseEditor=null;dayEditor=false;pendingShare=null},
+            Card(onClick={expanded=if(expanded==w.id) null else w.id;setEditor=null;exerciseEditor=null;dayEditor=false;pendingShare=null;warningPart=null;warningSignature=null},
                 modifier=Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     Text(w.block+" · "+w.week+" · "+w.day,style=MaterialTheme.typography.titleMedium)
@@ -110,9 +113,11 @@ fun FeedbackScreen(sessions:List<LocalSession>,saving:Boolean,
                                 Text(part.text)
                                 if(part.missing) Text(stringResource(R.string.feedback_missing_item),color=MaterialTheme.colorScheme.error)
                                 else {
+                                    if(part.missingVideo) Text(stringResource(if(done) R.string.feedback_sent_without_video else R.string.feedback_video_missing),color=weekStatusColor(WeekStatus.IN_PROGRESS),style=MaterialTheme.typography.bodySmall)
                                     Row(verticalAlignment=Alignment.CenterVertically) {
                                         Button(onClick={
-                                            if(onShare(part)) { pendingShare=part.id;pendingSignature=part.signature }
+                                            if(part.missingVideo) { warningPart=part.id;warningSignature=part.signature;warningMarkOnly=false }
+                                            else if(onShare(part)) { pendingShare=part.id;pendingSignature=part.signature }
                                         },enabled=!saving && (part.id==next || done),modifier=Modifier.weight(1f)) {
                                             Text(stringResource(if(part.video!=null) R.string.share_video else R.string.feedback_share_text))
                                         }
@@ -120,7 +125,8 @@ fun FeedbackScreen(sessions:List<LocalSession>,saving:Boolean,
                                     }
                                     Row(verticalAlignment=Alignment.CenterVertically) {
                                         Checkbox(checked=done,onCheckedChange={ checked->
-                                            onSave(w.copy(receipts=if(checked) w.receipts+(part.id to part.signature) else w.receipts-part.id)) {}
+                                            if(checked && part.missingVideo) { warningPart=part.id;warningSignature=part.signature;warningMarkOnly=true }
+                                            else onSave(w.copy(receipts=if(checked) w.receipts+(part.id to part.signature) else w.receipts-part.id)) {}
                                         },enabled=!saving && (done || part.id==next))
                                         Text(stringResource(R.string.feedback_shared),style=MaterialTheme.typography.bodySmall)
                                     }
@@ -167,6 +173,21 @@ fun FeedbackScreen(sessions:List<LocalSession>,saving:Boolean,
                 }) {Text(stringResource(R.string.save_local))}},
                 dismissButton={TextButton(onClick={exerciseEditor=null;dayEditor=false}){Text(stringResource(android.R.string.cancel))}})
         }
+        val warning=queue.parts.firstOrNull { it.id==warningPart && it.signature==warningSignature && it.missingVideo && !it.missing }
+        if(warning!=null) AlertDialog(onDismissRequest={warningPart=null;warningSignature=null},
+            title={Text(stringResource(R.string.feedback_video_missing))},
+            text={Text(stringResource(if(warningMarkOnly) R.string.feedback_waive_mark_info else R.string.feedback_waive_share_info))},
+            confirmButton={TextButton(enabled=!saving,onClick={
+                if(warningMarkOnly) {
+                    onSave(session.copy(receipts=session.receipts+(warning.id to warning.signature))) { ok->
+                        if(ok) { warningPart=null;warningSignature=null }
+                    }
+                } else {
+                    warningPart=null;warningSignature=null
+                    if(onShare(warning)) { pendingShare=warning.id;pendingSignature=warning.signature }
+                }
+            }) {Text(stringResource(if(warningMarkOnly) R.string.feedback_shared else R.string.feedback_share_without_video))}},
+            dismissButton={TextButton(onClick={warningPart=null;warningSignature=null}) {Text(stringResource(android.R.string.cancel))}})
         val part=queue.parts.firstOrNull { it.id==pendingShare && it.signature==pendingSignature && !it.missing }
         if(part!=null) AlertDialog(onDismissRequest={pendingShare=null;pendingSignature=null},
             title={Text(stringResource(R.string.feedback_confirm_title))},text={Text(stringResource(R.string.feedback_confirm_info))},

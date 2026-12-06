@@ -118,7 +118,13 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
             Text("+ 0,5",style=MaterialTheme.typography.labelLarge)
         }
     }
-    if(s.film && e.layout!=Layout.GROUPED && (local?.note.isNullOrBlank() || local?.video==null)) Text(stringResource(R.string.feedback_missing_item),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+    if(s.film && e.layout!=Layout.GROUPED) {
+        val q=session.queue()
+        val part=q.parts.firstOrNull { it.id=="set:"+k }
+        if(local?.note.isNullOrBlank()) Text(stringResource(R.string.feedback_missing_item),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+        else if(local?.video==null) Text(stringResource(if(part!=null && q.sent(part,session.receipts)) R.string.feedback_sent_without_video else R.string.feedback_video_missing),
+            color=weekStatusColor(WeekStatus.IN_PROGRESS),style=MaterialTheme.typography.bodySmall)
+    }
     if(local!=null) {
         if(local.note.isNotBlank()) Text(local.note,style=MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically) {

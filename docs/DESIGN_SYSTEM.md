@@ -10,3 +10,5 @@ Week status: green verified completed, gray unknown imported/history, orange in 
 Refined week strip: single-line labels, bold active/current and status-colored outline; no explicit Active text. Current plan week card has matching status border. Compact icon back/blocks control. Training and day details use back arrow. Separate Feedback list and exercise/session History. Two independent completion statuses displayed in Plan.
 
 Plan week cards navigate to Training with the matching week selected. The horizontal selector scrolls to the selected week when outside the visible range. No duplicate week/day screen in Plan; no auto-start.
+
+Normal app header has no preview subtitle; offline state may still be shown. GL-004 later selectable light/dark/true black and accent; preserve semantic status colors.

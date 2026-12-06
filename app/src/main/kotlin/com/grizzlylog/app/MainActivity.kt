@@ -386,7 +386,7 @@ class MainActivity : ComponentActivity() {
                         Image(painterResource(R.drawable.ic_bear),contentDescription=null,modifier=Modifier.size(42.dp))
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.app_name),style=MaterialTheme.typography.headlineSmall)
-                            Text(stringResource(if(offline) R.string.offline_plan else R.string.status),style=MaterialTheme.typography.labelSmall)
+                            if(offline) Text(stringResource(R.string.offline_plan),style=MaterialTheme.typography.labelSmall)
                         }
                         if(screen==0) Box {
                             IconButton(onClick={planMenu=true}) { Icon(painterResource(R.drawable.ic_more),contentDescription=stringResource(R.string.plan_menu)) }

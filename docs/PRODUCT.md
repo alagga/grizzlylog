@@ -44,3 +44,6 @@ Supersedes earlier one-minute polling and combined feedback/archive. No periodic
 
 ## Cross-tab week navigation
 Supersedes nested week/day navigation in Plan. Plan ends at the selected block's week cards. Selecting a week switches to Training and selects that exact week (including historical/unreleased weeks), preserving the block and any persisted running session. Day details and explicit workout start are exclusively in Training. Returning to Plan shows the block's week cards, not a duplicate week view.
+
+## Forgotten video exception and clean header
+Required filming is not an absolute send blocker: with recorded actuals and nonempty set feedback, show a confirmation before text-only sharing or manual sent mark. Retain the filming requirement and content-bound receipt; changing/adding media reopens the item. Missing set feedback remains blocking. Header shows GrizzlyLog only in normal state; offline/error information retained. GL-004 appearance customization deferred.
