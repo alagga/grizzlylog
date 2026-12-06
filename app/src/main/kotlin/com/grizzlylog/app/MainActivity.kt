@@ -168,6 +168,19 @@ class MainActivity : ComponentActivity() {
                                             Text(stringResource(R.string.set_summary,grid.cell(r,c),grid.cell(r,c+1),grid.cell(r,c+3).ifBlank{"—"},grid.cell(r,c+4).ifBlank{"—"}))
                                             val actual=grid.cell(r,c+2)
                                             if(actual.isNotBlank()) Text(stringResource(R.string.actual,actual))
+                                            PreviousExercises.find(grid,day,week,r,historicalNames)?.let { previous ->
+                                                Surface(color=MaterialTheme.colorScheme.surfaceVariant,shape=MaterialTheme.shapes.small,modifier=Modifier.fillMaxWidth()) {
+                                                    Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                                        Text(stringResource(if(previous.replacement) R.string.previous_replacement else R.string.previous_week),
+                                                            style=MaterialTheme.typography.labelMedium,
+                                                            color=if(previous.replacement) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                                        if(previous.replacement) Text(previous.name,style=MaterialTheme.typography.titleSmall)
+                                                        Text(previous.rawActual,style=MaterialTheme.typography.bodyMedium)
+                                                        if(previous.prescribedReps.isNotBlank()) Text(stringResource(R.string.previous_target_reps,previous.prescribedReps),style=MaterialTheme.typography.bodySmall)
+                                                        if(previous.replacement) Text(stringResource(R.string.replacement_explanation),style=MaterialTheme.typography.bodySmall)
+                                                    }
+                                                }
+                                            }
                                             if((r to c+1) in data.redCells || (r to c+2) in data.redCells)
                                                 Text(stringResource(R.string.film),color=Color(0xFFE5484D))
                                             val notes=grid.cell(r,c+5)

@@ -11,3 +11,5 @@
 
 - Maintain docs/HANDOFF.md after every milestone: exact branch/commit, verification, limitations, user-approved decisions, next steps. A new chat must be able to resume without relying on chat history.
 - Preserve completed exercise label snapshots; different variants and replacements are distinct exercises, never group in graphs or merge PRs. Coordinates are not stable identity. Maintain docs/LOGGING.md, privacy-safe diagnostics, and docs/SIGNING.md. Never commit signing material.
+
+- Replacement context is a previous-week UI-only exception; never use it for exercise matching, charts, PRs or suggested weight. Tests must cover old→new→new and missing/hidden/ambiguous weeks.

@@ -37,4 +37,8 @@
     <string name="setup_info">Developer setup: signing certificate SHA-1</string>
     <string name="open_link">Open exercise link</string>
     <string name="original_name">Previously observed exercise name retained</string>
+    <string name="previous_replacement">Previous week – different exercise</string>
+    <string name="previous_week">Previous week</string>
+    <string name="previous_target_reps">Prescribed reps: %1$s</string>
+    <string name="replacement_explanation">Previous exercise for reference only. Separate history.</string>
 </resources>
