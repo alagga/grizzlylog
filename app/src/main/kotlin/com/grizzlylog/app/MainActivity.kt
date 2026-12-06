@@ -1,6 +1,11 @@
 package com.grizzlylog.app
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -40,10 +45,21 @@ class MainActivity : ComponentActivity() {
     private val cache by lazy { PlanCache(this) }
     private var sessions by mutableStateOf<List<LocalSession>>(emptyList())
     private var screen by mutableIntStateOf(1)
+    private var detailContext by mutableStateOf<String?>(null)
+    private var manualBlockId:Int?=null
+    private var newBlocks by mutableStateOf<Set<Int>>(emptySet())
+    private var cacheReady=false
+    private var resumed=false
+    private var lastAttempt=0L
+    private val refreshHandler=Handler(Looper.getMainLooper())
+    private val refreshTick=object:Runnable { override fun run() { if(resumed) { refresh();refreshHandler.postDelayed(this,60_000L) } } }
+    private data class RefreshRequest(val url:String,val id:String,val interactive:Boolean,val target:Int?,val freeze:Boolean)
+    private var request:RefreshRequest?=null
     private var workoutOpen by mutableStateOf(false)
     private var workoutId by mutableStateOf<String?>(null)
     private var trainingWeek by mutableStateOf<Int?>(null)
     private var selectedDay by mutableStateOf<Int?>(null)
+    private var workoutColumn by mutableStateOf<Int?>(null)
     private var selectedWeek by mutableStateOf<Int?>(null)
     private var offline by mutableStateOf(false)
     private var saving by mutableStateOf(false)
@@ -121,9 +137,29 @@ class MainActivity : ComponentActivity() {
     private val authLauncher=registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         try {
             val data=result.data
-            if (data==null) { busy=false; status=R.string.auth_error }
+            if(data==null) failRefresh(R.string.auth_error)
             else authorized(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data).accessToken)
-        } catch (_:Exception) { busy=false; status=R.string.auth_error }
+        } catch (_:Exception) { failRefresh(R.string.auth_error) }
+    }
+    private fun catalog(input:List<SheetTab>):List<SheetTab> =
+        PlanSelection.blocks(input.map { BlockEntry(it.id,it.name) }).mapNotNull { b->input.firstOrNull { it.id==b.id } }
+    private fun preferenceKey(id:String,suffix:String)="plan_"+PlanParser.digest(id)+"_"+suffix
+    private fun updateBlockNotice(id:String,available:List<SheetTab>,baseline:List<SheetTab>) {
+        val p=getPreferences(MODE_PRIVATE)
+        val seenKey=preferenceKey(id,"seen")
+        val unreadKey=preferenceKey(id,"unread")
+        val seen=p.getStringSet(seenKey,null)?.mapNotNull { it.toIntOrNull() }?.toSet()
+            ?: catalog(baseline).map { it.id }.toSet()
+        val known=catalog(available).map { it.id }.toSet()
+        val found=PlanSelection.newBlocks(seen,available.map { BlockEntry(it.id,it.name) })
+        val unread=(p.getStringSet(unreadKey,emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet()+found).intersect(known)
+        p.edit().putStringSet(seenKey,(seen+known).map { it.toString() }.toSet()).putStringSet(unreadKey,unread.map { it.toString() }.toSet()).apply()
+        newBlocks=unread
+        if(found.isNotEmpty()) diagnostics.event("new_blocks_detected",found.size)
+    }
+    private fun acknowledgeBlocks() {
+        sheetId?.let { getPreferences(MODE_PRIVATE).edit().remove(preferenceKey(it,"unread")).apply() }
+        newBlocks=emptySet()
     }
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
@@ -133,72 +169,125 @@ class MainActivity : ComponentActivity() {
             val saved=runCatching { local.all() }
             val cached=runCatching { cache.read() }.getOrNull()
             runOnUiThread {
+                if(isDestroyed) return@runOnUiThread
                 saved.onSuccess { sessions=it }.onFailure { toast(R.string.local_save_error) }
-                if(cached!=null && imported==null && !busy) {
+                if(cached!=null && (link.isBlank() || SpreadsheetLink.parse(link)==cached.sheet)) {
                     sheetId=cached.sheet;chosen=cached.tab;tabs=cached.tabs;imported=cached.data;historicalNames=cached.names;offline=true
                     if(link.isBlank()) link="https://docs.google.com/spreadsheets/d/"+cached.sheet+"/edit"
+                    newBlocks=getPreferences(MODE_PRIVATE).getStringSet(preferenceKey(cached.sheet,"unread"),emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
                 }
+                cacheReady=true
+                if(resumed) refresh()
             }
         }
         setContent { Preview() }
     }
-    private fun connect() {
-        val id=SpreadsheetLink.parse(link)
-        if(id==null) { status=R.string.link_error; return }
-        diagnostics.event("connect_requested")
-        busy=true; status=null; token=null
-        if(sheetId!=id) { tabs=emptyList();chosen=null;imported=null;historicalNames=emptyMap();selectedDay=null;selectedWeek=null;trainingWeek=null;workoutOpen=false;workoutId=null }
-        sheetId=id;getPreferences(MODE_PRIVATE).edit().putString("sheet_link",link).apply()
+    override fun onResume() {
+        super.onResume()
+        resumed=true
+        refreshHandler.removeCallbacks(refreshTick)
+        refresh()
+        refreshHandler.postDelayed(refreshTick,60_000L)
+    }
+    override fun onPause() {
+        resumed=false
+        refreshHandler.removeCallbacks(refreshTick)
+        super.onPause()
+    }
+    private fun online():Boolean {
+        val cm=getSystemService(ConnectivityManager::class.java)
+        return cm?.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)==true
+    }
+    private fun failRefresh(message:Int) {
+        busy=false;request=null;token=null;status=message;offline=imported!=null
+        diagnostics.event("refresh_failed")
+    }
+    private fun refresh(url:String=link,interactive:Boolean=false,target:Int?=null) {
+        if(!cacheReady || busy || saving || url.isBlank()) return
+        val id=SpreadsheetLink.parse(url)
+        if(id==null) { if(interactive) status=R.string.link_error;return }
+        if((workoutOpen || sessions.any { it.timing.running }) && imported!=null && (id!=sheetId || (target!=null && target!=chosen?.id))) {
+            if(interactive) toast(R.string.finish_active_first);return
+        }
+        val now=SystemClock.elapsedRealtime()
+        if(!interactive && lastAttempt>0 && now-lastAttempt<5_000L) return
+        lastAttempt=now
+        if(!online()) { offline=imported!=null;status=R.string.offline_sync;return }
+        val freeze=id==sheetId && imported!=null && (workoutOpen || sessions.any { it.timing.running })
+        request=RefreshRequest(url,id,interactive,target,freeze)
+        diagnostics.event(if(interactive) "connect_requested" else "auto_refresh_requested")
+        busy=true;status=null
         val req=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets.readonly"))).build()
         Identity.getAuthorizationClient(this).authorize(req)
             .addOnSuccessListener(this) { result ->
                 if(result.hasResolution()) {
                     val pending=result.pendingIntent
-                    if(pending==null) { busy=false; status=R.string.auth_error }
+                    if(pending==null || request?.interactive!=true) failRefresh(R.string.reconnect_needed)
                     else authLauncher.launch(IntentSenderRequest.Builder(pending.intentSender).build())
                 } else authorized(result.accessToken)
-            }.addOnFailureListener(this) { diagnostics.event("authorization_failed"); busy=false; status=R.string.auth_error }
+            }.addOnFailureListener(this) { diagnostics.event("authorization_failed");failRefresh(R.string.reconnect_needed) }
     }
     private fun error(e:Exception): Int = when((e as? SheetsFailure)?.status) {
-        401 -> R.string.auth_error
+        401 -> R.string.reconnect_needed
         403,404 -> R.string.access_error
         else -> R.string.network_error
     }
     private fun authorized(value:String?) {
-        if(value.isNullOrBlank()) { busy=false; status=R.string.auth_error; return }
-        val id=sheetId ?: run { busy=false; status=R.string.link_error; return }
+        val req=request ?: return
+        if(value.isNullOrBlank()) { failRefresh(R.string.reconnect_needed);return }
         token=value
         diagnostics.event("authorization_granted")
+        val same=req.id==sheetId
+        val baseline=if(same) tabs else emptyList()
+        val manual=if(same) manualBlockId else null
         executor.execute {
             try {
-                val result=SheetsReader(value).tabs(id)
+                val reader=SheetsReader(value)
+                val result=reader.tabs(req.id)
+                val blocks=catalog(result)
+                if(blocks.isEmpty()) { runOnUiThread { if(!isDestroyed) failRefresh(R.string.no_tabs) };return@execute }
                 diagnostics.event("tabs_loaded",result.size)
-                runOnUiThread { if(!isDestroyed) { tabs=result; busy=false; status=if(result.isEmpty()) R.string.no_tabs else null; val current=chosen; if(current!=null && result.any { it.id==current.id }) open(result.first { it.id==current.id }) } }
-            } catch(e:Exception) { diagnostics.event("load_failed",(e as? SheetsFailure)?.status); runOnUiThread { if(!isDestroyed) { busy=false; status=error(e) } } }
-        }
-    }
-    private fun open(tab:SheetTab) {
-        val id=sheetId ?: return
-        val t=token ?: return
-        if(chosen?.id!=tab.id) { imported=null;selectedDay=null;selectedWeek=null };busy=true; status=null; chosen=tab
-        executor.execute {
-            try {
-                val result=SheetsReader(t).grid(id,tab)
-                val names=history.capture(id,tab.id,result)
-                val discovered=GridDiscovery.discover(result.grid)
-                val plans=discovered.days.flatMap { d->d.weeks.filter { it.publication==Publication.AVAILABLE }.map { w->PlanParser.day(result.grid,d,w,result.redCells,names) } }
+                val target=blocks.firstOrNull { it.id==(req.target ?: manual) } ?: blocks.first()
+                if(req.freeze) {
+                    runOnUiThread {
+                        if(isDestroyed) return@runOnUiThread
+                        updateBlockNotice(req.id,result,baseline);tabs=result;busy=false;request=null;status=null
+                        diagnostics.event("refresh_grid_deferred")
+                    }
+                    return@execute
+                }
+                val grid=reader.grid(req.id,target)
+                val names=history.capture(req.id,target.id,grid)
+                val discovered=GridDiscovery.discover(grid.grid)
+                val plans=discovered.days.flatMap { d->d.weeks.filter { it.publication==Publication.AVAILABLE }.map { w->PlanParser.day(grid.grid,d,w,grid.redCells,names) } }
                 diagnostics.event("parsed_exercises",plans.sumOf { it.exercises.size })
                 diagnostics.event("parsed_set_rows",plans.sumOf { p->p.exercises.sumOf { it.sets.size } })
                 diagnostics.event("count_mismatch_exercises",plans.sumOf { p->p.exercises.count { it.countMismatch } })
                 diagnostics.event("unparsed_entries",plans.sumOf { p->p.exercises.count { it.raw.isNotBlank() }+p.exercises.sumOf { e->e.sets.count { it.rawActual.isNotBlank() && it.actual==null } } })
-                cache.save(CachedPlan(id,tab,tabs,result,names))
-                diagnostics.event("parsed_days",GridDiscovery.discover(result.grid).days.size)
-                diagnostics.event("grid_loaded",result.grid.rows.size)
-                runOnUiThread { if(!isDestroyed) { historicalNames=names; imported=result; busy=false;offline=false } }
-            } catch(e:Exception) { diagnostics.event("load_failed",(e as? SheetsFailure)?.status); runOnUiThread { if(!isDestroyed) { busy=false; status=error(e) } } }
+                cache.save(CachedPlan(req.id,target,result,grid,names))
+                diagnostics.event("parsed_days",discovered.days.size)
+                diagnostics.event("grid_loaded",grid.grid.rows.size)
+                runOnUiThread {
+                    if(isDestroyed) return@runOnUiThread
+                    updateBlockNotice(req.id,result,baseline)
+                    if(!same || chosen?.id!=target.id) {
+                        selectedDay=null;selectedWeek=null;trainingWeek=null;workoutOpen=false;workoutId=null;detailContext=null;workoutColumn=null
+                    }
+                    manualBlockId=if(req.target!=null) target.id else if(same) manual?.takeIf { id->blocks.any { it.id==id } } else null
+                    sheetId=req.id;link=req.url;tabs=result;chosen=target;historicalNames=names;imported=grid
+                    getPreferences(MODE_PRIVATE).edit().putString("sheet_link",link).apply()
+                    busy=false;offline=false;request=null;status=null
+                    if(req.target!=null) acknowledgeBlocks()
+                    diagnostics.event("refresh_completed")
+                }
+            } catch(e:Exception) {
+                diagnostics.event("load_failed",(e as? SheetsFailure)?.status)
+                runOnUiThread { if(!isDestroyed) failRefresh(error(e)) }
+            }
         }
     }
-    override fun onDestroy() { executor.shutdownNow(); super.onDestroy() }
+    private fun open(tab:SheetTab) { refresh(interactive=true,target=tab.id) }
+    override fun onDestroy() { refreshHandler.removeCallbacks(refreshTick);executor.shutdownNow();super.onDestroy() }
     @Suppress("DEPRECATION")
     private fun fingerprint():String = runCatching {
         val cert=packageManager.getPackageInfo(packageName,android.content.pm.PackageManager.GET_SIGNATURES).signatures!!.first().toByteArray()
@@ -210,7 +299,7 @@ class MainActivity : ComponentActivity() {
             else lightColorScheme(primary=Color(0xFF765600),background=Color(0xFFF5F5F5))
         MaterialTheme(colorScheme=scheme) {
             Surface(modifier=Modifier.fillMaxSize()) {
-                BackHandler(settings || (screen==1 && workoutOpen) || screen!=1) { if(settings) settings=false else if(screen==1 && workoutOpen) workoutOpen=false else { screen=1;workoutOpen=false } }
+                BackHandler(settings || detailContext!=null || (screen==1 && workoutOpen) || screen!=1) { if(settings) settings=false else if(detailContext!=null) detailContext=null else if(screen==1 && workoutOpen) workoutOpen=false else { screen=1;workoutOpen=false } }
                 if(settings) { SettingsView(); return@Surface }
                 val data=imported
                 val discovery=remember(data) { data?.let { GridDiscovery.discover(it.grid) } }
@@ -227,16 +316,17 @@ class MainActivity : ComponentActivity() {
                         TrainingDayItem(p,ctx,n,sessions.firstOrNull { it.context==ctx && it.fingerprint==p.fingerprint })
                     }
                 }
-                val defaultWeek=currentWorkoutWeek(groups.map { w->
-                    val items=allItems.filter { it.plan.week.startColumn==w.startColumn }
-                    WeekProgress(w.startColumn,items.isNotEmpty(),items.isNotEmpty()&&items.all { it.complete })
-                })
-                val visibleColumn=selectedWeek ?: defaultWeek
-                val trainingColumn=trainingWeek ?: defaultWeek
+                val defaultWeek=PlanSelection.newestWeek(groups)
+                val completedWeeks=groups.filter { w->
+                    val pubs=discovery?.days.orEmpty().mapNotNull { d->d.weeks.firstOrNull { it.startColumn==w.startColumn }?.publication }
+                    PlanSelection.completedWeek(pubs,allItems.filter { it.plan.week.startColumn==w.startColumn }.map { it.complete })
+                }.map { it.startColumn }.toSet()
+                val visibleColumn=selectedWeek?.takeIf { c->groups.any { it.startColumn==c } } ?: defaultWeek
+                val trainingColumn=trainingWeek?.takeIf { c->groups.any { it.startColumn==c } } ?: defaultWeek
                 val weekItems=allItems.filter { it.plan.week.startColumn==trainingColumn }
                 val running=sessions.filter { it.timing.running }
                 val day=discovery?.days?.firstOrNull { it.headerRow==selectedDay }
-                val week=day?.weeks?.firstOrNull { it.startColumn==visibleColumn && it.publication==Publication.AVAILABLE }
+                val week=day?.weeks?.firstOrNull { it.startColumn==workoutColumn && it.publication==Publication.AVAILABLE }
                 val plan=remember(data,day,week,historicalNames) { if(data!=null && day!=null && week!=null) PlanParser.day(data.grid,day,week,data.redCells,historicalNames) else null }
                 val context=if(plan!=null && chosen!=null && sheetId!=null) LocalSession.context(sheetId!!,chosen!!.id,plan) else null
                 val scope=sheetId?.let(PlanParser::digest).orEmpty()
@@ -247,6 +337,28 @@ class MainActivity : ComponentActivity() {
                     (sessions.filter { scope.isNotBlank() && it.sheetScope==scope }+listOfNotNull(active)).flatMap { it.personalNotes.entries }.groupBy { it.key }.mapValues { (_,entries)->entries.maxBy { it.value.updated }.value }
                 }
                 val stateHolder=rememberSaveableStateHolder()
+                var planMenu by remember { mutableStateOf(false) }
+                var connectionDialog by remember { mutableStateOf(false) }
+                var editLink by remember { mutableStateOf("") }
+                var blockMenu by remember { mutableStateOf(false) }
+                val detail=allItems.firstOrNull { it.context==detailContext }
+                fun startItem(item:TrainingDayItem) {
+                    if(busy || saving) return
+                    val previous=item.session
+                    val baseSession=(previous ?: LocalSession.fresh(item.context,chosen?.name.orEmpty(),item.dayNumber,item.plan)).let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it }
+                    fun show(id:String?) {
+                        selectedDay=item.plan.day.headerRow;workoutColumn=item.plan.week.startColumn
+                        workoutId=id;workoutOpen=true;detailContext=null;screen=1
+                    }
+                    if(item.complete || baseSession.timing.running) show(previous?.id)
+                    else if(running.isEmpty()) saveSession(baseSession.copy(timing=baseSession.timing.start(System.currentTimeMillis()))) { ok->
+                        if(ok) { diagnostics.event("workout_started");show(baseSession.id) }
+                    }
+                }
+                if(connectionDialog) AlertDialog(onDismissRequest={connectionDialog=false},title={Text(stringResource(R.string.plan_connection))},
+                    text={OutlinedTextField(editLink,{editLink=it},label={Text(stringResource(R.string.sheet_link))},modifier=Modifier.fillMaxWidth(),singleLine=true)},
+                    confirmButton={TextButton(enabled=SpreadsheetLink.parse(editLink)!=null&&!busy,onClick={connectionDialog=false;refresh(editLink,true)}) {Text(stringResource(R.string.connect))}},
+                    dismissButton={TextButton(onClick={connectionDialog=false}){Text(stringResource(android.R.string.cancel))}})
                 val changed=context!=null && plan!=null && sessions.any { it.context==context && it.fingerprint!=plan.fingerprint }
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     Column(Modifier.fillMaxWidth().padding(horizontal=14.dp)) {
@@ -256,72 +368,80 @@ class MainActivity : ComponentActivity() {
                             Text(stringResource(R.string.app_name),style=MaterialTheme.typography.headlineSmall)
                             Text(stringResource(if(offline) R.string.offline_plan else R.string.status),style=MaterialTheme.typography.labelSmall)
                         }
-                        IconButton(onClick={settings=true}) { Icon(painterResource(R.drawable.ic_settings),contentDescription=stringResource(R.string.settings)) }
+                        if(screen==0) Box {
+                            IconButton(onClick={planMenu=true}) { Icon(painterResource(R.drawable.ic_more),contentDescription=stringResource(R.string.plan_menu)) }
+                            DropdownMenu(expanded=planMenu,onDismissRequest={planMenu=false}) {
+                                DropdownMenuItem(text={Text(stringResource(R.string.plan_connection))},onClick={planMenu=false;editLink=link;connectionDialog=true},enabled=!busy)
+                                DropdownMenuItem(text={Text(stringResource(R.string.refresh_plan))},onClick={planMenu=false;refresh(interactive=true)},enabled=link.isNotBlank()&&!busy)
+                                DropdownMenuItem(text={Text(stringResource(R.string.settings))},onClick={planMenu=false;settings=true})
+                            }
+                        } else IconButton(onClick={settings=true}) { Icon(painterResource(R.drawable.ic_settings),contentDescription=stringResource(R.string.settings)) }
                     }
                     }
                     Spacer(Modifier.height(6.dp))
-                    Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)) {
+                    if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    status?.let { message ->
+                        Text(stringResource(message),modifier=Modifier.padding(horizontal=14.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
                     stateHolder.SaveableStateProvider(screen) {
-                    when(screen) {
-                        1 -> if(workoutOpen && plan!=null && active!=null && data!=null) WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },
+                    when {
+                        (screen==0 || screen==1) && detail!=null -> PlanDayDetail(detail,saving||busy,running.any { it.id!=detail.session?.id },
+                            {detailContext=null},{startItem(detail)})
+                        screen==1 && workoutOpen && plan!=null && active!=null && data!=null -> WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },
                             { url->runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { toast(R.string.network_error) } },
                             ::selectVideo,::shareVideo,::copyText,{ event->diagnostics.event(event) },
-                            {workoutOpen=false},{workoutOpen=false;workoutId=null},Modifier.fillMaxSize())
-                        else TrainingWeekScreen(chosen?.name.orEmpty(),groups,trainingColumn,weekItems,running,saving||busy,
+                            {workoutOpen=false},{workoutOpen=false;workoutId=null;lastAttempt=0;refresh()},Modifier.fillMaxSize().padding(horizontal=12.dp))
+                        screen==1 -> TrainingWeekScreen(chosen?.name.orEmpty(),groups,trainingColumn,weekItems,running,saving||busy,
                             {col->trainingWeek=col},
-                            { item->
-                                val previous=item.session
-                                val scopeId=sheetId?.let(PlanParser::digest).orEmpty()
-                                val baseSession=(previous ?: LocalSession.fresh(item.context,chosen?.name.orEmpty(),item.dayNumber,item.plan)).let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scopeId) else it }
-                                fun show(id:String?) { selectedDay=item.plan.day.headerRow;selectedWeek=item.plan.week.startColumn;trainingWeek=item.plan.week.startColumn;workoutId=id;workoutOpen=true;screen=1 }
-                                if(item.complete || baseSession.timing.running) show(previous?.id)
-                                else if(running.isEmpty()) saveSession(baseSession.copy(timing=baseSession.timing.start(System.currentTimeMillis()))) { ok->
-                                    if(ok) { diagnostics.event("workout_started");show(baseSession.id) }
-                                }
-                            },{screen=0},
-                            {s,rpe->saveSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) diagnostics.event("session_finished") }},
-                            Modifier.fillMaxSize())
-                        2,3 -> ArchiveScreen(sessions,screen==2,::copyText,::shareVideo,{ s->saveSession(s) },saving,Modifier.fillMaxSize())
+                            {item->detailContext=item.context;workoutOpen=false},
+                            {screen=0},
+                            {s,rpe->saveSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) {diagnostics.event("session_finished");lastAttempt=0;refresh()} }},
+                            Modifier.fillMaxSize(),completedWeeks)
+                        screen==2 || screen==3 -> ArchiveScreen(sessions,screen==2,::copyText,::shareVideo,{ s->saveSession(s) },saving,Modifier.fillMaxSize().padding(horizontal=12.dp))
                         else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
-                            item {
-                                OutlinedTextField(link,{link=it},Modifier.fillMaxWidth(),label={Text(stringResource(R.string.sheet_link))},singleLine=true,enabled=!busy)
-                                Button(onClick={connect()},enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.connect)) }
-                                if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                                status?.let { Text(stringResource(it),color=MaterialTheme.colorScheme.error) }
+                            if(data==null && tabs.isEmpty()) item {
+                                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                                    Text(stringResource(R.string.no_plan),style=MaterialTheme.typography.titleLarge)
+                                    Text(stringResource(R.string.add_plan_info))
+                                    Button(onClick={editLink=link;connectionDialog=true},enabled=!busy,modifier=Modifier.fillMaxWidth()) {Text("+  "+stringResource(R.string.add_plan))}
+                                }
                             }
                             if(tabs.isNotEmpty()) item {
-                                Text(stringResource(R.string.choose_block),style=MaterialTheme.typography.titleMedium)
-                                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                    tabs.forEach { tab -> FilterChip(selected=chosen?.id==tab.id,onClick={open(tab)},enabled=!busy && token!=null,label={Text(tab.name)}) }
+                                Column(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                    Text(stringResource(R.string.choose_block),style=MaterialTheme.typography.labelMedium)
+                                    Box {
+                                        OutlinedButton(onClick={blockMenu=true},enabled=!busy,modifier=Modifier.fillMaxWidth()) {
+                                            Text(chosen?.name.orEmpty(),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                                            Text("⌄")
+                                        }
+                                        DropdownMenu(expanded=blockMenu,onDismissRequest={blockMenu=false}) {
+                                            DropdownMenuItem(text={Text(stringResource(R.string.auto_latest_block))},onClick={blockMenu=false;manualBlockId=null;lastAttempt=0;refresh(interactive=true)})
+                                            catalog(tabs).forEach { tab ->
+                                                DropdownMenuItem(text={Text(tab.name+(if(tab.id in newBlocks) " •" else ""))},onClick={blockMenu=false;open(tab)},enabled=running.isEmpty()||chosen?.id==tab.id)
+                                            }
+                                        }
+                                    }
+                                    if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
                                 }
                             }
                             if(data!=null && discovery!=null) {
-                                if(groups.isEmpty()) item { Text(stringResource(R.string.unsupported)) }
-                                item {
-                                    Text(stringResource(R.string.week),style=MaterialTheme.typography.titleMedium)
-                                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                        groups.forEach { group -> FilterChip(selected=visibleColumn==group.startColumn,onClick={selectedWeek=group.startColumn},label={Text(group.label)}) }
-                                    }
-                                }
+                                if(groups.isEmpty()) item { Text(stringResource(R.string.unsupported),modifier=Modifier.padding(horizontal=12.dp)) }
+                                item { WeekStrip(groups,visibleColumn,completedWeeks,{ c->selectedWeek=c;detailContext=null }) }
                                 items(discovery.days,key={it.headerRow}) { d ->
                                     val w=d.weeks.firstOrNull { it.startColumn==visibleColumn }
-                                    val p=remember(data,d,w,historicalNames) { w?.takeIf { it.publication==Publication.AVAILABLE }?.let { PlanParser.day(data.grid,d,it,data.redCells,historicalNames) } }
-                                    Card(Modifier.fillMaxWidth()) {
-                                        Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                            Text(d.title,style=MaterialTheme.typography.titleLarge)
-                                            if(p==null) Text(stringResource(when(w?.publication) {
-                                                Publication.HIDDEN -> R.string.hidden
-                                                Publication.NEEDS_REVIEW -> R.string.unsupported
-                                                else -> R.string.not_released
-                                            })) else {
-                                                p.exercises.forEach { e -> Text(e.name+(if(e.warmup) "" else " · "+e.count+" ×"),style=MaterialTheme.typography.bodyMedium) }
-                                                Button(onClick={trainingWeek=w!!.startColumn;workoutOpen=false;workoutId=null;screen=1},modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.open_training)) }
+                                    val p=allItems.firstOrNull { it.plan.day.headerRow==d.headerRow && it.plan.week.startColumn==visibleColumn }
+                                    if(w?.publication!=Publication.HIDDEN) Box(Modifier.padding(horizontal=12.dp)) {
+                                        if(p!=null) DayCard(p){detailContext=p.context}
+                                        else Card(Modifier.fillMaxWidth()) {
+                                            Column(Modifier.padding(14.dp)) {
+                                                Text(d.title,style=MaterialTheme.typography.titleMedium)
+                                                Text(stringResource(if(w?.publication==Publication.NEEDS_REVIEW) R.string.unsupported else R.string.not_released),style=MaterialTheme.typography.bodySmall)
                                             }
                                         }
                                     }
                                 }
                             }
-                            item { Text(stringResource(R.string.dev_body),style=MaterialTheme.typography.bodySmall) }
                         }
                     }
                     }
@@ -330,8 +450,8 @@ class MainActivity : ComponentActivity() {
                         val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.history)
                         val icons=listOf(R.drawable.ic_nav_plan,R.drawable.ic_nav_training,R.drawable.ic_nav_feedback,R.drawable.ic_nav_history)
                         labels.forEachIndexed { index,id ->
-                            NavigationBarItem(selected=screen==index,onClick={if(index==1 && screen==1) workoutOpen=false;screen=index;diagnostics.event("navigation_changed",index)},
-                                icon={Icon(painterResource(icons[index]),contentDescription=null,modifier=Modifier.size(24.dp))},
+                            NavigationBarItem(selected=screen==index,onClick={detailContext=null;if(index==1 && screen==1) workoutOpen=false;if(index==0){acknowledgeBlocks();workoutOpen=false};screen=index;diagnostics.event("navigation_changed",index)},
+                                icon={BadgedBox(badge={if(index==0 && newBlocks.isNotEmpty()) Badge {Text(newBlocks.size.toString())}}) { Icon(painterResource(icons[index]),contentDescription=null,modifier=Modifier.size(24.dp)) }},
                                 label={Text(stringResource(id),maxLines=1,style=MaterialTheme.typography.labelSmall)},
                                 colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.primary,
                                     selectedTextColor=MaterialTheme.colorScheme.primary,indicatorColor=MaterialTheme.colorScheme.primary.copy(alpha=.12f)))

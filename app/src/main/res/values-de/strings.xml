@@ -135,4 +135,15 @@
     <string name="stop_recording">Logaufnahme stoppen</string>
     <string name="new_recording_title">Neue Logaufnahme starten?</string>
     <string name="new_recording_warning">Die vorige Aufnahme wird ersetzt. Teile sie zuerst, wenn du sie behalten möchtest.</string>
+    <string name="week_completed">Woche abgeschlossen</string>
+    <string name="plan_connection">Planverbindung</string>
+    <string name="plan_menu">Planoptionen</string>
+    <string name="refresh_plan">Jetzt aktualisieren</string>
+    <string name="reconnect_needed">Google-Verbindung benötigt Aufmerksamkeit. In den Planoptionen erneut verbinden.</string>
+    <string name="offline_sync">Offline – zuletzt gespeicherter Plan wird angezeigt.</string>
+    <string name="no_plan">Kein Trainingsplan</string>
+    <string name="add_plan_info">Verbinde deinen Google-Sheets-Plan einmalig. Beim Öffnen von GrizzlyLog wird er automatisch aktualisiert.</string>
+    <string name="add_plan">Trainingsplan hinzufügen</string>
+    <string name="auto_latest_block">Automatisch neuesten Block auswählen</string>
+    <string name="new_block_notice">%1$d neue Trainingsblöcke</string>
 </resources>
