@@ -41,3 +41,6 @@ Plan opens selected block's week list (descending); up to block picker, tap week
 
 ## Revised feedback and refresh rules (2026-12-06)
 Supersedes earlier one-minute polling and combined feedback/archive. No periodic foreground polling. Refresh on initial open/resume with five-minute cooldown, manual refresh and deferred refresh after workout. Read-only until safe write-sync milestone; future event-driven outgoing queue on explicit saved changes, retry on connectivity and preflight/readback. Training status independent from feedback; see [FEEDBACK.md](FEEDBACK.md) for workflow, examples and FAQ. History is exercise/session view, with local sets and currently loaded block parsed values; global imported history remains pending. Active week indicated by border and bold text, no Active label. Compact block/back controls.
+
+## Cross-tab week navigation
+Supersedes nested week/day navigation in Plan. Plan ends at the selected block's week cards. Selecting a week switches to Training and selects that exact week (including historical/unreleased weeks), preserving the block and any persisted running session. Day details and explicit workout start are exclusively in Training. Returning to Plan shows the block's week cards, not a duplicate week view.

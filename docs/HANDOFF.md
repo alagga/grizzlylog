@@ -57,3 +57,6 @@ User requested removal of minute polling, compact active-week markings and back 
 
 ## Verified 0.2.2 build 10
 Feature e6e08c409f2381921d786edb84a5666467cc39bd passed push CI 47684303359 and PR CI 47684309134. Job 146192250344 completed core tests, assembleDebug, lintDebug and pinned SHA-1/SHA-256 signer verification. PR #15 merged into integration at fb68cae16d596ed6b8e069923e6cb61eb07f049d. Artifact 16002565857 extracted as GrizzlyLog-0.2.2-build10.apk, 10006504 bytes, SHA-256 329b7b609e18c145a3ef738fe24d4d0032f48a2c37f5b87dee00d1b201a15b2a. ZIP/APK CRC integrity and manifest/classes entries verified. Device acceptance and post-merge CI not independently confirmed at delivery. No Sheets writes or main merge. Global historical import, charting, outgoing synchronization and GL-001/002/003 remain pending.
+
+## 0.2.2 build 11 navigation refinement
+User requested tapping Plan week to directly open Training tab for the same week, instead of duplicating the week view inside Plan. Removed redundant selectedWeek state and nested Plan day list. Handoff sets trainingWeek and screen, clears transient detail/workout presentation only; running persisted session is unchanged. Training retains explicit start and week selector; selector scrolls to selection. CI/device validation pending; no Sheets writes, no main merge.

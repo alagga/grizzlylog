@@ -6,6 +6,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,7 +39,12 @@ fun weekStatusLabel(status:WeekStatus):Int=when(status) {
 @Composable
 fun WeekStrip(weeks:List<WeekPreview>,selected:Int?,statuses:Map<Int,WeekStatus>,active:Int?,onWeek:(Int)->Unit) {
     val ordered=weeks.sortedWith(compareByDescending<WeekPreview>{it.number}.thenByDescending{it.startColumn})
-    LazyRow(Modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    val state=rememberLazyListState(initialFirstVisibleItemIndex=ordered.indexOfFirst { it.startColumn==selected }.coerceAtLeast(0))
+    LaunchedEffect(selected,ordered.map { it.startColumn }) {
+        val index=ordered.indexOfFirst { it.startColumn==selected }
+        if(index>=0 && state.layoutInfo.visibleItemsInfo.none { it.index==index }) state.scrollToItem(index)
+    }
+    LazyRow(Modifier.fillMaxWidth(),state=state,contentPadding=PaddingValues(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         items(ordered,key={it.startColumn}) { w->
             val status=statuses[w.startColumn] ?: WeekStatus.UPCOMING
             val color=weekStatusColor(status)
