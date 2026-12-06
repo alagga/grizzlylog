@@ -190,4 +190,14 @@
     <string name="settings_diagnostics_summary">Record and share app logs</string>
     <string name="settings_backup_summary">Export or restore local workouts</string>
     <string name="settings_developer_summary">System log buffer and signing certificate</string>
+    <string name="abort_workout">Cancel workout</string>
+    <string name="abort_workout_info">Stop the timer and return this workout to a draft? Saved sets, checkmarks and notes are kept. Starting again starts a new timer.</string>
+    <string name="check_without_actual">Mark done without measured values</string>
+    <string name="warmup_done">Warm-up completed</string>
+    <string name="shared_weight_hint">Shared sheet weight: %1$s kg (suggestion only)</string>
+    <string name="help_title">Help</string>
+    <string name="help_plan">Select a block, then a week. Pull down to refresh the plan.</string>
+    <string name="help_training">Open a day, start the workout, save sets or check off warm-ups. Finish with Session RPE. Cancel from the menu to keep a draft.</string>
+    <string name="help_feedback">Prepare set and exercise feedback, then share each message in order and confirm sending. Missing video can be acknowledged.</string>
+    <string name="help_history">Browse recorded sets by exercise or session.</string>
 </resources>

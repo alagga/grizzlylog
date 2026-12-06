@@ -190,4 +190,14 @@
     <string name="settings_diagnostics_summary">App-Logs aufnehmen und teilen</string>
     <string name="settings_backup_summary">Lokale Trainings sichern oder wiederherstellen</string>
     <string name="settings_developer_summary">System-Logpuffer und Signaturzertifikat</string>
+    <string name="abort_workout">Training abbrechen</string>
+    <string name="abort_workout_info">Timer stoppen und Training wieder als Entwurf speichern? Gespeicherte Sätze, Haken und Notizen bleiben erhalten. Beim erneuten Start beginnt die Zeitmessung neu.</string>
+    <string name="check_without_actual">Ohne gemessene Werte abhaken</string>
+    <string name="warmup_done">Aufwärmen erledigt</string>
+    <string name="shared_weight_hint">Gemeinsames Tabellengewicht: %1$s kg (Vorschlag)</string>
+    <string name="help_title">Hilfe</string>
+    <string name="help_plan">Wähle einen Block und eine Woche. Ziehe die Übersicht nach unten, um den Plan zu aktualisieren.</string>
+    <string name="help_training">Öffne einen Tag, starte das Training, speichere Sätze oder hake das Aufwärmen ab. Beende mit Session-RPE. Abbrechen im Menü speichert einen Entwurf.</string>
+    <string name="help_feedback">Bereite Satz- und Übungsfeedback vor, teile die Nachrichten der Reihe nach und bestätige den Versand. Fehlende Videos kannst du bestätigen.</string>
+    <string name="help_history">Durchsuche aufgezeichnete Sätze nach Übung oder Training.</string>
 </resources>

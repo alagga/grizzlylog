@@ -2,6 +2,8 @@ package com.grizzlylog.app
 
 import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -66,7 +68,8 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     val initial=local?.actual ?: s.actual
     val suggested=plan.suggestedWeight(e,s)
     val initialReps=initial?.reps?.toString() ?: s.target.reps?.toString().orEmpty()
-    val initialKg=decimalText(initial?.kg ?: s.target.kg ?: suggested)
+    val shared=WorkoutChecklist.suggestedSharedWeight(e,s)
+    val initialKg=decimalText(initial?.kg ?: s.target.kg ?: suggested).ifBlank { shared.orEmpty() }
     val initialRpe=decimalText(TrainingInputs.defaultRpe(initial,s.target))
     var reps by rememberSaveable(session.id,k,initialReps) { mutableStateOf(initialReps) }
     var kg by rememberSaveable(session.id,k,initialKg) { mutableStateOf(initialKg) }
@@ -77,6 +80,8 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     val recorded=local!=null || s.actual!=null
     val unchanged=initial!=null && candidate!=null && initial.reps==candidate.reps &&
         initial.kg.compareTo(candidate.kg)==0 && (initial.rpe?.let { r->candidate.rpe?.compareTo(r)==0 } ?: (candidate.rpe==null))
+    val checklist=WorkoutChecklist.eligible(e,s)
+    val marked=session.checked(k)
     val checked=recorded && unchanged
     val green=if(MaterialTheme.colorScheme.background.luminanceCompat()>0.5f) Color(0xFF24753B) else Color(0xFF83D49A)
     val old=plan.prior(e)?.takeIf { ExerciseNames.sameExercise(it.name,e.name) }
@@ -91,6 +96,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     if(before.isNotBlank()) Text(stringResource(R.string.previous_value,before),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(s.ambiguousReps) Text(stringResource(R.string.ambiguous_reps),color=MaterialTheme.colorScheme.tertiary,style=MaterialTheme.typography.bodySmall)
     if(s.rawActual.isNotBlank() && s.actual==null) Text(stringResource(R.string.raw_entry,s.rawActual),style=MaterialTheme.typography.bodySmall)
+    if(shared!=null && local==null && s.actual==null) Text(stringResource(R.string.shared_weight_hint,shared),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
     if(suggested!=null && local==null && s.actual==null) Text(stringResource(R.string.suggested_kg,decimalText(suggested)),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
         NumericCell(kg,{kg=it},"kg",s.kg,false,!saving,Modifier.weight(1f))
@@ -99,7 +105,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
         FilledIconButton(onClick={
             val actual=candidate ?: return@FilledIconButton
             val v=LocalSet(k,e.name,s.index,e.sets.size,actual,local?.note.orEmpty(),local?.video,false)
-            onSave(session.copy(sets=session.sets+(k to v))) { ok ->
+            onSave(session.copy(sets=session.sets+(k to v),checkedItems=session.checkedItems-k)) { ok ->
                 if(ok) { onEvent("set_saved");if(!recorded && !session.finished) onRest() }
             }
         },enabled=candidate!=null&&!saving&&(!checked||local==null),
@@ -117,6 +123,10 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
         TextButton(onClick={rpe=TrainingInputs.stepRpe(rpe,1,s.target.rpe)},enabled=!saving,contentPadding=PaddingValues(horizontal=8.dp)) {
             Text("+ 0,5",style=MaterialTheme.typography.labelLarge)
         }
+    }
+    if(checklist && local==null && s.actual==null) Row(verticalAlignment=Alignment.CenterVertically) {
+        Checkbox(checked=marked,onCheckedChange={onSave(session.toggleCheck(k)) { ok->if(ok) onEvent("checklist_changed") }},enabled=!saving)
+        Text(stringResource(R.string.check_without_actual),style=MaterialTheme.typography.bodySmall)
     }
     if(s.film && e.layout!=Layout.GROUPED) {
         val q=session.queue()
@@ -181,8 +191,8 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
         now=System.currentTimeMillis()
         while(session.timing.running) { delay(1000);now=System.currentTimeMillis() }
     }
-    val total=plan.exercises.sumOf { it.sets.size }
-    val completed=plan.exercises.sumOf { e->e.sets.count { s-> session.sets.containsKey(setKey(e,s)) || s.actual!=null } }
+    val total=WorkoutChecklist.total(plan)
+    val completed=WorkoutChecklist.done(plan,session.sets.keys,session.checkedItems)
     Column(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text(session.block+" · "+session.week,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f))
@@ -211,17 +221,31 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                 }
             }
         }
-        LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=12.dp)) {
+        LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(16.dp),contentPadding=PaddingValues(bottom=12.dp)) {
             items(plan.exercises,key={it.row}) { e ->
                 val old=plan.prior(e)
                 val different=old!=null && !ExerciseNames.sameExercise(e.name,old.name)
                 val exerciseKey=ExerciseNames.key(e.name)
                 val note=persistentNotes[exerciseKey]?.text.orEmpty()
                 val (nowNotes,oldNotes)=TrainingInputs.notes(e.sheetNotes(),old?.sheetNotes().orEmpty(),old!=null&&!different)
-                Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
-                    Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                        Text(e.name,style=MaterialTheme.typography.titleLarge)
-                        Text(if(e.warmup) stringResource(R.string.warmup) else stringResource(R.string.set_count,e.count),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                val done=if(e.warmup) session.checked(WorkoutChecklist.key(e)) else e.sets.isNotEmpty() && e.sets.all { s->session.sets.containsKey(setKey(e,s)) || s.actual!=null || (WorkoutChecklist.eligible(e,s)&&session.checked(setKey(e,s))) }
+                OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,if(done) weekStatusColor(WeekStatus.COMPLETE).copy(alpha=.55f) else MaterialTheme.colorScheme.outlineVariant),
+                    colors=CardDefaults.outlinedCardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
+                    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Surface(color=MaterialTheme.colorScheme.primary.copy(alpha=.09f),modifier=Modifier.fillMaxWidth()) {
+                            Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(e.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
+                                    Text(if(e.warmup) stringResource(R.string.warmup) else stringResource(R.string.set_count,e.count),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                if(done) Icon(painterResource(R.drawable.ic_done),stringResource(R.string.finished_local),tint=weekStatusColor(WeekStatus.COMPLETE))
+                            }
+                        }
+                        Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        if(e.warmup) Row(verticalAlignment=Alignment.CenterVertically) {
+                            Checkbox(checked=done,onCheckedChange={onSaveResult(session.toggleCheck(WorkoutChecklist.key(e))) { ok->if(ok) onEvent("warmup_checked") }},enabled=!saving)
+                            Text(stringResource(R.string.warmup_done))
+                        }
                         if(e.countMismatch) Text(stringResource(R.string.count_mismatch,e.count,e.sets.size),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                         if(nowNotes.isNotEmpty() || oldNotes.isNotEmpty() || note.isNotBlank()) Surface(shape=RoundedCornerShape(10.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
                             Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -253,6 +277,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                         for(s in e.sets) key(session.id,e.row,s.index) {
                             SetEditor(plan,e,s,session,saving,onSaveResult,
                                 {deadline=SystemClock.elapsedRealtime()+duration*1000L;onEvent("timer_started")},onVideo,onShare,onCopy,onEvent)
+                        }
                         }
                     }
                 }

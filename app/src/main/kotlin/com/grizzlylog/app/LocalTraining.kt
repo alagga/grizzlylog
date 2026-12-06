@@ -28,7 +28,10 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     val rpe:String="",val finished:Boolean=false,val changed:Long=System.currentTimeMillis(),
     val sheetScope:String="",val personalNotes:Map<String,PersonalNote> = emptyMap(),
     val timing:WorkoutTiming=WorkoutTiming(),
-    val feedbackSlots:List<FeedbackSlot>?=null,val receipts:Map<String,String> = emptyMap()) {
+    val feedbackSlots:List<FeedbackSlot>?=null,val receipts:Map<String,String> = emptyMap(),val checkedItems:Set<String> = emptySet()) {
+    fun checked(key:String)=key in checkedItems
+    fun toggleCheck(key:String)=copy(checkedItems=if(key in checkedItems) checkedItems-key else checkedItems+key)
+    fun abort()=copy(timing=WorkoutTiming(),finished=false,rpe="")
     fun withPlan(plan:PlannedDay)=if(feedbackSlots==null) copy(feedbackSlots=FeedbackWorkflow.slots(plan)) else this
     fun queue()=FeedbackWorkflow.queue(day,dayNumber,feedbackSlots,sets.values.map {
         FeedbackEntry(it.key,it.name,it.number,it.total,it.actual,it.note,it.video)
@@ -50,7 +53,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
             JSONObject().put("key",s.key).put("exercise",s.exercise).put("index",s.index).put("total",s.total)
                 .put("group",s.group).put("film",s.film).put("grouped",s.grouped)
                 .put("actual",s.actual?.let { EntryCodec.encode(it,Prescription(null,null,null),Layout.GROUPED) } ?: JSONObject.NULL)
-        }) } ?: JSONObject.NULL).put("receipts",JSONObject(receipts))
+        }) } ?: JSONObject.NULL).put("receipts",JSONObject(receipts)).put("checkedItems",JSONArray(checkedItems.toList()))
     companion object {
         fun context(sheet:String,tab:Int,p:PlannedDay)=PlanParser.digest("$sheet|$tab|"+p.day.headerRow+"|"+p.week.startColumn)
         fun fresh(context:String,block:String,dayNumber:Int,p:PlannedDay)=LocalSession(UUID.randomUUID().toString(),context,p.fingerprint,block,p.week.label,p.day.title,dayNumber,feedbackSlots=FeedbackWorkflow.slots(p))
@@ -61,6 +64,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
             val e=o.optJSONObject("exerciseNotes") ?: JSONObject()
             val p=o.optJSONObject("personalNotes") ?: JSONObject()
             val receipts=o.optJSONObject("receipts") ?: JSONObject()
+            val checked=o.optJSONArray("checkedItems")?.let { a->require(a.length()<=1000);(0 until a.length()).map { a.getString(it) }.toSet() }.orEmpty()
             val slots=o.optJSONArray("feedbackSlots")?.let { arr->
                 require(arr.length()<=1000)
                 (0 until arr.length()).map { i->
@@ -74,10 +78,11 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
             return LocalSession(o.getString("id"),o.getString("context"),o.getString("fingerprint"),o.getString("block"),o.getString("week"),
                 o.getString("day"),o.getInt("dayNumber"),sets.associateBy { it.key },o.optString("notes"),
                 e.keys().asSequence().associateWith { e.getString(it) },o.optString("rpe"),o.optBoolean("finished"),o.getLong("changed"),o.optString("sheetScope"),p.keys().asSequence().associateWith { PersonalNote.read(p.getJSONObject(it)) },
-                WorkoutTiming(o.optLong("startedAt",0).takeIf { it>0 },o.optLong("endedAt",0).takeIf { it>0 }),slots,receipts.keys().asSequence().associateWith { receipts.getString(it) }).also {
+                WorkoutTiming(o.optLong("startedAt",0).takeIf { it>0 },o.optLong("endedAt",0).takeIf { it>0 }),slots,receipts.keys().asSequence().associateWith { receipts.getString(it) },checked).also {
                     require(it.id.length in 1..100 && it.dayNumber in 1..100 && it.notes.length<=20000)
                     require(it.context.matches(Regex("[0-9a-f]{64}")) && it.fingerprint.matches(Regex("[0-9a-f]{64}")))
                     require(it.sheetScope.isBlank() || it.sheetScope.matches(Regex("[0-9a-f]{64}")))
+                    require(it.checkedItems.size<=1000 && it.checkedItems.all { k->k.matches(Regex("[0-9]+:[0-9]+")) })
                     require(it.receipts.size<=3000 && it.receipts.values.all { v->v.matches(Regex("[0-9a-f]{64}")) })
                     require(it.personalNotes.size<=1000 && it.personalNotes.keys.all { k->k.length in 1..1000 })
                     require(!it.finished || !it.timing.running)

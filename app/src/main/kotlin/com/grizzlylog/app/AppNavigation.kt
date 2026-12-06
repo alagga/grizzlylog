@@ -1,6 +1,10 @@
 package com.grizzlylog.app
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -14,25 +18,31 @@ enum class SettingsSection { ROOT, DIAGNOSTICS, BACKUP, DEVELOPER }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GrizzlyTopBar(title:String,onUp:(()->Unit)?=null,actions:@Composable RowScope.()->Unit={}) {
+fun GrizzlyTopBar(title:String,onUp:(()->Unit)?=null,branded:Boolean=false,actions:@Composable RowScope.()->Unit={}) {
     TopAppBar(
-        title={ Text(title,maxLines=1,overflow=TextOverflow.Ellipsis) },
+        title={
+            if(branded) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Image(painterResource(R.drawable.ic_bear),null,Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)))
+                Text(stringResource(R.string.app_name),style=MaterialTheme.typography.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
+            } else Text(title,maxLines=1,overflow=TextOverflow.Ellipsis)
+        },
         navigationIcon={ if(onUp!=null) IconButton(onClick=onUp) {
             Icon(painterResource(R.drawable.ic_back),stringResource(R.string.back))
         } },
         actions=actions,
         windowInsets=WindowInsets(0,0,0,0),
-        colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background)
+        colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.surface)
     )
 }
 
 @Composable
-fun SettingsDestination(title:String,description:String,onOpen:()->Unit) {
+fun SettingsDestination(title:String,description:String,icon:Int,onOpen:()->Unit) {
     ListItem(
         headlineContent={Text(title)},
         supportingContent={Text(description)},
+        leadingContent={Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.primary.copy(alpha=.12f)) { Icon(painterResource(icon),null,Modifier.padding(10.dp).size(24.dp),tint=MaterialTheme.colorScheme.primary) }},
         trailingContent={Icon(painterResource(R.drawable.ic_chevron_right),null)},
-        modifier=Modifier.fillMaxWidth().clickable(onClick=onOpen),
+        modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick=onOpen),
         colors=ListItemDefaults.colors(containerColor=MaterialTheme.colorScheme.background)
     )
 }

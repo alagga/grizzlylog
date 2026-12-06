@@ -50,3 +50,5 @@ Required filming is not an absolute send blocker: with recorded actuals and none
 
 ## Navigation refinement
 Supersedes earlier shared brand header and active-week chip styling: small destination app bar, consistent overflow, Up on nested views, root-only bottom navigation, settings categories. Selected week alone has selection styling, independent of latest week and status. Plan block cards still show current-week outline. All existing training, feedback, diagnostics and backup data flows unchanged.
+
+Workout cancellation returns running session to a draft, resets timer, retains all saved actuals, checks, notes, videos and receipts. Restart begins new timing. Warm-up and sets with no weight/RPE prescription and no film request can be checked without inventing actuals. Shared numeric grouped cell weight is suggested only when fixed reps and no targets; explicit save required. Checklist persisted separately and excluded from measured history/feedback. Pull-to-refresh read-only on Plan/Training overview.

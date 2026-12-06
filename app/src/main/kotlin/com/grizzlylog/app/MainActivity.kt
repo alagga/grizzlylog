@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -309,12 +310,13 @@ class MainActivity : ComponentActivity() {
         val cert=packageManager.getPackageInfo(packageName,android.content.pm.PackageManager.GET_SIGNATURES).signatures!!.first().toByteArray()
         MessageDigest.getInstance("SHA-1").digest(cert).joinToString(":") { "%02X".format(it.toInt() and 255) }
     }.getOrDefault("—")
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable private fun Preview() {
         val dark=isSystemInDarkTheme()
-        val scheme=if(dark) darkColorScheme(primary=Color(0xFFF0C064),background=Color(0xFF121212),surface=Color(0xFF242424))
-            else lightColorScheme(primary=Color(0xFF765600),background=Color(0xFFF5F5F5))
+        val scheme=if(dark) darkColorScheme(primary=Color(0xFFF0C064),onPrimary=Color(0xFF251B08),background=Color(0xFF202226),surface=Color(0xFF202226),surfaceVariant=Color(0xFF30333A),onSurfaceVariant=Color(0xFFC9CBD1),outline=Color(0xFF858891),outlineVariant=Color(0xFF50535C),surfaceContainer=Color(0xFF292C32),surfaceContainerHigh=Color(0xFF30333A),surfaceContainerHighest=Color(0xFF393D45))
+            else lightColorScheme(primary=Color(0xFF765600),background=Color(0xFFF5F6F8),surface=Color(0xFFF5F6F8),surfaceVariant=Color(0xFFFFFFFF),outlineVariant=Color(0xFFDADCE2),surfaceContainer=Color(0xFFEBEDF1),surfaceContainerHigh=Color(0xFFE7E9EE),surfaceContainerHighest=Color(0xFFDFE2E8))
         MaterialTheme(colorScheme=scheme) {
-            Surface(modifier=Modifier.fillMaxSize()) {
+            Surface(modifier=Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
                 val stateHolder=rememberSaveableStateHolder()
                 fun navigateUp() {
                     when {
@@ -368,6 +370,8 @@ class MainActivity : ComponentActivity() {
                     (sessions.filter { scope.isNotBlank() && it.sheetScope==scope }+listOfNotNull(active)).flatMap { it.personalNotes.entries }.groupBy { it.key }.mapValues { (_,entries)->entries.maxBy { it.value.updated }.value }
                 }
                 var planMenu by remember { mutableStateOf(false) }
+                var help by remember { mutableStateOf(false) }
+                var abortTarget by remember { mutableStateOf<LocalSession?>(null) }
                 var connectionDialog by remember { mutableStateOf(false) }
                 var editLink by remember { mutableStateOf("") }
                 
@@ -389,6 +393,8 @@ class MainActivity : ComponentActivity() {
                     text={OutlinedTextField(editLink,{editLink=it},label={Text(stringResource(R.string.sheet_link))},modifier=Modifier.fillMaxWidth(),singleLine=true)},
                     confirmButton={TextButton(enabled=SpreadsheetLink.parse(editLink)!=null&&!busy,onClick={connectionDialog=false;refresh(editLink,true)}) {Text(stringResource(R.string.connect))}},
                     dismissButton={TextButton(onClick={connectionDialog=false}){Text(stringResource(android.R.string.cancel))}})
+                if(help) AlertDialog(onDismissRequest={help=false},title={Text(stringResource(R.string.help_title))},text={Text(stringResource(when(screen){0->R.string.help_plan;1->R.string.help_training;2->R.string.help_feedback;else->R.string.help_history}))},confirmButton={TextButton(onClick={help=false}){Text(stringResource(android.R.string.ok))}})
+                abortTarget?.let { s->AlertDialog(onDismissRequest={abortTarget=null},title={Text(stringResource(R.string.abort_workout))},text={Text(stringResource(R.string.abort_workout_info))},confirmButton={TextButton(enabled=!saving,onClick={saveSession(s.abort()) { ok->if(ok){abortTarget=null;workoutOpen=false;workoutId=null;detailContext=null;diagnostics.event("workout_aborted");refreshAfterWorkout()} }}){Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={abortTarget=null}){Text(stringResource(android.R.string.cancel))}}) }
                 val changed=context!=null && plan!=null && sessions.any { it.context==context && it.fingerprint!=plan.fingerprint }
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     val isWorkout=screen==1 && workoutOpen && plan!=null && active!=null && data!=null
@@ -404,7 +410,7 @@ class MainActivity : ComponentActivity() {
                         screen==2 -> stringResource(R.string.feedback)
                         else -> stringResource(R.string.history)
                     }
-                    GrizzlyTopBar(title,onUp=if(nested) ::navigateUp else null) {
+                    GrizzlyTopBar(title,onUp=if(nested) ::navigateUp else null,branded=!nested) {
                         if(screen==0 && !isBlockPicker && chosen!=null) IconButton(onClick={blockPicker=true}) {
                             Icon(painterResource(R.drawable.ic_layers),stringResource(R.string.choose_block))
                         }
@@ -416,17 +422,19 @@ class MainActivity : ComponentActivity() {
                                     DropdownMenuItem(text={Text(stringResource(R.string.refresh_plan))},onClick={planMenu=false;refresh(interactive=true)},enabled=link.isNotBlank()&&!busy)
                                     HorizontalDivider()
                                 }
+                                if(isWorkout && active?.timing?.running==true) DropdownMenuItem(text={Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)},onClick={planMenu=false;abortTarget=active},enabled=!saving)
+                                DropdownMenuItem(text={Text(stringResource(R.string.help_title))},onClick={planMenu=false;help=true})
                                 DropdownMenuItem(text={Text(stringResource(R.string.settings))},onClick={planMenu=false;settingsSection=SettingsSection.ROOT;settings=true},
                                     leadingIcon={Icon(painterResource(R.drawable.ic_settings),null)})
                             }
                         }
                     }
                     if(offline && status==null) Text(stringResource(R.string.offline_plan),modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if(busy && (nested || screen>1)) LinearProgressIndicator(Modifier.fillMaxWidth())
                     status?.let { message ->
                         Text(stringResource(message),modifier=Modifier.padding(horizontal=14.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    PullToRefreshBox(isRefreshing=busy && !nested && screen<2,onRefresh={if(!nested && screen<2) refresh(interactive=true)},modifier=Modifier.weight(1f).fillMaxWidth()) {
                     stateHolder.SaveableStateProvider(screen) {
                     when {
                         screen==1 && detail!=null -> PlanDayDetail(detail,saving||busy,running.any { it.id!=detail.session?.id },
@@ -440,7 +448,7 @@ class MainActivity : ComponentActivity() {
                             {item->detailContext=item.context;workoutOpen=false},
                             {screen=0},
                             {s,rpe->saveSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) {diagnostics.event("session_finished");refreshAfterWorkout()} }},
-                            Modifier.fillMaxSize(),weekStatuses)
+                            {s->abortTarget=s},Modifier.fillMaxSize(),weekStatuses)
                         screen==2 -> FeedbackScreen(feedbackSessions,saving,{ s,done->saveSession(s,done) },::selectVideo,::shareFeedback,::copyText,Modifier.fillMaxSize().padding(horizontal=12.dp))
                         screen==3 -> HistoryScreen(sessions,chosen?.name.orEmpty(),allItems,Modifier.fillMaxSize().padding(horizontal=12.dp))
                         else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
@@ -477,6 +485,7 @@ class MainActivity : ComponentActivity() {
                             } else if(data!=null && discovery!=null && chosen!=null) {
                                 item {
                                     Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
+                                        Text(chosen?.name.orEmpty(),style=MaterialTheme.typography.headlineSmall)
                                         if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
                                         Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.titleMedium)
                                     }
@@ -552,12 +561,11 @@ class MainActivity : ComponentActivity() {
                 SettingsSection.BACKUP -> R.string.backup_title
                 SettingsSection.DEVELOPER -> R.string.developer_settings
             }),onUp=onUp)
-            if(settingsSection==SettingsSection.ROOT) {
-                SettingsDestination(stringResource(R.string.diagnostics),stringResource(R.string.settings_diagnostics_summary)) { settingsSection=SettingsSection.DIAGNOSTICS }
+            if(settingsSection==SettingsSection.ROOT) Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                SettingsDestination(stringResource(R.string.diagnostics),stringResource(R.string.settings_diagnostics_summary),R.drawable.ic_nav_feedback) { settingsSection=SettingsSection.DIAGNOSTICS }
+                SettingsDestination(stringResource(R.string.backup_title),stringResource(R.string.settings_backup_summary),R.drawable.ic_nav_plan) { settingsSection=SettingsSection.BACKUP }
                 HorizontalDivider()
-                SettingsDestination(stringResource(R.string.backup_title),stringResource(R.string.settings_backup_summary)) { settingsSection=SettingsSection.BACKUP }
-                HorizontalDivider()
-                SettingsDestination(stringResource(R.string.developer_settings),stringResource(R.string.settings_developer_summary)) { settingsSection=SettingsSection.DEVELOPER }
+                SettingsDestination(stringResource(R.string.developer_settings),stringResource(R.string.settings_developer_summary),R.drawable.ic_settings) { settingsSection=SettingsSection.DEVELOPER }
             } else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 when(settingsSection) {
                     SettingsSection.DIAGNOSTICS -> {
