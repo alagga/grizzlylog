@@ -30,7 +30,7 @@ data class TrainingDayItem(val plan:PlannedDay,val context:String,val dayNumber:
 @Composable
 fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:List<TrainingDayItem>,running:List<LocalSession>,
                        saving:Boolean,onWeek:(Int)->Unit,onOpen:(TrainingDayItem)->Unit,onPlan:()->Unit,
-                       onFinishDetached:(LocalSession,String)->Unit,modifier:Modifier=Modifier) {
+                       onFinishDetached:(LocalSession,String)->Unit,modifier:Modifier=Modifier,completeWeeks:Set<Int> = emptySet()) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var detached by remember { mutableStateOf<LocalSession?>(null) }
     LaunchedEffect(running.map { it.id }) {
@@ -39,17 +39,18 @@ fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:L
     }
     LazyColumn(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=16.dp)) {
         item {
-            Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.headlineSmall)
-            if(block.isNotBlank()) Text(block,style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            if(weeks.isEmpty()) {
-                Text(stringResource(R.string.select_day_first));TextButton(onClick=onPlan){Text(stringResource(R.string.nav_plan))}
-            } else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                weeks.forEach { w->FilterChip(selected=w.startColumn==selected,onClick={onWeek(w.startColumn)},label={Text(w.label)}) }
+            Column(Modifier.padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.headlineSmall)
+                if(block.isNotBlank()) Text(block,style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                if(weeks.isEmpty()) {
+                    Text(stringResource(R.string.select_day_first));TextButton(onClick=onPlan){Text(stringResource(R.string.nav_plan))}
+                }
             }
         }
+        if(weeks.isNotEmpty()) item { WeekStrip(weeks,selected,completeWeeks,onWeek) }
         val elsewhere=running.filter { r->days.none { it.session?.id==r.id } }
         items(elsewhere,key={"running:"+it.id}) { r->
-            Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
+            Card(modifier=Modifier.padding(horizontal=12.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.workout_running),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
                     Text(r.block+" · "+r.week+" · "+r.day,style=MaterialTheme.typography.titleMedium)
@@ -60,34 +61,15 @@ fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:L
             }
         }
         if(days.isNotEmpty()) item {
-            Text(stringResource(R.string.week_progress,days.count { it.complete },days.size),style=MaterialTheme.typography.titleSmall)
-            LinearProgressIndicator(progress={days.count { it.complete }.toFloat()/days.size},modifier=Modifier.fillMaxWidth())
+            Column(Modifier.padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.week_progress,days.count { it.complete },days.size),style=MaterialTheme.typography.titleSmall)
+                LinearProgressIndicator(progress={days.count { it.complete }.toFloat()/days.size},modifier=Modifier.fillMaxWidth())
+            }
         }
         items(days,key={it.context}) { d->
-            val s=d.session
-            val active=s?.timing?.running==true
-            val label=when {
-                active -> R.string.resume_workout
-                d.complete -> R.string.view_workout
-                s!=null -> R.string.resume_workout
-                else -> R.string.start_workout
-            }
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                    Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text(d.plan.day.title,style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
-                        Text(stringResource(when { active->R.string.workout_running;d.complete->R.string.finished_local;else->R.string.workout_upcoming }),style=MaterialTheme.typography.labelSmall,
-                            color=if(active || d.complete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text(stringResource(R.string.progress_sets,d.recorded,d.total),style=MaterialTheme.typography.bodyMedium)
-                    Text(d.plan.exercises.filter { !it.warmup }.joinToString(" · ") { it.name },style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    if(s?.timing?.startedAt!=null) Text(stringResource(R.string.workout_duration,formatWorkoutTime(s.timing.elapsed(now))),style=MaterialTheme.typography.titleMedium)
-                    Button(onClick={onOpen(d)},enabled=!saving && (running.isEmpty() || active || d.complete),modifier=Modifier.fillMaxWidth()) { Text(stringResource(label)) }
-                    if(running.isNotEmpty()&&!active&&!d.complete) Text(stringResource(R.string.finish_active_first),style=MaterialTheme.typography.bodySmall)
-                }
-            }
+            Box(Modifier.padding(horizontal=12.dp)) { DayCard(d){ onOpen(d) } }
         }
-        if(weeks.isNotEmpty() && days.isEmpty()) item { Text(stringResource(R.string.not_released)) }
+        if(weeks.isNotEmpty() && days.isEmpty()) item { Text(stringResource(R.string.not_released),modifier=Modifier.padding(horizontal=12.dp)) }
     }
     detached?.let { s->
         var rpe by remember(s.id) { mutableStateOf(s.rpe) }
