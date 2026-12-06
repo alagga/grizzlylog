@@ -26,7 +26,8 @@ data class PersonalNote(val text:String,val updated:Long) {
 data class LocalSession(val id:String,val context:String,val fingerprint:String,val block:String,val week:String,val day:String,val dayNumber:Int,
     val sets:Map<String,LocalSet> = emptyMap(),val notes:String="",val exerciseNotes:Map<String,String> = emptyMap(),
     val rpe:String="",val finished:Boolean=false,val changed:Long=System.currentTimeMillis(),
-    val sheetScope:String="",val personalNotes:Map<String,PersonalNote> = emptyMap()) {
+    val sheetScope:String="",val personalNotes:Map<String,PersonalNote> = emptyMap(),
+    val timing:WorkoutTiming=WorkoutTiming()) {
     fun packet():String=buildString {
         append("Tag $dayNumber Training:")
         if(notes.isNotBlank()) append("\n").append(notes)
@@ -38,6 +39,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
         .put("day",day).put("dayNumber",dayNumber).put("sets",JSONArray(sets.values.map { it.json() })).put("notes",notes)
         .put("exerciseNotes",JSONObject(exerciseNotes)).put("rpe",rpe).put("finished",finished).put("changed",changed)
         .put("sheetScope",sheetScope).put("personalNotes",JSONObject(personalNotes.mapValues { it.value.json() }))
+        .put("startedAt",timing.startedAt ?: JSONObject.NULL).put("endedAt",timing.endedAt ?: JSONObject.NULL)
     companion object {
         fun context(sheet:String,tab:Int,p:PlannedDay)=PlanParser.digest("$sheet|$tab|"+p.day.headerRow+"|"+p.week.startColumn)
         fun fresh(context:String,block:String,dayNumber:Int,p:PlannedDay)=LocalSession(UUID.randomUUID().toString(),context,p.fingerprint,block,p.week.label,p.day.title,dayNumber)
@@ -49,11 +51,13 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
             val p=o.optJSONObject("personalNotes") ?: JSONObject()
             return LocalSession(o.getString("id"),o.getString("context"),o.getString("fingerprint"),o.getString("block"),o.getString("week"),
                 o.getString("day"),o.getInt("dayNumber"),sets.associateBy { it.key },o.optString("notes"),
-                e.keys().asSequence().associateWith { e.getString(it) },o.optString("rpe"),o.optBoolean("finished"),o.getLong("changed"),o.optString("sheetScope"),p.keys().asSequence().associateWith { PersonalNote.read(p.getJSONObject(it)) }).also {
+                e.keys().asSequence().associateWith { e.getString(it) },o.optString("rpe"),o.optBoolean("finished"),o.getLong("changed"),o.optString("sheetScope"),p.keys().asSequence().associateWith { PersonalNote.read(p.getJSONObject(it)) },
+                WorkoutTiming(o.optLong("startedAt",0).takeIf { it>0 },o.optLong("endedAt",0).takeIf { it>0 })).also {
                     require(it.id.length in 1..100 && it.dayNumber in 1..100 && it.notes.length<=20000)
                     require(it.context.matches(Regex("[0-9a-f]{64}")) && it.fingerprint.matches(Regex("[0-9a-f]{64}")))
                     require(it.sheetScope.isBlank() || it.sheetScope.matches(Regex("[0-9a-f]{64}")))
                     require(it.personalNotes.size<=1000 && it.personalNotes.keys.all { k->k.length in 1..1000 })
+                    require(!it.finished || !it.timing.running)
                     require(!it.finished || SessionDraft(it.id,it.dayNumber,sessionRpe=PlanParser.decimal(it.rpe)).canFinish())
                 }
         }
