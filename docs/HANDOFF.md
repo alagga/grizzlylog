@@ -69,3 +69,6 @@ Feature 4fe6af34fb5e0a38269f1045a9ab16883baf5dea passed push CI 47695967645 and 
 
 ## 0.2.2 build 13 Material navigation audit
 Removes special newest-week chip weight and border, retains separate status colors. Shared Material TopAppBar, destination titles, consistent overflow, root-only bottom bar, nested Up/Back, compact block switch, settings category pages (Diagnostics, Backup, Advanced). Removes duplicate headings and inline back arrows. Preserves saveable screen holder across settings. Official Android references and QA checklist in DESIGN_SYSTEM.md. No business logic changes or Sheet writes. CI and device visual/accessibility testing pending.
+
+## Verified 0.2.2 build 13
+Feature 84095c3312a990f3e84d5328625b600c688f08d0 passed push CI 47697799297 and PR CI 47697805480. Job 146234692933 passed core tests, assembleDebug, lintDebug and pinned APK certificate check. PR #18 merged into integration at ff8469e21ae8e48d3a829e1b70559c3be4e94518. Artifact 16008445106 extracted as GrizzlyLog-0.2.2-build13.apk, 10028979 bytes, SHA-256 55dc4f0b079b74f2f363ee3320dc9e4107a2ea7dba21e19d8f3a01b3a111d65d. ZIP/APK CRC integrity and manifest/classes entries verified. Device visual/accessibility acceptance and separate post-merge CI not independently verified at delivery. No Sheet writes or main merge.
