@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
         val id=intent.getStringExtra(WorkoutNotification.SESSION) ?: return
         val started=intent.getLongExtra(WorkoutNotification.STARTED,-1)
         if(started<=0) return
+        settings=false
         requestedEnd=action==WorkoutNotification.END
         requestedWorkout=id to started
     }
@@ -452,7 +453,7 @@ class MainActivity : ComponentActivity() {
                 
                 val detail=allItems.firstOrNull { it.context==detailContext }
                 fun startItem(item:TrainingDayItem) {
-                    if(busy || saving) return
+                    if(busy || saving || item.plan.week.legacy) return
                     val previous=item.session
                     val baseSession=(previous ?: LocalSession.fresh(item.context,chosen?.name.orEmpty(),item.dayNumber,item.plan)).let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it }
                     fun show(id:String?) {

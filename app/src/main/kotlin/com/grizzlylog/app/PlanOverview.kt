@@ -119,6 +119,7 @@ fun DayCard(item:TrainingDayItem,onOpen:()->Unit) {
 fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onStart:()->Unit,modifier:Modifier=Modifier) {
     Column(modifier.fillMaxSize().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(item.plan.week.label,style=MaterialTheme.typography.labelMedium)
+        if(item.plan.week.legacy) Text(stringResource(R.string.legacy_read_only),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
         Text(stringResource(R.string.progress_sets,item.recorded,item.total))
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             items(item.plan.exercises,key={it.row}) { e->
@@ -127,15 +128,21 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                         Text(e.name,style=MaterialTheme.typography.titleMedium)
                         if(e.warmup) Text(stringResource(R.string.warmup))
                         else Text(stringResource(R.string.set_count,e.count),style=MaterialTheme.typography.labelMedium)
-                        for(s in e.sets) Text(stringResource(R.string.set_number,s.index)+" · "+stringResource(R.string.targets,s.reps.ifBlank{"—"},s.kg.ifBlank{"—"},s.rpe.ifBlank{"—"}),style=MaterialTheme.typography.bodySmall)
+                        for(s in e.sets) {
+                            Text(stringResource(R.string.set_number,s.index)+" · "+stringResource(R.string.targets,s.reps.ifBlank{"—"},s.kg.ifBlank{"—"},s.rpe.ifBlank{"—"}),style=MaterialTheme.typography.bodySmall)
+                            if(item.plan.week.legacy) {
+                                s.actual?.let { Text(stringResource(R.string.from_sheet)+": "+EntryCodec.encode(it,Prescription(null,null,null),Layout.GROUPED),style=MaterialTheme.typography.bodySmall) }
+                                if(s.rawActual.isNotBlank() && (s.actual==null || s.actual.rpe==null)) Text(s.rawActual,style=MaterialTheme.typography.bodySmall)
+                            }
+                        }
                         (listOf(e.notes)+e.sets.map { it.notes }).filter { it.isNotBlank() }.distinct().forEach { Text(it,style=MaterialTheme.typography.bodySmall) }
                         if(e.raw.isNotBlank()) Text(stringResource(R.string.raw_entry,e.raw),style=MaterialTheme.typography.bodySmall)
                     }
                 }
             }
         }
-        if(otherRunning && !item.complete) Text(stringResource(R.string.finish_active_first),style=MaterialTheme.typography.bodySmall)
-        Button(onClick=onStart,enabled=!saving && (!otherRunning || item.complete || item.importedFull),modifier=Modifier.fillMaxWidth()) {
+        if(!item.plan.week.legacy && otherRunning && !item.complete) Text(stringResource(R.string.finish_active_first),style=MaterialTheme.typography.bodySmall)
+        if(!item.plan.week.legacy) Button(onClick=onStart,enabled=!saving && (!otherRunning || item.complete || item.importedFull),modifier=Modifier.fillMaxWidth()) {
             Text(stringResource(when { item.session?.timing?.running==true->R.string.resume_workout;item.complete || item.importedFull->R.string.view_workout;else->R.string.start_workout }))
         }
         Spacer(Modifier.height(6.dp))

@@ -35,9 +35,10 @@ object WorkoutNotification {
         return if(activity) PendingIntent.getActivity(context,code,intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),flags)
             else PendingIntent.getBroadcast(context,code,intent,flags)
     }
+    @android.annotation.SuppressLint("MissingPermission")
     fun sync(context:Context) {
         runCatching {
-            val manager=context.getSystemService(NotificationManager::class.java)
+            val manager=context.getSystemService(NotificationManager::class.java) ?: return
             manager.createNotificationChannel(NotificationChannel(CHANNEL,context.getString(R.string.workout_notification_channel),NotificationManager.IMPORTANCE_LOW).apply {
                 setSound(null,null);enableVibration(false);setShowBadge(false)
             })
@@ -54,7 +55,7 @@ object WorkoutNotification {
                     .setContentIntent(action(context,s,OPEN,true,1))
                     .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
                     .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                    .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+                    .setCategory(NotificationCompat.CATEGORY_PROGRESS)
                     .setShowWhen(!time.paused)
                     .setWhen(System.currentTimeMillis()-elapsed)
                     .setUsesChronometer(!time.paused)

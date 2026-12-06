@@ -25,3 +25,5 @@ Build 14: consistent graphite page and app-bar surfaces with explicitly controll
 Automatic plan refresh supersedes the build-14 pull gesture: remove manual Refresh now and pull-to-refresh; normal automatic checks have no blocking full-screen indicator. Connection settings remain for setup/recovery. Help explains automatic refresh.
 
 Manual Refresh now is available in the Plan/Training overflow as a secondary action alongside automatic refresh. No pull gesture. Help describes both options.
+
+Build 16 running-workout card below root/detail app bar when outside active workout: accent outline, day/week, live elapsed time, optional compact progress. Entire card opens matching session. Workout header has explicit pause/resume and finish. Targets labelled under numeric fields, source/status labels separate; fields use page surface for contrast with exercise cards.

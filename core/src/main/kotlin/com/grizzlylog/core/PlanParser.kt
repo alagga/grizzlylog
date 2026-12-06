@@ -114,7 +114,20 @@ object PlanParser {
      * Preserve raw text and never shift a later valid set over an ambiguous earlier set. */
     fun groupedSlots(raw:String,repField:String,count:Int):List<Actual?>? {
         groupedActual(raw,repField,count)?.let { return it }
-        val chunks=raw.split(Regex("[;\\n]+")).map { it.trim() }
+        val chunks=if(raw.contains(';') || raw.contains('\n')) raw.split(Regex("[;\\n]+")).map { it.trim() }
+        else {
+            // Recover only complete tokens separated by whitespace, including fractional
+            // reps/RPE ranges that must remain raw. Never split inside an unknown token.
+            val token=Regex("(?:$n\\s*[x×]\\s*)?$n\\s*@\\s*(?:$n\\s*[-–/]\\s*$n|$n\\?|\\?|$n)")
+            val found=token.findAll(raw).toList()
+            var end=0
+            for(m in found) {
+                if(raw.substring(end,m.range.first).any { !it.isWhitespace() }) return null
+                end=m.range.last+1
+            }
+            if(raw.substring(end).any { !it.isWhitespace() }) return null
+            found.map { it.value }
+        }
         if(chunks.size !in 2..count || chunks.any { it.isBlank() }) return null
         val explicit=Regex("^([0-9]+)\\s*[x×]\\s*($n)\\s*@\\s*($n|\\?|$n\\s*[-–/]\\s*$n|$n\\?)$")
         var kg:BigDecimal?=null
@@ -133,6 +146,7 @@ object PlanParser {
 
     fun day(grid:Grid,day:DayPreview,week:WeekPreview,red:Set<Pair<Int,Int>> = emptySet(),
             historical:Map<Pair<Int,Int>,String> = emptyMap()):PlannedDay {
+        if(week.legacy) return PlannedDay(day,week,LegacyPlanReader.exercises(grid,week,red))
         val current=exercises(grid,day,week,red,historical)
         val sorted=day.weeks.sortedBy { it.startColumn }
         val index=sorted.indexOfFirst { it.startColumn==week.startColumn }
