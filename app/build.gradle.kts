@@ -10,8 +10,8 @@ android {
         applicationId = "com.grizzlylog.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-dev"
+        versionCode = 2
+        versionName = "0.1.0-import-preview"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -22,6 +22,7 @@ android {
 kotlin { jvmToolchain(17) }
 dependencies {
     implementation(project(":core"))
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.material3:material3")

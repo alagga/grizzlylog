@@ -2,6 +2,21 @@
     <string name="app_name">GrizzlyLog</string>
     <string name="tagline">Train. Track. Get stronger.</string>
     <string name="dev_title">Training plan</string>
-    <string name="dev_body">Development preview. Google Sheets is not connected yet. No training data will be changed.</string>
+    <string name="dev_body">Import preview only. No writes, local logs or full set editor yet. A registered Google OAuth Android client is required.</string>
     <string name="status">Read-only development build</string>
+    <string name="sheet_link">Google Sheets link</string>
+    <string name="connect">Connect / refresh</string>
+    <string name="auth_error">Google authorization failed. Check OAuth setup and signing SHA-1.</string>
+    <string name="link_error">Enter a valid Google Sheets link.</string>
+    <string name="access_error">Cannot access sheet. Check sharing, Google account and enabled Sheets API.</string>
+    <string name="network_error">Could not load sheet. Check connection and try again.</string>
+    <string name="no_tabs">No visible spreadsheet tabs.</string>
+    <string name="choose_block">Select training block</string>
+    <string name="week">Week</string>
+    <string name="unsupported">Unsupported or ambiguous layout (read-only).</string>
+    <string name="hidden">Hidden</string>
+    <string name="not_released">Not released</string>
+    <string name="set_summary">Sets: %1$s · Reps: %2$s · Target kg: %3$s · RPE: %4$s</string>
+    <string name="actual">Actual: %1$s</string>
+    <string name="film">Film requested</string>
 </resources>

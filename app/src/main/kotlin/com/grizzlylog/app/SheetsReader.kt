@@ -1,0 +1,73 @@
+package com.grizzlylog.app
+
+import com.grizzlylog.core.Grid
+import org.json.JSONObject
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+data class SheetTab(val id: Int,val name: String)
+data class ImportedGrid(val grid: Grid, val redCells: Set<Pair<Int,Int>>)
+class SheetsFailure(val status: Int): Exception("Sheets HTTP $status")
+
+/** Network-only read adapter. No mutation endpoints. Token never logged or persisted. */
+class SheetsReader(private val token: String) {
+    private fun get(id: String, params: Map<String,String>): JSONObject {
+        val query=params.entries.joinToString("&") { (k,v) -> "$k=${URLEncoder.encode(v,"UTF-8")}" }
+        val url=URL("https://sheets.googleapis.com/v4/spreadsheets/$id?$query")
+        val conn=url.openConnection() as HttpURLConnection
+        conn.requestMethod="GET"
+        conn.instanceFollowRedirects=false
+        conn.connectTimeout=15000
+        conn.readTimeout=30000
+        conn.setRequestProperty("Authorization","Bearer $token")
+        try {
+            val status=conn.responseCode
+            if (status !in 200..299) throw SheetsFailure(status)
+            return conn.inputStream.bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+        } finally { conn.disconnect() }
+    }
+    fun tabs(id: String): List<SheetTab> {
+        val sheets=get(id,mapOf("fields" to "sheets(properties(sheetId,title,sheetType,hidden))")).getJSONArray("sheets")
+        return (0 until sheets.length()).mapNotNull { i ->
+            val p=sheets.getJSONObject(i).getJSONObject("properties")
+            if (p.optBoolean("hidden") || p.optString("sheetType")!="GRID") null
+            else SheetTab(p.getInt("sheetId"),p.getString("title"))
+        }
+    }
+    private fun red(format: JSONObject?): Boolean {
+        val c=format?.optJSONObject("textFormat") ?: return false
+        val rgb=c.optJSONObject("foregroundColorStyle")?.optJSONObject("rgbColor") ?: c.optJSONObject("foregroundColor") ?: return false
+        return rgb.optDouble("red",0.0)>0.8 && rgb.optDouble("green",0.0)<0.25 && rgb.optDouble("blue",0.0)<0.25
+    }
+    private fun hidden(meta: JSONArray?, offset: Int): Set<Int> = (0 until (meta?.length() ?: 0)).filter { i ->
+        meta?.optJSONObject(i)?.let { it.optBoolean("hiddenByUser") || it.optBoolean("hiddenByFilter") }==true
+    }.map { it+offset }.toSet()
+    fun grid(id: String, tab: SheetTab): ImportedGrid {
+        val range="'"+tab.name.replace("'","''")+"'"
+        val fields="sheets(properties(sheetId),data(startRow,startColumn,rowData(values(formattedValue,effectiveFormat(textFormat(foregroundColor,foregroundColorStyle)),userEnteredFormat(textFormat(foregroundColor,foregroundColorStyle)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
+        val sheet=get(id,mapOf("ranges" to range,"fields" to fields)).getJSONArray("sheets").getJSONObject(0)
+        check(sheet.getJSONObject("properties").getInt("sheetId")==tab.id)
+        val data=sheet.optJSONArray("data") ?: return ImportedGrid(Grid(emptyList()),emptySet())
+        val rows=mutableListOf<MutableList<String>>()
+        val red=mutableSetOf<Pair<Int,Int>>()
+        val hiddenRows=mutableSetOf<Int>(); val hiddenCols=mutableSetOf<Int>()
+        for (i in 0 until data.length()) {
+            val d=data.getJSONObject(i); val sr=d.optInt("startRow"); val sc=d.optInt("startColumn")
+            hiddenRows+=hidden(d.optJSONArray("rowMetadata"),sr); hiddenCols+=hidden(d.optJSONArray("columnMetadata"),sc)
+            val rd=d.optJSONArray("rowData") ?: continue
+            for (r in 0 until rd.length()) {
+                while(rows.size<=sr+r) rows.add(mutableListOf())
+                val target=rows[sr+r]; val cells=rd.optJSONObject(r)?.optJSONArray("values") ?: continue
+                for (col in 0 until cells.length()) {
+                    val cell=cells.optJSONObject(col) ?: continue
+                    while(target.size<=sc+col) target.add("")
+                    target[sc+col]=cell.optString("formattedValue","")
+                    if (red(cell.optJSONObject("effectiveFormat")) || red(cell.optJSONObject("userEnteredFormat"))) red.add((sr+r) to (sc+col))
+                }
+            }
+        }
+        return ImportedGrid(Grid(rows,hiddenRows,hiddenCols),red)
+    }
+}
