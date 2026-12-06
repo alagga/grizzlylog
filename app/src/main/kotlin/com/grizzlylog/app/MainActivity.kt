@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,14 +53,16 @@ class MainActivity : ComponentActivity() {
             if(session!=null && set!=null) {
                 try {
                     contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    diagnostics.event("video_selected")
                     saveSession(session.copy(sets=session.sets+(set.key to set.copy(video=uri.toString(),sent=false))))
-                } catch(_:Exception) { toast(R.string.video_error) }
+                } catch(_:Exception) { diagnostics.event("video_permission_failed");toast(R.string.video_error) }
             }
         }
     }
     private val exportBackup=registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if(uri!=null) executor.execute {
             val success=runCatching { contentResolver.openOutputStream(uri,"wt")!!.use { it.write(local.export().toByteArray(Charsets.UTF_8)) } }.isSuccess
+            diagnostics.event(if(success) "backup_exported" else "backup_export_failed")
             runOnUiThread { toast(if(success) R.string.backup_saved else R.string.backup_error) }
         }
     }
@@ -67,9 +70,9 @@ class MainActivity : ComponentActivity() {
         if(uri!=null) executor.execute {
             val result=runCatching {
                 val raw=contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(12000001) }
-                require(raw.size<=12000000);local.restore(raw.toString(Charsets.UTF_8));local.all()
+                require(raw.size<=12000000);val count=local.restore(raw.toString(Charsets.UTF_8));diagnostics.event("backup_imported",count);count to local.all()
             }
-            runOnUiThread { result.onSuccess { sessions=it;toast(R.string.backup_restored) }.onFailure { toast(R.string.backup_error) } }
+            runOnUiThread { result.onSuccess { (count,rows)->sessions=rows;Toast.makeText(this,getString(R.string.backup_count,count),Toast.LENGTH_LONG).show() }.onFailure { diagnostics.event("backup_import_failed");toast(R.string.backup_error) } }
         }
     }
     private fun java.io.InputStream.readNBytesCompat(max:Int):ByteArray {
@@ -81,12 +84,12 @@ class MainActivity : ComponentActivity() {
     }
     private fun toast(id:Int) { Toast.makeText(this,getString(id),Toast.LENGTH_SHORT).show() }
     private fun copyText(value:String) { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("GrizzlyLog",value));toast(R.string.copied) }
-    private fun saveSession(s:LocalSession) {
-        if(saving) return
+    private fun saveSession(s:LocalSession,onResult:(Boolean)->Unit={}) {
+        if(saving) { onResult(false);return }
         saving=true
         executor.execute {
             val result=runCatching { local.save(s);local.all() }
-            runOnUiThread { saving=false;result.onSuccess { sessions=it;diagnostics.event("local_session_saved") }.onFailure { toast(R.string.local_save_error) } }
+            runOnUiThread { saving=false;result.onSuccess { sessions=it;diagnostics.event("local_session_saved",s.sets.size);onResult(true) }.onFailure { diagnostics.event("local_save_failed");toast(R.string.local_save_error);onResult(false) } }
         }
     }
     private fun selectVideo(s:LocalSession,v:LocalSet) { videoTarget=s.id to v.key;pickVideo.launch(arrayOf("video/*")) }
@@ -96,7 +99,7 @@ class MainActivity : ComponentActivity() {
             contentResolver.openFileDescriptor(uri,"r")!!.close()
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("video/*").putExtra(Intent.EXTRA_STREAM,uri)
                 .putExtra(Intent.EXTRA_TEXT,s.caption()).apply { clipData=ClipData.newRawUri("video",uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) },null))
-        }.onFailure { toast(R.string.video_error) }
+        }.onSuccess { diagnostics.event("video_share_opened") }.onFailure { diagnostics.event("video_share_failed");toast(R.string.video_error) }
     }
     private val diagnostics by lazy { Diagnostics(this) }
     private val history by lazy { HistoryStore(this) }
@@ -179,6 +182,12 @@ class MainActivity : ComponentActivity() {
             try {
                 val result=SheetsReader(t).grid(id,tab)
                 val names=history.capture(id,tab.id,result)
+                val discovered=GridDiscovery.discover(result.grid)
+                val plans=discovered.days.flatMap { d->d.weeks.filter { it.publication==Publication.AVAILABLE }.map { w->PlanParser.day(result.grid,d,w,result.redCells,names) } }
+                diagnostics.event("parsed_exercises",plans.sumOf { it.exercises.size })
+                diagnostics.event("parsed_set_rows",plans.sumOf { p->p.exercises.sumOf { it.sets.size } })
+                diagnostics.event("count_mismatch_exercises",plans.sumOf { p->p.exercises.count { it.countMismatch } })
+                diagnostics.event("unparsed_entries",plans.sumOf { p->p.exercises.count { it.raw.isNotBlank() }+p.exercises.sumOf { e->e.sets.count { it.rawActual.isNotBlank() && it.actual==null } } })
                 cache.save(CachedPlan(id,tab,tabs,result,names))
                 diagnostics.event("parsed_days",GridDiscovery.discover(result.grid).days.size)
                 diagnostics.event("grid_loaded",result.grid.rows.size)
@@ -208,11 +217,17 @@ class MainActivity : ComponentActivity() {
                 val week=day?.weeks?.firstOrNull { it.startColumn==visibleColumn && it.publication==Publication.AVAILABLE }
                 val plan=remember(data,day,week,historicalNames) { if(data!=null && day!=null && week!=null) PlanParser.day(data.grid,day,week,data.redCells,historicalNames) else null }
                 val context=if(plan!=null && chosen!=null && sheetId!=null) LocalSession.context(sheetId!!,chosen!!.id,plan) else null
+                val scope=sheetId?.let(PlanParser::digest).orEmpty()
                 val saved=if(context!=null && plan!=null) sessions.firstOrNull { it.context==context && it.fingerprint==plan.fingerprint } else null
                 val fresh=remember(context,plan?.fingerprint) { if(context!=null && plan!=null) LocalSession.fresh(context,chosen!!.name,(discovery!!.days.indexOf(day)+1).coerceAtLeast(1),plan) else null }
-                val active=saved ?: fresh
+                val active=(saved ?: fresh)?.let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it }
+                val persistentNotes=remember(sessions,scope,active) {
+                    (sessions.filter { scope.isNotBlank() && it.sheetScope==scope }+listOfNotNull(active)).flatMap { it.personalNotes.entries }.groupBy { it.key }.mapValues { (_,entries)->entries.maxBy { it.value.updated }.value }
+                }
+                val stateHolder=rememberSaveableStateHolder()
                 val changed=context!=null && plan!=null && sessions.any { it.context==context && it.fingerprint!=plan.fingerprint }
-                Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=14.dp)) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal=14.dp)) {
                     Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         Image(painterResource(R.drawable.ic_bear),contentDescription=null,modifier=Modifier.size(42.dp))
                         Column(Modifier.weight(1f)) {
@@ -221,20 +236,19 @@ class MainActivity : ComponentActivity() {
                         }
                         IconButton(onClick={settings=true}) { Icon(painterResource(R.drawable.ic_settings),contentDescription=stringResource(R.string.settings)) }
                     }
-                    val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.history)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        labels.forEachIndexed { index,id -> FilterChip(selected=screen==index,onClick={screen=index},label={Text(stringResource(id))}) }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)) {
+                    stateHolder.SaveableStateProvider(screen) {
                     when(screen) {
-                        1 -> if(plan!=null && active!=null && data!=null) WorkoutScreen(plan,active,data.links,changed,saving,::saveSession,
+                        1 -> if(plan!=null && active!=null && data!=null) WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },
                             { url->runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { toast(R.string.network_error) } },
-                            ::selectVideo,::shareVideo,::copyText,Modifier.weight(1f))
-                        else Column(Modifier.weight(1f)) {
+                            ::selectVideo,::shareVideo,::copyText,{ event->diagnostics.event(event) },Modifier.fillMaxSize())
+                        else Column(Modifier.fillMaxSize()) {
                             Text(stringResource(R.string.select_day_first));TextButton(onClick={screen=0}) { Text(stringResource(R.string.nav_plan)) }
                         }
-                        2,3 -> ArchiveScreen(sessions,screen==2,::copyText,::shareVideo,::saveSession,saving,Modifier.weight(1f))
-                        else -> LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
+                        2,3 -> ArchiveScreen(sessions,screen==2,::copyText,::shareVideo,{ s->saveSession(s) },saving,Modifier.fillMaxSize())
+                        else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
                             item {
                                 OutlinedTextField(link,{link=it},Modifier.fillMaxWidth(),label={Text(stringResource(R.string.sheet_link))},singleLine=true,enabled=!busy)
                                 Button(onClick={connect()},enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.connect)) }
@@ -274,6 +288,19 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             item { Text(stringResource(R.string.dev_body),style=MaterialTheme.typography.bodySmall) }
+                        }
+                    }
+                    }
+                    }
+                    NavigationBar(containerColor=MaterialTheme.colorScheme.surface,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)) {
+                        val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.history)
+                        val icons=listOf(R.drawable.ic_nav_plan,R.drawable.ic_nav_training,R.drawable.ic_nav_feedback,R.drawable.ic_nav_history)
+                        labels.forEachIndexed { index,id ->
+                            NavigationBarItem(selected=screen==index,onClick={screen=index;diagnostics.event("navigation_changed",index)},
+                                icon={Icon(painterResource(icons[index]),contentDescription=null,modifier=Modifier.size(24.dp))},
+                                label={Text(stringResource(id),maxLines=1,style=MaterialTheme.typography.labelSmall)},
+                                colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.primary,
+                                    selectedTextColor=MaterialTheme.colorScheme.primary,indicatorColor=MaterialTheme.colorScheme.primary.copy(alpha=.12f)))
                         }
                     }
                 }
