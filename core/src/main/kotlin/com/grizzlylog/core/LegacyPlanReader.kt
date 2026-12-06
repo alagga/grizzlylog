@@ -14,7 +14,7 @@ object LegacyPlanReader {
     private fun header(g:Grid,r:Int,c:Int)=columns.indices.all { norm(g.cell(r,c+it))==columns[it] }
     private fun title(g:Grid,r:Int,c:Int)=day.matches(g.cell(r,c))
     private fun end(g:Grid,r:Int,c:Int)=(r+1 until g.rows.size).firstOrNull { title(g,it,c)||header(g,it,c) } ?: g.rows.size
-    private fun anchors(g:Grid,r:Int,c:Int):List<Int>=(r+1 until end(g,r,c)).filter { i->
+    private fun anchors(g:Grid,r:Int,c:Int):List<Int> = (r+1 until end(g,r,c)).filter { i->
         i !in g.hiddenRows && meaningful(g.cell(i,c)) && !title(g,i,c) &&
             (1..6).any { meaningful(g.cell(i,c+it)) }
     }
