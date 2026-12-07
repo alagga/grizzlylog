@@ -6,7 +6,7 @@ import com.grizzlylog.core.*
 data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,PlannedDay>>) {
     data class Audit(val countMismatch:Int,val rawEntries:Int,val layoutWarnings:Int,val missingWeights:Int,
         val fractional:Int,val partial:Int,val rpeRanges:Int,val textPrescriptions:Int,val missingAnchors:Int,val measured:Int,
-        val timedLoads:Int,val sourceDateValues:Int)
+        val timedLoads:Int,val sourceDateValues:Int,val unresolved:Int)
     val audit:Audit by lazy(LazyThreadSafetyMode.PUBLICATION) {
         val plans=days.map { it.second }
         val exercises=plans.flatMap { it.exercises }
@@ -18,7 +18,9 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
             exercises.count { it.prescriptionText.isNotBlank() },
             plans.sumOf { p->p.week.visibleExerciseRows.count { row->p.exercises.none { it.row==row } } },
             evidence.count { it.actual!=null },evidence.count { it.durationLoad },
-            evidence.count { it.repsDate || it.weightDate || it.rpeDate })
+            evidence.count { it.repsDate || it.weightDate || it.rpeDate },
+            exercises.count { e->e.raw.isNotBlank() && e.sharedWeight==null && !e.completionMarker && e.sets.none { it.measurement!=null } }+
+                evidence.count { !it.hasKnownValues && !it.completionMarker && it.raw.trim()!="?" })
 
     }
     companion object {
@@ -53,6 +55,7 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
         count("measured_integer_sets",audit.measured)
         count("timed_load_observations",audit.timedLoads)
         count("ambiguous_source_dates",audit.sourceDateValues)
+        count("unresolved_source_entries",audit.unresolved)
         count("released_day_weeks",days.size)
         count("hidden_day_weeks",discovery.days.sumOf { d->d.weeks.count { it.publication==Publication.HIDDEN } })
         count("unreleased_day_weeks",discovery.days.sumOf { d->d.weeks.count { it.publication==Publication.NOT_RELEASED } })

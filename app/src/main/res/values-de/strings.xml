@@ -250,4 +250,5 @@
     <string name="source_shared_weight">Gemeinsame Gewichtsangabe: %1$s kg</string>
     <string name="source_done_marker">Als erledigt markiert (ohne vollständige Satzdaten)</string>
     <string name="archive_timed_loads">%1$d Gewichtsangaben für zeitbasierte Sätze</string>
+    <string name="archive_unresolved">Davon %1$d nicht eindeutig interpretierbare Quellenangaben.</string>
 </resources>

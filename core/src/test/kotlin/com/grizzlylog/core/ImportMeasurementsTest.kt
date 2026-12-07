@@ -79,6 +79,8 @@ class ImportMeasurementsTest {
         assertEquals("158",b[0]?.kg?.toPlainString());assertEquals("8.5",b[0]?.rpe?.toPlainString())
         assertNull(b[0]?.reps);assertNull(b[0]?.actual)
         assertNull(ImportMeasurements.grouped("180","30 Sek",4))
+        val gap=ImportMeasurements.grouped("160;;168","30 Sek",3)!!
+        assertEquals("160",gap[0]?.kg?.toPlainString());assertNull(gap[1]);assertEquals("168",gap[2]?.kg?.toPlainString())
         assertEquals("45",ImportMeasurements.durationSeconds("45 Sek")?.toPlainString())
     }
     @Test fun mixedDelimitersAndTerminalAnnotation() {

@@ -250,4 +250,5 @@
     <string name="source_shared_weight">Shared load: %1$s kg</string>
     <string name="source_done_marker">Marked done (without complete set data)</string>
     <string name="archive_timed_loads">%1$d load observations for timed sets</string>
+    <string name="archive_unresolved">Includes %1$d unresolved source observations.</string>
 </resources>

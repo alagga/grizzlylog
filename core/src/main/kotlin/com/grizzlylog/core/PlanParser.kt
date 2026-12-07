@@ -126,7 +126,7 @@ object PlanParser {
                 val rows=(row until groupEnd).filter { r -> r !in g.hiddenRows && (c+1..c+4).any { meaningful(g.cell(r,it)) } }
                 val sets=rows.mapIndexed { i,r ->
                     val reps=g.cell(r,c+1); val raw=g.cell(r,c+2);val date=g.ambiguousDate(r,c+1)
-                    val measurement=if(g.ambiguousDate(r,c+2)) raw.takeIf { it.isNotBlank() }?.let { ImportedMeasurement(it) } else ImportMeasurements.individual(raw,if(date) null else positiveInt(reps))
+                    val measurement=if(g.ambiguousDate(r,c+2)) raw.takeIf { it.isNotBlank() }?.let { ImportedMeasurement(it,weightDate=true) } else ImportMeasurements.individual(raw,if(date) null else positiveInt(reps))
                     PlanSet(i+1,r,reps,g.cell(r,c+3),g.cell(r,c+4),raw,
                         measurement?.actual,
                         film(r),g.cell(r,c+5),date,ambiguousKg=g.ambiguousDate(r,c+3),ambiguousRpe=g.ambiguousDate(r,c+4),

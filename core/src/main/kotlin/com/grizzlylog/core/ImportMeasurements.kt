@@ -15,6 +15,7 @@ data class ImportedMeasurement(
         val w=kg
         return if(n!=null && n in 1..1000 && w!=null && w.signum()>=0) Actual(n,w,rpe) else null
     }
+    val hasKnownValues:Boolean get()=reps!=null || kg!=null || rpe!=null || rpeRange!=null
     val recordEligible:Boolean get()=actual!=null && annotation.isBlank()
     val completionMarker:Boolean get()=repsText.isBlank() && rpeText.isBlank() && weightText.trim().lowercase(java.util.Locale.ROOT) in setOf("done","erledigt")
     val fractional:Boolean get()=reps?.stripTrailingZeros()?.scale()?.let { it>0 }==true
@@ -123,9 +124,12 @@ object ImportMeasurements {
      * and kg@RPE is not reps@RPE. Never assume the prescribed time was performed. */
     private fun timedGroup(raw:String,count:Int):List<ImportedMeasurement?>? {
         if(PlanParser.decimal(raw)!=null) return null // one shared load, not a series
-        val parts=raw.trim().split(Regex("[;\\s]+"))
+        val parts=raw.trim().split(';','\n').flatMap { segment->
+            if(segment.isBlank()) listOf("") else segment.trim().split(Regex("\\s+"))
+        }
         if(parts.size !in 1..count) return null
         return parts.map { part->
+            if(part.isBlank()) return@map null
             val n=PlanParser.decimal(part)
             if(n!=null) measured(part,"",part,"").copy(durationLoad=true)
             else {
