@@ -48,9 +48,10 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
         if(selectedTab!=null && selectedPlan!=null) map[selectedTab.id]=ArchivedBlock(selectedTab,selectedPlan,0)
         map.values.sortedByDescending { PlanSelection.number(it.tab.name) ?: -1 }
     }
-    val grouped by produceState<Map<String,List<HistoryEntry>>?>(null,sessions,sheet,blocks) {
-        value=null
-        value=withContext(Dispatchers.Default) { historyEntries(sessions,sheet,blocks).groupBy { ExerciseNames.key(it.name) } }
+    var grouped by remember(sessions,sheet,blocks) { mutableStateOf<Map<String,List<HistoryEntry>>?>(null) }
+    LaunchedEffect(sessions,sheet,blocks) {
+        val result=withContext(Dispatchers.Default) { historyEntries(sessions,sheet,blocks).groupBy { ExerciseNames.key(it.name) } }
+        grouped=result
     }
     val visible=remember(grouped,query) { grouped.orEmpty().entries.filter { (_,v)->v.any { it.name.contains(query,true) } }.sortedBy { it.value.first().name.lowercase() } }
     LazyColumn(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)) {
