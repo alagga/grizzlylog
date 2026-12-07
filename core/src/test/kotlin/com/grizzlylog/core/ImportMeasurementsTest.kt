@@ -70,6 +70,8 @@ class ImportMeasurementsTest {
         assertEquals("7,5",w.sessionRpeText)
         assertEquals(ExerciseNames.historyKey("A1) Kniebeuge"),ExerciseNames.historyKey("B1) Squat"))
         assertNotEquals(ExerciseNames.historyKey("A1) Kniebeuge WK Stil"),ExerciseNames.historyKey("Kniebeuge"))
+        assertEquals(ExerciseNames.historyKey("A1) Kniebeuge WK-Stil"),ExerciseNames.historyKey("Kniebeuge \nWK Stil"))
+        assertNotEquals(ExerciseNames.historyKey("Low Row (Neu)"),ExerciseNames.historyKey("Low Row"))
     }
     @Test fun timedLoadDoesNotBecomeRepetitionsOrPerformedDuration() {
         val a=ImportMeasurements.grouped("160 160 164 168","30 Sek",4)!!

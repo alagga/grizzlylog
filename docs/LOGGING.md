@@ -18,3 +18,5 @@ Build 24: additional aggregate counts for released/hidden/unreleased day-weeks, 
 Build 24 follow-up: timed_load_observations and ambiguous_source_dates counts, legacy actual date coordinates separate from target schema/weight/RPE ambiguity. No raw text logged.
 
 Unresolved_source_entries is a distinct count of raw-only or wholly unknown source observations; retained raw text or valid partial data is not automatically a decoding failure.
+
+Build 24 name audit: archive_qualifier_labels reports remaining standalone recognized historical technique labels, for review without leaking names.

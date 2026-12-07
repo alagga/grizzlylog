@@ -52,6 +52,7 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
         count("actual_rpe_ranges",audit.rpeRanges)
         count("text_prescriptions",audit.textPrescriptions)
         count("missing_exercise_anchors",audit.missingAnchors)
+        count("qualifier_labels",plans.filter { it.week.legacy }.sumOf { p->p.exercises.count { LegacyPlanReader.isTechniqueQualifier(it.name) } })
         count("measured_integer_sets",audit.measured)
         count("timed_load_observations",audit.timedLoads)
         count("ambiguous_source_dates",audit.sourceDateValues)

@@ -12,7 +12,14 @@ object ExerciseNames {
         .replace(Regex("\\bkreuzheben\\b"), "deadlift")
         .replace(Regex("\\s+"), " ").trim()
     // Order labels are not exercise variants. Keep the existing identity key for saved drafts.
-    fun historyKey(raw:String):String=key(raw.replace(Regex("^[A-Za-z]\\d+\\)\\s*"),""))
+    private val orderPrefix=Regex("^[A-Za-z]\\d+\\)\\s*")
+    private val wkStyle=Regex("\\bwk[\\s-]*stil\\b",RegexOption.IGNORE_CASE)
+    private val typoChoice=Regex("\\bnsch Wahl\\b",RegexOption.IGNORE_CASE)
+    /** Only structural order prefixes, whitespace and unambiguous spelling corrections.
+     * Preserve tempo, equipment, unilateral/optional qualifiers and replacement labels. */
+    fun historicalDisplay(raw:String):String=raw.trim().replace(orderPrefix,"")
+        .replace(Regex("\\s+")," ").replace(wkStyle,"WK-Stil").replace(typoChoice,"nach Wahl").trim()
+    fun historyKey(raw:String):String=key(historicalDisplay(raw))
     fun sameExercise(a: String,b: String): Boolean = key(a).isNotBlank() && key(a)==key(b)
 }
 

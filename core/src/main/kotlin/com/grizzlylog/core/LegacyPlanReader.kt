@@ -15,12 +15,23 @@ object LegacyPlanReader {
     private fun title(g:Grid,r:Int,c:Int)=day.matches(g.cell(r,c))
     private fun end(g:Grid,r:Int,c:Int)=(r+1 until g.rows.size).firstOrNull { title(g,it,c)||header(g,it,c) } ?: g.rows.size
     private val exercisePrefix=Regex("^[A-Za-z]\\d+\\)")
-    private val qualifier=Regex("^(?:wk\\s*stil|wettkampfstil|(?:im|am|mit|ohne|auf|an|in)\\s+.+)$",RegexOption.IGNORE_CASE)
+    private val qualifier=Regex("^(?:wk[\\s-]*stil|wettkampfstil|(?:im|am|mit|ohne|auf|an|in)\\s+.+|\\d+(?:[.,]\\d+)?\\s*(?:sek\\.?|sekunden)\\s+.*pausiert|unilateral,?\\s+wenn\\s+möglich)$",RegexOption.IGNORE_CASE)
+    fun isTechniqueQualifier(text:String)=qualifier.matches(text.trim())
+    /** A technique label immediately below an ordered exercise with no independent
+     * schema is part of that exercise. Its measured row remains a separate set. */
     private fun continuation(g:Grid,row:Int,c:Int):Boolean = row>0 && row-1 !in g.hiddenRows &&
         exercisePrefix.containsMatchIn(g.cell(row-1,c)) && qualifier.matches(g.cell(row,c)) && g.cell(row,c+1).isBlank()
-    private fun anchors(g:Grid,r:Int,c:Int):List<Int> = (r+1 until end(g,r,c)).filter { i->
-        i !in g.hiddenRows && meaningful(g.cell(i,c)) && !title(g,i,c) && !continuation(g,i,c) &&
-            (1..6).any { meaningful(g.cell(i,c+it)) }
+    private fun boundaries(g:Grid,r:Int,c:Int,stop:Int):List<Int> =
+        (r+1 until stop).filter { g.cell(it,c).isNotBlank() && !continuation(g,it,c) }
+    private fun anchors(g:Grid,r:Int,c:Int):List<Int> {
+        val stop=end(g,r,c)
+        val boundaries=boundaries(g,r,c,stop)
+        return boundaries.filterIndexed { index,i->
+            i !in g.hiddenRows && meaningful(g.cell(i,c)) && !title(g,i,c) &&
+                (i until (boundaries.getOrNull(index+1) ?: stop)).any { row->
+                    row !in g.hiddenRows && (1..6).any { meaningful(g.cell(row,c+it)) }
+                }
+        }
     }
     fun discover(g:Grid):Discovery? {
         val width=g.width
@@ -61,9 +72,10 @@ object LegacyPlanReader {
         val c=w.startColumn
         val end=end(g,w.headerRow,c)
         // Any nonblank exercise-column cell is a boundary, including disabled placeholders.
-        val boundaries=(w.headerRow+1 until end).filter { g.cell(it,c).isNotBlank() && !continuation(g,it,c) }
+        val boundaries=boundaries(g,w.headerRow,c,end)
         return w.visibleExerciseRows.mapNotNull { row->
-            val name=g.cell(row,c)+if(row+1<end && row+1 !in g.hiddenRows && continuation(g,row+1,c)) " "+g.cell(row+1,c) else ""
+            val sourceName=g.cell(row,c)+if(row+1<end && row+1 !in g.hiddenRows && continuation(g,row+1,c)) " "+g.cell(row+1,c) else ""
+            val name=ExerciseNames.historicalDisplay(sourceName)
             val rawSchema=g.cell(row,c+1)
             val match=schema.matchEntire(rawSchema)
             val prescribedCount=match?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..50 }
