@@ -243,4 +243,12 @@
     <string name="archive_not_cached">This block has not been cached yet.</string>
     <string name="archive_audit">%1$d released day/weeks · %2$d count mismatches · %3$d raw entries · %4$d layout warnings</string>
     <string name="archive_stale">Cached version; refresh failed.</string>
+    <string name="source_prescription">Prescription: %1$s</string>
+    <string name="history_partial_count">%1$d additional source observations (not counted as regular sets)</string>
+    <string name="archive_measurement_audit">%1$d integer actual sets · %2$d other source observations · %3$d fractional reps · %4$d text prescriptions · %5$d missing exercise anchors</string>
+    <string name="targets_duration">Target: %1$s · %2$s kg · RPE %3$s</string>
+    <string name="source_shared_weight">Shared load: %1$s kg</string>
+    <string name="source_done_marker">Marked done (without complete set data)</string>
+    <string name="archive_timed_loads">%1$d load observations for timed sets</string>
+    <string name="archive_unresolved">Includes %1$d unresolved source observations.</string>
 </resources>

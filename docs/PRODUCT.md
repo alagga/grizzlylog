@@ -74,3 +74,5 @@ Read all recognized visible training blocks, all released day/week groups, and r
 Build 22: the archive progress label reflects actual cached blocks, missing count shown after incomplete import. Sync all blocks when incomplete retries missing/failed or due blocks first without downloading fresh successes again; complete archive manual sync still forces historical refresh. No automated outgoing changes.
 
 Build 23: retry quota-limited reads rather than repeatedly exhaust quota, cached successes retained; UI localized singular/plural for missing or stale blocks and missing actual weights.
+
+Build 24: historical source observations (fractional reps, missing or signed weights and uncertain RPE) visible in exercise history without treating them as canonical completed sets or weight records. Text prescriptions with unspecified set count visible in historical day detail. Retain raw cell text and known fields; no changes to local write format or stored session identity.

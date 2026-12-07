@@ -33,7 +33,8 @@ data class WeekPreview(
     val publication: Publication,
     val visibleExerciseRows: List<Int>,
     val sessionRpeLabelColumn: Int?,
-    val legacy:Boolean=false
+    val legacy:Boolean=false,
+    val sessionRpeText:String=""
 )
 data class DayPreview(val title: String, val headerRow: Int, val weeks: List<WeekPreview>)
 data class Discovery(val days: List<DayPreview>, val warnings: List<String>)
@@ -85,9 +86,10 @@ object GridDiscovery {
                 }
                 if (!valid) warnings += "Unrecognized week columns at row $row, column $col"
                 val rpeLabel = (col until minOf(col+columns.size,grid.width)).firstOrNull {
-                    norm(grid.cell(row,it)).removeSuffix(":") == "session rpe"
+                    norm(grid.cell(row,it)).let { it=="session rpe" || it.startsWith("session rpe:") }
                 }
-                WeekPreview(label,number,col,row,status,exerciseRows,rpeLabel)
+                val sessionRpeText=rpeLabel?.let { grid.cell(row,it).substringAfter(':',"").trim() }.orEmpty()
+                WeekPreview(label,number,col,row,status,exerciseRows,rpeLabel,sessionRpeText=sessionRpeText)
             }
             if (weeks.isEmpty()) warnings += "No week groups at row $row"
             DayPreview(grid.cell(row,anchor+1),row,weeks)

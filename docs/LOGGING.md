@@ -12,3 +12,11 @@ Build 21: unique (event,row,column) coordinates per audit; known shared-weight-o
 Build 22: archive_chunk_count/loaded count+ordinal, archive_grid_ready/projection_ready ordinal, archive_heap_used_mib/max_mib MiB+ordinal, archive_failure_http status+ordinal; fixed archive_failure_oom/timeout/io/json/state/argument/other ordinal, no exception messages or personal data. archive_sync_finished only complete network traversal with no failed blocks, archive_cache_loaded for offline cache pass, archive_sync_incomplete/aborted for unsuccessful run; terminal outcomes include loaded and total counts. archive_sync_cancelled remains distinct. No raw stack traces.
 
 Build 23: archive_missing_actual_weights counts legacy raw sets with absent weight and present reps/RPE, a subset of raw entries, no inferred weight. Existing HTTP failure code 429 stays numeric; no raw exception contents. Regex validation reused.
+
+Build 24: additional aggregate counts for released/hidden/unreleased day-weeks, missing exercise anchors, measured integer actual sets, partial/fractional measurements, RPE ranges, text prescriptions and recorded Session RPE values. import_missing_exercise_cell uses the existing 1-based numeric coordinate budget. No actual values, names or private source data logged.
+
+Build 24 follow-up: timed_load_observations and ambiguous_source_dates counts, legacy actual date coordinates separate from target schema/weight/RPE ambiguity. No raw text logged.
+
+Unresolved_source_entries is a distinct count of raw-only or wholly unknown source observations; retained raw text or valid partial data is not automatically a decoding failure.
+
+Build 24 name audit: archive_qualifier_labels reports remaining standalone recognized historical technique labels, for review without leaking names.

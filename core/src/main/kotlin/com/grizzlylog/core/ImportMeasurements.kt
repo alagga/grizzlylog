@@ -1,0 +1,163 @@
+package com.grizzlylog.core
+
+import java.math.BigDecimal
+
+/** Exact read-only source evidence, separate from editable integer Actual. */
+data class ImportedMeasurement(
+    val raw:String,val repsText:String="",val weightText:String="",val rpeText:String="",
+    val reps:BigDecimal?=null,val kg:BigDecimal?=null,val rpe:BigDecimal?=null,
+    val rpeRange:NumericInterval?=null,val annotation:String="",val repsFromPrescription:Boolean=false,
+    val repsDate:Boolean=false,val weightDate:Boolean=false,val rpeDate:Boolean=false,
+    val durationLoad:Boolean=false
+) {
+    val actual:Actual? get() {
+        val n=reps?.let { runCatching { it.intValueExact() }.getOrNull() }
+        val w=kg
+        return if(n!=null && n in 1..1000 && w!=null && w.signum()>=0) Actual(n,w,rpe) else null
+    }
+    val hasKnownValues:Boolean get()=reps!=null || kg!=null || rpe!=null || rpeRange!=null
+    val recordEligible:Boolean get()=actual!=null && annotation.isBlank()
+    val completionMarker:Boolean get()=repsText.isBlank() && rpeText.isBlank() && weightText.trim().lowercase(java.util.Locale.ROOT) in setOf("done","erledigt")
+    val fractional:Boolean get()=reps?.stripTrailingZeros()?.scale()?.let { it>0 }==true
+    val isStrict:Boolean get()=actual!=null && annotation.isBlank() && (rpe!=null || rpeText=="?")
+    fun display():String {
+        if(completionMarker) return weightText
+        if(durationLoad) return weightText.ifBlank { "?" }+" kg"+(if(rpeText.isNotBlank()) " @ "+rpeText else "")
+        if(repsText.isBlank() && weightText.isBlank() && rpeText.isBlank()) return raw
+        val values=repsText.ifBlank { "?" }+" × "+weightText.ifBlank { "?" }+" @ "+rpeText.ifBlank { "?" }
+        return if(annotation.isBlank()) values else values+" "+annotation
+    }
+}
+
+data class NumericInterval(val first:BigDecimal,val last:BigDecimal) {
+    val low:BigDecimal get()=minOf(first,last)
+    val high:BigDecimal get()=maxOf(first,last)
+    companion object {
+        private val pattern=Regex("^([0-9]+(?:[.,][0-9]+)?)\\s*[-–/]\\s*([0-9]+(?:[.,][0-9]+)?)$")
+        fun parse(text:String,min:BigDecimal,max:BigDecimal):NumericInterval? {
+            val m=pattern.matchEntire(text.trim()) ?: return null
+            val a=PlanParser.decimal(m.groupValues[1]) ?: return null
+            val b=PlanParser.decimal(m.groupValues[2]) ?: return null
+            return if(a in min..max && b in min..max) NumericInterval(a,b) else null
+        }
+    }
+}
+
+object ImportMeasurements {
+    private val n="[0-9]+(?:[.,][0-9]+)?"
+    private val repToken="(?:$n(?:\\s*[-–/]\\s*$n|\\([.,]5\\)|[~?])?|\\?)"
+    private val weightToken="(?:[-+]?$n\\?*|\\?)"
+    private val rpeToken="(?:$n(?:\\s*[-–/]\\s*$n|\\?)?|\\?)"
+    private val explicit=Regex("^($repToken)?\\s*[x×]\\s*($weightToken)\\s*@\\s*($rpeToken)$")
+    private val short=Regex("^($repToken)\\s*@\\s*($rpeToken)$")
+    private val individual=Regex("^($weightToken)?\\s*@\\s*($rpeToken)$")
+    private val token=Regex("(?:(?:$repToken\\s*)?[x×]\\s*$weightToken\\s*@\\s*$rpeToken|$repToken\\s*@\\s*$rpeToken|\\?)(?=\\s|$|\\()")
+    private val annotation=Regex("\\s*\\([^()]*\\)")
+    private val unknownToken=Regex("\\S+")
+    private val excluded=setOf("","/","-","–","x","off","entfällt")
+    private val duration=Regex("^($n)\\s*(?:sek\\.?|sekunden|s|sec(?:onds?)?)$",RegexOption.IGNORE_CASE)
+    fun durationSeconds(text:String):BigDecimal?=duration.matchEntire(text.trim())?.groupValues?.get(1)?.let(PlanParser::decimal)?.takeIf { it>BigDecimal.ZERO && it<=BigDecimal("3600") }
+    fun meaningful(s:String)=s.trim().lowercase(java.util.Locale.ROOT) !in excluded
+    private fun measured(raw:String,reps:String,weight:String,rpe:String,
+                         repDate:Boolean=false,kgDate:Boolean=false,rpeDate:Boolean=false,
+                         note:String="",inferred:Boolean=false):ImportedMeasurement =
+        ImportedMeasurement(raw,reps,weight,rpe,
+            reps.takeUnless { repDate }?.let(PlanParser::decimal)?.takeIf { it>BigDecimal.ZERO && it<=BigDecimal("1000") },
+            weight.takeUnless { kgDate }?.let(PlanParser::decimal),
+            rpe.takeUnless { rpeDate }?.let(PlanParser::decimal)?.takeIf { it in BigDecimal.ONE..BigDecimal.TEN },
+            rpe.takeUnless { rpeDate }?.let { NumericInterval.parse(it,BigDecimal.ONE,BigDecimal.TEN) },note,inferred,repDate,kgDate,rpeDate)
+    fun legacy(reps:String,kg:String,rpe:String,repDate:Boolean=false,kgDate:Boolean=false,rpeDate:Boolean=false):ImportedMeasurement? {
+        if(listOf(reps,kg,rpe).none(::meaningful)) return null
+        return measured(listOf(reps,kg,rpe).joinToString(" | "),reps,kg,rpe,repDate,kgDate,rpeDate)
+    }
+    fun individual(raw:String,prescribed:Int?):ImportedMeasurement? {
+        val t=raw.trim()
+        if(!meaningful(t)) return null
+        explicit.matchEntire(t)?.let { m->return measured(t,m.groupValues[1],m.groupValues[2],m.groupValues[3]) }
+        individual.matchEntire(t)?.let { m->
+            return measured(t,prescribed?.toString().orEmpty(),m.groupValues[1],m.groupValues[2],inferred=prescribed!=null)
+        }
+        if(PlanParser.decimal(t)!=null) return measured(t,prescribed?.toString().orEmpty(),t,"",inferred=prescribed!=null)
+        return ImportedMeasurement(t)
+    }
+    private data class Part(val raw:String,val body:String,val note:String="")
+    /** Explicit empty slots keep positions; unknown slots reset shared load.
+     * Each delimited segment may itself contain a whitespace-separated sequence. */
+    private fun tokens(input:String):List<Part>? {
+        if(input.contains(';') || input.contains('\n')) return input.split(';','\n').flatMap { raw->
+            val t=raw.trim()
+            if(t.isBlank()) listOf(Part("",""))
+            else whitespaceTokens(t) ?: listOf(Part(t,t))
+        }
+        return whitespaceTokens(input)
+    }
+    private fun whitespaceTokens(input:String):List<Part>? {
+        val out=mutableListOf<Part>()
+        var i=0
+        while(i<input.length) {
+            while(i<input.length && input[i].isWhitespace()) i++
+            if(i==input.length) break
+            val start=i
+            val m=token.matchAt(input,i)
+            if(m==null) {
+                val u=unknownToken.matchAt(input,i) ?: return null
+                if('@' !in u.value) return null
+                out.add(Part(u.value,u.value));i=u.range.last+1
+            } else {
+                i=m.range.last+1
+                val note=annotation.matchAt(input,i)
+                if(note!=null) i=note.range.last+1
+                if(i<input.length && !input[i].isWhitespace()) return null
+                var comment=note?.value?.trim().orEmpty()
+                val tail=input.substring(i).trim()
+                // A clearly delimited terminal annotation is not an extra set.
+                if(tail.startsWith("- ") && '@' !in tail && ';' !in tail) {
+                    comment=listOf(comment,tail).filter { it.isNotBlank() }.joinToString(" ")
+                    i=input.length
+                }
+                out.add(Part(input.substring(start,i),m.value,comment))
+            }
+        }
+        return out
+    }
+    /** For an explicitly timed prescription, bare numbers in Ist-Kg are loads,
+     * and kg@RPE is not reps@RPE. Never assume the prescribed time was performed. */
+    private fun timedGroup(raw:String,count:Int):List<ImportedMeasurement?>? {
+        if(PlanParser.decimal(raw)!=null) return null // one shared load, not a series
+        val parts=raw.trim().split(';','\n').flatMap { segment->
+            if(segment.isBlank()) listOf("") else segment.trim().split(Regex("\\s+"))
+        }
+        if(parts.size !in 1..count) return null
+        return parts.map { part->
+            if(part.isBlank()) return@map null
+            val n=PlanParser.decimal(part)
+            if(n!=null) measured(part,"",part,"").copy(durationLoad=true)
+            else {
+                val m=individual.matchEntire(part) ?: return null
+                measured(part,"",m.groupValues[1],m.groupValues[2]).copy(durationLoad=true)
+            }
+        }
+    }
+    fun grouped(raw:String,repField:String,count:Int):List<ImportedMeasurement?>? {
+        if(raw.isBlank()) return emptyList()
+        if(durationSeconds(repField)!=null) return timedGroup(raw,count)
+        val scalar=PlanParser.decimal(raw)
+        val input=if(scalar!=null) repField.trim() else raw.trim()
+        if(scalar!=null && !input.contains('@')) return null
+        val parts=tokens(input) ?: return null
+        if(parts.size !in 1..count) return null
+        var context=if(scalar!=null) raw.trim() else ""
+        return parts.map { p->
+            val e=explicit.matchEntire(p.body)
+            val s=short.matchEntire(p.body)
+            when {
+                e!=null && scalar==null -> {
+                    context=e.groupValues[2].takeIf { PlanParser.decimal(it)!=null }.orEmpty()
+                    measured(p.raw,e.groupValues[1],e.groupValues[2],e.groupValues[3],note=p.note)
+                }
+                s!=null -> measured(p.raw,s.groupValues[1],context,s.groupValues[2],note=p.note)
+                else -> { context="";p.raw.takeIf(::meaningful)?.let { ImportedMeasurement(it) } }
+            }
+        }
+    }
+}

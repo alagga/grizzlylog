@@ -4,14 +4,24 @@ import com.grizzlylog.core.*
 
 /** Construct on the existing IO executor, publish atomically with the imported grid. */
 data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,PlannedDay>>) {
-    data class Audit(val countMismatch:Int,val rawEntries:Int,val layoutWarnings:Int,val missingWeights:Int)
+    data class Audit(val countMismatch:Int,val rawEntries:Int,val layoutWarnings:Int,val missingWeights:Int,
+        val fractional:Int,val partial:Int,val rpeRanges:Int,val textPrescriptions:Int,val missingAnchors:Int,val measured:Int,
+        val timedLoads:Int,val sourceDateValues:Int,val unresolved:Int)
     val audit:Audit by lazy(LazyThreadSafetyMode.PUBLICATION) {
         val plans=days.map { it.second }
-        Audit(plans.sumOf { p->p.exercises.count { it.countMismatch } },unparsedCount(),
+        val exercises=plans.flatMap { it.exercises }
+        val evidence=exercises.flatMap { e->e.sets.mapNotNull { it.measurement } }
+        Audit(exercises.count { it.countMismatch },unparsedCount(),
             discovery.warnings.size+discovery.days.sumOf { d->d.weeks.count { it.publication==Publication.NEEDS_REVIEW } },
-            plans.filter { it.week.legacy }.sumOf { p->p.exercises.sumOf { e->e.sets.count { s->
-                s.actual==null && s.rawActual.split(" | ").let { it.size==3 && it[1].isBlank() && (it[0].isNotBlank() || it[2].isNotBlank()) }
-            } } })
+            evidence.count { it.weightText.isBlank() && (it.reps!=null || it.rpe!=null || it.rpeRange!=null) },
+            evidence.count { it.fractional },evidence.count { it.actual==null },evidence.count { it.rpeRange!=null },
+            exercises.count { it.prescriptionText.isNotBlank() },
+            plans.sumOf { p->p.week.visibleExerciseRows.count { row->p.exercises.none { it.row==row } } },
+            evidence.count { it.actual!=null },evidence.count { it.durationLoad },
+            evidence.count { it.repsDate || it.weightDate || it.rpeDate },
+            exercises.count { e->e.raw.isNotBlank() && e.sharedWeight==null && !e.completionMarker && e.sets.none { it.measurement!=null } }+
+                evidence.count { !it.hasKnownValues && !it.completionMarker && it.raw.trim()!="?" })
+
     }
     companion object {
         fun build(data:ImportedGrid,names:Map<Pair<Int,Int>,String>):PlanProjection {
@@ -37,6 +47,20 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
         count("count_mismatch_exercises",plans.sumOf { p->p.exercises.count { it.countMismatch } })
         count("unparsed_entries",audit.rawEntries)
         count("missing_actual_weights",audit.missingWeights)
+        count("fractional_rep_sets",audit.fractional)
+        count("partial_measurements",audit.partial)
+        count("actual_rpe_ranges",audit.rpeRanges)
+        count("text_prescriptions",audit.textPrescriptions)
+        count("missing_exercise_anchors",audit.missingAnchors)
+        count("qualifier_labels",plans.filter { it.week.legacy }.sumOf { p->p.exercises.count { LegacyPlanReader.isTechniqueQualifier(it.name) } })
+        count("measured_integer_sets",audit.measured)
+        count("timed_load_observations",audit.timedLoads)
+        count("ambiguous_source_dates",audit.sourceDateValues)
+        count("unresolved_source_entries",audit.unresolved)
+        count("released_day_weeks",days.size)
+        count("hidden_day_weeks",discovery.days.sumOf { d->d.weeks.count { it.publication==Publication.HIDDEN } })
+        count("unreleased_day_weeks",discovery.days.sumOf { d->d.weeks.count { it.publication==Publication.NOT_RELEASED } })
+        count("session_rpe_values",plans.count { it.week.sessionRpeText.isNotBlank() })
         count("shared_weight_only",plans.sumOf { p->p.exercises.count(PlanParser::sharedWeightOnly) })
         count("partial_group_entries",plans.sumOf { p->p.exercises.count { it.raw.isNotBlank() && it.sets.any { s->s.actual!=null } } })
         count("parsed_days",discovery.days.size)
@@ -48,15 +72,19 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
         fun issue(code:String,row:Int,col:Int) {
             if(budget>0 && emitted.add(Triple(code,row,col))) { diagnostics.event(code,row+1,col+1,ordinal);budget-- }
         }
+        for(p in plans) for(row in p.week.visibleExerciseRows) if(p.exercises.none { it.row==row }) issue("import_missing_exercise_cell",row,p.week.startColumn)
         for(p in plans) for(e in p.exercises) {
             val c=p.week.startColumn
             if(e.countMismatch) issue("import_count_mismatch_cell",e.row,c+(if(p.week.legacy) 1 else 0))
             if(e.raw.isNotBlank() && !PlanParser.sharedWeightOnly(e)) issue("import_unparsed_cell",e.row,c+(if(p.week.legacy) 1 else 2))
             for(s in e.sets) {
                 if(s.rawActual.isNotBlank() && s.actual==null) issue("import_unparsed_cell",s.row,c+2)
-                if(s.ambiguousReps && s.reps.isNotBlank() && !PlanParser.isRange(s.reps)) issue("import_ambiguous_reps_cell",s.row,c+(if(p.week.legacy) 4 else 1))
+                if(s.ambiguousReps && s.reps.isNotBlank() && !PlanParser.isRange(s.reps)) issue("import_ambiguous_reps_cell",if(p.week.legacy) e.row else s.row,c+1)
+                if(p.week.legacy && s.measurement?.repsDate==true) issue("import_ambiguous_actual_reps_cell",s.row,c+4)
                 if(s.ambiguousKg) issue("import_ambiguous_kg_cell",s.row,c+3)
                 if(s.ambiguousRpe && s.rpe.isNotBlank() && !PlanParser.isRange(s.rpe)) issue("import_ambiguous_rpe_cell",s.row,c+(if(p.week.legacy) 6 else 4))
+                if(p.week.legacy && s.measurement?.weightDate==true) issue("import_ambiguous_actual_weight_cell",s.row,c+2)
+                if(p.week.legacy && s.measurement?.rpeDate==true) issue("import_ambiguous_actual_rpe_cell",s.row,c+5)
             }
         }
     }

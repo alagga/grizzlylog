@@ -243,4 +243,12 @@
     <string name="archive_not_cached">Dieser Block ist noch nicht lokal gespeichert.</string>
     <string name="archive_audit">%1$d freigegebene Trainingstage · %2$d Satzabweichungen · %3$d Rohwerte · %4$d Layoutwarnungen</string>
     <string name="archive_stale">Gespeicherte Version; Aktualisierung fehlgeschlagen.</string>
+    <string name="source_prescription">Vorgabe: %1$s</string>
+    <string name="history_partial_count">%1$d zusätzliche Quellenangaben (nicht als reguläre Sätze gewertet)</string>
+    <string name="archive_measurement_audit">%1$d ganzzahlige Ist-Sätze · %2$d weitere Quellenangaben · %3$d mit Teilwiederholungen · %4$d Textvorgaben · %5$d fehlende Übungsanker</string>
+    <string name="targets_duration">Soll: %1$s · %2$s kg · RPE %3$s</string>
+    <string name="source_shared_weight">Gemeinsame Gewichtsangabe: %1$s kg</string>
+    <string name="source_done_marker">Als erledigt markiert (ohne vollständige Satzdaten)</string>
+    <string name="archive_timed_loads">%1$d Gewichtsangaben für zeitbasierte Sätze</string>
+    <string name="archive_unresolved">Davon %1$d nicht eindeutig interpretierbare Quellenangaben.</string>
 </resources>

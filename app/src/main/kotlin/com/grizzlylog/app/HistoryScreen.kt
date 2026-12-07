@@ -15,7 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 data class HistoryEntry(val id:String,val name:String,val block:String,val week:String,val day:String,
-                        val index:Int,val total:Int,val actual:Actual,val date:Long?,val local:Boolean)
+                        val index:Int,val total:Int,val actual:Actual?,val date:Long?,val local:Boolean,
+                        val measurement:ImportedMeasurement?=null)
 
 /** Current connected spreadsheet only for imported exercise statistics. Unmatched old
  * local drafts remain accessible in the workouts tab; no invented dates or merged variants. */
@@ -32,8 +33,8 @@ fun historyEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<Archive
             val k=WorkoutChecklist.key(e,s)
             val a=s.actual
             val exists=drafts.any { w->w.sets[k]?.let { v->v.name==e.name && v.number==s.index && v.total==e.sets.size }==true }
-            if(a==null || exists) null
-            else HistoryEntry("import:"+context+":"+k,e.name,b.tab.name,p.week.label,p.day.title,s.index,e.sets.size,a,null,false)
+            if((a==null && s.measurement==null) || exists) null
+            else HistoryEntry("import:"+context+":"+k,e.name,b.tab.name,p.week.label,p.day.title,s.index,e.sets.size,a,null,false,s.measurement)
         } }
     } }
     return local+imported
@@ -50,7 +51,7 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
     }
     var grouped by remember(sessions,sheet,blocks) { mutableStateOf<Map<String,List<HistoryEntry>>?>(null) }
     LaunchedEffect(sessions,sheet,blocks) {
-        val result=withContext(Dispatchers.Default) { historyEntries(sessions,sheet,blocks).groupBy { ExerciseNames.key(it.name) } }
+        val result=withContext(Dispatchers.Default) { historyEntries(sessions,sheet,blocks).groupBy { ExerciseNames.historyKey(it.name) } }
         grouped=result
     }
     val visible=remember(grouped,query) { grouped.orEmpty().entries.filter { (_,v)->v.any { it.name.contains(query,true) } }.sortedBy { it.value.first().name.lowercase() } }
@@ -72,16 +73,19 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
                     Card(onClick={selected=if(selected==entry.key) null else entry.key},modifier=Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                             Text(entry.value.first().name,style=MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.history_set_count,entry.value.size),style=MaterialTheme.typography.bodySmall)
-                            val best=remember(entry.value) { entry.value.maxOf { it.actual.kg }.stripTrailingZeros().toPlainString() }
-                            Text(stringResource(R.string.history_heaviest,best),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
+                            val complete=remember(entry.value) { entry.value.count { it.actual!=null } }
+                            Text(stringResource(R.string.history_set_count,complete),style=MaterialTheme.typography.bodySmall)
+                            if(entry.value.size>complete) Text(stringResource(R.string.history_partial_count,entry.value.size-complete),style=MaterialTheme.typography.bodySmall)
+                            val best=remember(entry.value) { entry.value.mapNotNull { if(it.measurement?.recordEligible!=false) it.actual?.kg else null }.maxOrNull()?.stripTrailingZeros()?.toPlainString() }
+                            if(best!=null) Text(stringResource(R.string.history_heaviest,best),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
                 if(selected==entry.key) items(entry.value,key={it.id}) { s->
                     Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp)) {
                         Text(s.block+" · "+s.week+" · "+s.day,style=MaterialTheme.typography.labelMedium)
-                        Text(EntryCodec.encode(s.actual,Prescription(null,null,null),Layout.GROUPED)+" · "+stringResource(if(s.local) R.string.saved_set else R.string.from_sheet))
+                        val source=s.measurement?.display() ?: s.actual?.let { EntryCodec.encode(it,Prescription(null,null,null),Layout.GROUPED) }.orEmpty()
+                        Text(source+" · "+stringResource(if(s.local) R.string.saved_set else R.string.from_sheet))
                     }
                 }
             }

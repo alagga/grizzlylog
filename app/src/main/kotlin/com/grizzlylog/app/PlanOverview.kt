@@ -119,6 +119,7 @@ fun DayCard(item:TrainingDayItem,onOpen:()->Unit) {
 fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onStart:()->Unit,modifier:Modifier=Modifier) {
     Column(modifier.fillMaxSize().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(item.plan.week.label,style=MaterialTheme.typography.labelMedium)
+        if(item.plan.week.sessionRpeText.isNotBlank()) Text("Session RPE: "+item.plan.week.sessionRpeText,style=MaterialTheme.typography.labelMedium)
         if(item.plan.week.legacy) Text(stringResource(R.string.legacy_read_only),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
         Text(stringResource(R.string.progress_sets,item.recorded,item.total))
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -127,16 +128,21 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Text(e.name,style=MaterialTheme.typography.titleMedium)
                         if(e.warmup) Text(stringResource(R.string.warmup))
-                        else Text(stringResource(R.string.set_count,e.count),style=MaterialTheme.typography.labelMedium)
+                        else if(e.count>0) Text(stringResource(R.string.set_count,e.count),style=MaterialTheme.typography.labelMedium)
+                        if(e.prescriptionText.isNotBlank()) Text(stringResource(R.string.source_prescription,e.prescriptionText),style=MaterialTheme.typography.bodyMedium)
                         for(s in e.sets) {
-                            Text(stringResource(R.string.set_number,s.index)+" · "+stringResource(R.string.targets,s.reps.ifBlank{"—"},s.kg.ifBlank{"—"},s.rpe.ifBlank{"—"}),style=MaterialTheme.typography.bodySmall)
-                            if(item.plan.week.legacy) {
-                                s.actual?.let { Text(stringResource(R.string.from_sheet)+": "+EntryCodec.encode(it,Prescription(null,null,null),Layout.GROUPED),style=MaterialTheme.typography.bodySmall) }
-                                if(s.rawActual.isNotBlank() && (s.actual==null || s.actual?.rpe==null)) Text(s.rawActual,style=MaterialTheme.typography.bodySmall)
-                            }
+                            Text(stringResource(R.string.set_number,s.index)+" · "+stringResource(if(s.durationSeconds!=null) R.string.targets_duration else R.string.targets,s.reps.ifBlank{"—"},s.kg.ifBlank{"—"},s.rpe.ifBlank{"—"}),style=MaterialTheme.typography.bodySmall)
+                            val source=s.measurement
+                            val actual=s.actual
+                            if(source!=null) Text(stringResource(R.string.from_sheet)+": "+source.display(),style=MaterialTheme.typography.bodySmall)
+                            else if(actual!=null) Text(stringResource(R.string.from_sheet)+": "+EntryCodec.encode(actual,Prescription(null,null,null),Layout.GROUPED),style=MaterialTheme.typography.bodySmall)
+                            else if(s.rawActual.isNotBlank()) Text(s.rawActual,style=MaterialTheme.typography.bodySmall)
                         }
                         (listOf(e.notes)+e.sets.map { it.notes }).filter { it.isNotBlank() }.distinct().forEach { Text(it,style=MaterialTheme.typography.bodySmall) }
-                        if(e.raw.isNotBlank()) Text(stringResource(R.string.raw_entry,e.raw),style=MaterialTheme.typography.bodySmall)
+                        val shared=e.sharedWeight
+                        if(shared!=null) Text(stringResource(R.string.source_shared_weight,e.raw),style=MaterialTheme.typography.bodySmall)
+                        else if(e.completionMarker) Text(stringResource(R.string.source_done_marker),style=MaterialTheme.typography.bodySmall)
+                        else if(e.raw.isNotBlank()) Text(stringResource(R.string.raw_entry,e.raw),style=MaterialTheme.typography.bodySmall)
                     }
                 }
             }
