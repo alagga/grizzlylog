@@ -23,7 +23,14 @@ class PlanCache(context:Context,path:String="last-plan-v1.json") {
             .put("names",JSONArray(p.names.map { (k,v)->JSONArray(listOf(k.first,k.second,v)) }))
         val out=file.startWrite()
         try { out.write(o.toString().toByteArray(Charsets.UTF_8));file.finishWrite(out) }
-        catch(e:Exception) { file.failWrite(out);throw e }
+        catch(e:Throwable) { file.failWrite(out);throw e }
+    }
+    @Synchronized fun fetchedAt():Long? {
+        if(!file.baseFile.exists()) return null
+        return android.util.JsonReader(file.openRead().reader(Charsets.UTF_8)).use { r->
+            r.beginObject()
+            if(r.hasNext() && r.nextName()=="fetchedAt") r.nextLong() else null
+        }
     }
     @Synchronized fun read():CachedPlan? {
         if(!file.baseFile.exists()) return null

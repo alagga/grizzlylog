@@ -12,12 +12,13 @@ import com.grizzlylog.core.*
 fun ArchiveSummary(state:ArchiveState,selected:Int?) {
     if(state.total==0) return
     var expanded by remember(state.sheet) { mutableStateOf(false) }
-    val count=state.blocks.keys.plus(listOfNotNull(selected)).size.coerceAtMost(state.total)
+    val count=state.blocks.size.coerceAtMost(state.total)
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {
         TextButton(onClick={expanded=!expanded},contentPadding=PaddingValues(horizontal=0.dp,vertical=4.dp)) {
             Text(stringResource(R.string.archive_progress,count,state.total))
         }
         if(state.syncing) Text(stringResource(R.string.archive_syncing),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        if(!state.syncing && count<state.total) Text(stringResource(R.string.archive_incomplete,state.total-count),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.tertiary)
         if(state.failed.isNotEmpty()) Text(stringResource(R.string.archive_failed_count,state.failed.size),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.error)
         if(expanded) {
             for(block in state.blocks.values.sortedByDescending { PlanSelection.number(it.tab.name) ?: -1 }) {

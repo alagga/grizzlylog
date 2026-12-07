@@ -4,6 +4,8 @@ import com.grizzlylog.core.Grid
 import com.grizzlylog.core.MergeRegion
 import com.grizzlylog.core.ExerciseLinks
 import com.grizzlylog.core.PlanParser
+import com.grizzlylog.core.GridReadWindow
+import java.io.IOException
 import org.json.JSONObject
 import org.json.JSONArray
 import java.net.HttpURLConnection
@@ -12,13 +14,28 @@ import java.net.URLEncoder
 
 data class SheetTab(val id: Int,val name: String)
 data class ImportedGrid(val grid: Grid, val redCells: Set<Pair<Int,Int>>, val links: Map<Pair<Int,Int>,List<String>> = emptyMap())
-class SheetsFailure(val status: Int): Exception("Sheets HTTP $status")
+class SheetsFailure(val status: Int,val retryAfterSeconds:Long?=null): Exception("Sheets HTTP $status")
 
 /** Network-only read adapter. No mutation endpoints. Token never logged or persisted. */
 class SheetsReader(private val token: String) {
-    private fun get(id: String, params: Map<String,String>): JSONObject {
-        val query=params.entries.joinToString("&") { (k,v) -> "$k=${URLEncoder.encode(v,"UTF-8")}" }
-        val url=URL("https://sheets.googleapis.com/v4/spreadsheets/$id?$query")
+    private fun get(id:String,params:Map<String,String>,suffix:String=""):JSONObject {
+        for(attempt in 0..2) {
+            if(Thread.currentThread().isInterrupted) throw InterruptedException()
+            try { return getOnce(id,params,suffix) }
+            catch(e:Exception) {
+                val status=(e as? SheetsFailure)?.status
+                val retry=status==429 || (status!=null && status in 500..599) || e is IOException
+                if(!retry || attempt==2 || Thread.currentThread().isInterrupted) throw e
+                val delay=(e as? SheetsFailure)?.retryAfterSeconds?.coerceIn(1,60)?.times(1000)
+                    ?: if(attempt==0) 2000L else 6000L
+                Thread.sleep(delay)
+            }
+        }
+        error("Unreachable")
+    }
+    private fun getOnce(id:String,params:Map<String,String>,suffix:String):JSONObject {
+        val query=params.entries.joinToString("&") { (k,v) -> k+"="+URLEncoder.encode(v,"UTF-8") }
+        val url=URL("https://sheets.googleapis.com/v4/spreadsheets/$id$suffix?$query")
         val conn=url.openConnection() as HttpURLConnection
         conn.requestMethod="GET"
         conn.instanceFollowRedirects=false
@@ -27,7 +44,7 @@ class SheetsReader(private val token: String) {
         conn.setRequestProperty("Authorization","Bearer $token")
         try {
             val status=conn.responseCode
-            if (status !in 200..299) throw SheetsFailure(status)
+            if(status !in 200..299) throw SheetsFailure(status,conn.getHeaderField("Retry-After")?.toLongOrNull())
             return conn.inputStream.bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
         } finally { conn.disconnect() }
     }
@@ -47,53 +64,84 @@ class SheetsReader(private val token: String) {
     private fun hidden(meta: JSONArray?, offset: Int): Set<Int> = (0 until (meta?.length() ?: 0)).filter { i ->
         meta?.optJSONObject(i)?.let { it.optBoolean("hiddenByUser") || it.optBoolean("hiddenByFilter") }==true
     }.map { it+offset }.toSet()
-    fun grid(id: String, tab: SheetTab): ImportedGrid {
+    fun grid(id:String,tab:SheetTab,compact:Boolean=false,
+             onProgress:(Int,Int)->Unit={_,_->}):ImportedGrid {
         val range="'"+tab.name.replace("'","''")+"'"
-        val fields="sheets(properties(sheetId),merges(startRowIndex,endRowIndex,startColumnIndex,endColumnIndex),data(startRow,startColumn,rowData(values(formattedValue,effectiveValue(numberValue,stringValue),hyperlink,textFormatRuns(format(link)),effectiveFormat(numberFormat(type),textFormat(foregroundColor,foregroundColorStyle,link)),userEnteredFormat(textFormat(foregroundColor,foregroundColorStyle,link)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
-        val sheet=get(id,mapOf("ranges" to range,"fields" to fields)).getJSONArray("sheets").getJSONObject(0)
-        check(sheet.getJSONObject("properties").getInt("sheetId")==tab.id)
-        val data=sheet.optJSONArray("data") ?: return ImportedGrid(Grid(emptyList()),emptySet())
+        val meta=get(id,mapOf("ranges" to range,"fields" to "sheets(properties(sheetId,gridProperties(rowCount,columnCount)),merges(startRowIndex,endRowIndex,startColumnIndex,endColumnIndex))"))
+            .getJSONArray("sheets").getJSONObject(0)
+        val properties=meta.getJSONObject("properties")
+        check(properties.getInt("sheetId")==tab.id)
+        val size=properties.getJSONObject("gridProperties")
+        val rowCount=size.getInt("rowCount")
+        val columnCount=size.getInt("columnCount")
+        val m=meta.optJSONArray("merges")
+        val merges=(0 until (m?.length() ?: 0)).mapNotNull { i -> m?.optJSONObject(i)?.let {
+            MergeRegion(it.optInt("startRowIndex"),it.optInt("endRowIndex"),it.optInt("startColumnIndex"),it.optInt("endColumnIndex"))
+        } }
+        // Values endpoint omits trailing empty rows; only historical archive reads use
+        // this extent. The selected plan and experimental write preflight read all rows.
+        fun extent():Int {
+            val encoded=URLEncoder.encode(range,"UTF-8").replace("+","%20")
+            return get(id,mapOf("valueRenderOption" to "FORMATTED_VALUE","majorDimension" to "ROWS"),"/values/$encoded")
+                .optJSONArray("values")?.length() ?: 0
+        }
+        val used=if(compact) extent() else rowCount
+        check(used in 0..rowCount)
+        val limit=GridReadWindow.extent(rowCount,used,merges)
+        val windows=GridReadWindow.partition(limit,columnCount)
+        val fields="sheets(properties(sheetId),data(startRow,startColumn,rowData(values(formattedValue,effectiveValue(numberValue,stringValue),hyperlink,textFormatRuns(format(link)),effectiveFormat(numberFormat(type),textFormat(foregroundColor,foregroundColorStyle,link)),userEnteredFormat(textFormat(foregroundColor,foregroundColorStyle,link)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
         val rows=mutableListOf<MutableList<String>>()
         val dates=mutableSetOf<Pair<Int,Int>>()
         val confirmedNonDates=mutableSetOf<Pair<Int,Int>>()
-        val m=sheet.optJSONArray("merges")
-        val merges=(0 until (m?.length() ?: 0)).mapNotNull { i -> m?.optJSONObject(i)?.let { MergeRegion(it.optInt("startRowIndex"),it.optInt("endRowIndex"),it.optInt("startColumnIndex"),it.optInt("endColumnIndex")) } }
         val red=mutableSetOf<Pair<Int,Int>>()
         val links=mutableMapOf<Pair<Int,Int>,List<String>>()
         val hiddenRows=mutableSetOf<Int>(); val hiddenCols=mutableSetOf<Int>()
-        for (i in 0 until data.length()) {
-            val d=data.getJSONObject(i); val sr=d.optInt("startRow"); val sc=d.optInt("startColumn")
-            hiddenRows+=hidden(d.optJSONArray("rowMetadata"),sr); hiddenCols+=hidden(d.optJSONArray("columnMetadata"),sc)
-            val rd=d.optJSONArray("rowData") ?: continue
-            for (r in 0 until rd.length()) {
-                while(rows.size<=sr+r) rows.add(mutableListOf())
-                val target=rows[sr+r]; val cells=rd.optJSONObject(r)?.optJSONArray("values") ?: continue
-                for (col in 0 until cells.length()) {
-                    val cell=cells.optJSONObject(col) ?: continue
-                    while(target.size<=sc+col) target.add("")
-                    target[sc+col]=cell.optString("formattedValue","")
-                    if(cell.optJSONObject("effectiveFormat")?.optJSONObject("numberFormat")?.optString("type") in setOf("DATE","DATE_TIME","TIME")) {
-                        val pos=(sr+r) to (sc+col)
-                        dates.add(pos)
-                        val shown=target[sc+col]
-                        val effective=cell.optJSONObject("effectiveValue")
-                        val displayed=PlanParser.decimal(shown)
-                        val numeric=effective?.opt("numberValue")?.toString()?.toBigDecimalOrNull()
-                        // Verify a literal rendered number, not an actual date serial displayed as a day/month.
-                        if((effective?.has("stringValue")==true && effective.optString("stringValue")==shown) ||
-                            (displayed!=null && numeric!=null && numeric.compareTo(displayed)==0 &&
-                                numeric.abs()<=java.math.BigDecimal("10000"))) confirmedNonDates.add(pos)
+        fun consume(window:GridReadWindow) {
+            val sheet=get(id,mapOf("ranges" to (range+"!"+window.a1()),"fields" to fields)).getJSONArray("sheets").getJSONObject(0)
+            check(sheet.getJSONObject("properties").getInt("sheetId")==tab.id)
+            val data=sheet.optJSONArray("data") ?: return
+            for(i in 0 until data.length()) {
+                val d=data.getJSONObject(i); val sr=d.optInt("startRow"); val sc=d.optInt("startColumn")
+                hiddenRows+=hidden(d.optJSONArray("rowMetadata"),sr); hiddenCols+=hidden(d.optJSONArray("columnMetadata"),sc)
+                val rd=d.optJSONArray("rowData") ?: continue
+                for (r in 0 until rd.length()) {
+                    while(rows.size<=sr+r) rows.add(mutableListOf())
+                    val target=rows[sr+r]; val cells=rd.optJSONObject(r)?.optJSONArray("values") ?: continue
+                    for (col in 0 until cells.length()) {
+                        val cell=cells.optJSONObject(col) ?: continue
+                        while(target.size<=sc+col) target.add("")
+                        target[sc+col]=cell.optString("formattedValue","")
+                        if(cell.optJSONObject("effectiveFormat")?.optJSONObject("numberFormat")?.optString("type") in setOf("DATE","DATE_TIME","TIME")) {
+                            val pos=(sr+r) to (sc+col)
+                            dates.add(pos)
+                            val shown=target[sc+col]
+                            val effective=cell.optJSONObject("effectiveValue")
+                            val displayed=PlanParser.decimal(shown)
+                            val numeric=effective?.opt("numberValue")?.toString()?.toBigDecimalOrNull()
+                            // Verify a literal rendered number, not an actual date serial displayed as a day/month.
+                            if((effective?.has("stringValue")==true && effective.optString("stringValue")==shown) ||
+                                (displayed!=null && numeric!=null && numeric.compareTo(displayed)==0 &&
+                                    numeric.abs()<=java.math.BigDecimal("10000"))) confirmedNonDates.add(pos)
+                        }
+                        val candidates=mutableListOf(cell.optString("hyperlink"))
+                        for (format in listOf("effectiveFormat","userEnteredFormat")) candidates.add(cell.optJSONObject(format)?.optJSONObject("textFormat")?.optJSONObject("link")?.optString("uri").orEmpty())
+                        val runs=cell.optJSONArray("textFormatRuns")
+                        for (n in 0 until (runs?.length() ?: 0)) candidates.add(runs?.optJSONObject(n)?.optJSONObject("format")?.optJSONObject("link")?.optString("uri").orEmpty())
+                        val safe=ExerciseLinks.collect(*candidates.toTypedArray())
+                        if(safe.isNotEmpty()) links[(sr+r) to (sc+col)]=safe
+                        if (red(cell.optJSONObject("effectiveFormat")) || red(cell.optJSONObject("userEnteredFormat"))) red.add((sr+r) to (sc+col))
                     }
-                    val candidates=mutableListOf(cell.optString("hyperlink"))
-                    for (format in listOf("effectiveFormat","userEnteredFormat")) candidates.add(cell.optJSONObject(format)?.optJSONObject("textFormat")?.optJSONObject("link")?.optString("uri").orEmpty())
-                    val runs=cell.optJSONArray("textFormatRuns")
-                    for (n in 0 until (runs?.length() ?: 0)) candidates.add(runs?.optJSONObject(n)?.optJSONObject("format")?.optJSONObject("link")?.optString("uri").orEmpty())
-                    val safe=ExerciseLinks.collect(*candidates.toTypedArray())
-                    if(safe.isNotEmpty()) links[(sr+r) to (sc+col)]=safe
-                    if (red(cell.optJSONObject("effectiveFormat")) || red(cell.optJSONObject("userEnteredFormat"))) red.add((sr+r) to (sc+col))
                 }
             }
         }
+        for((index,window) in windows.withIndex()) {
+            if(Thread.currentThread().isInterrupted) throw InterruptedException()
+            consume(window)
+            onProgress(index+1,windows.size)
+        }
+        // Detect a growing occupied extent during the compact read; don't publish a
+        // partial historical snapshot when new rows appeared beyond the read window.
+        if(compact && extent()>limit) throw IOException("Sheet extent changed during read")
         return ImportedGrid(Grid(rows,hiddenRows,hiddenCols,merges,dates,confirmedNonDates),red,links)
     }
 }
