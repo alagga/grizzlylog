@@ -11,28 +11,49 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.grizzlylog.core.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class HistoryEntry(val id:String,val name:String,val block:String,val week:String,val day:String,
                         val index:Int,val total:Int,val actual:Actual,val date:Long?,val local:Boolean)
 
-fun historyEntries(sessions:List<LocalSession>,block:String,days:List<TrainingDayItem>):List<HistoryEntry> {
-    val local=sessions.flatMap { w->w.sets.values.map { s->HistoryEntry(w.id+":"+s.key,s.name,w.block,w.week,w.day,s.number,s.total,s.actual,w.timing.endedAt ?: w.timing.startedAt,true) } }
-    val imported=days.flatMap { d->d.plan.exercises.flatMap { e->e.sets.mapNotNull { s->
-        val k=e.row.toString()+":"+s.index
-        val a=s.actual
-        if(a==null || d.session?.sets?.containsKey(k)==true) null
-        else HistoryEntry("import:"+d.context+":"+k,e.name,block,d.plan.week.label,d.plan.day.title,s.index,e.sets.size,a,null,false)
-    } } }
+/** Current connected spreadsheet only for imported exercise statistics. Unmatched old
+ * local drafts remain accessible in the workouts tab; no invented dates or merged variants. */
+fun historyEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<ArchivedBlock>):List<HistoryEntry> {
+    val scope=sheet?.let(PlanParser::digest)
+    val contexts=if(sheet==null) emptySet() else blocks.flatMap { b->b.projection.days.map { (_,p)->LocalSession.context(sheet,b.tab.id,p) } }.toSet()
+    val eligible=if(scope==null) sessions else sessions.filter { it.sheetScope==scope || (it.sheetScope.isBlank() && it.context in contexts) }
+    val local=eligible.flatMap { w->w.sets.values.map { s->HistoryEntry(w.id+":"+s.key,s.name,w.block,w.week,w.day,s.number,s.total,s.actual,w.timing.endedAt ?: w.timing.startedAt,true) } }
+    val matched=eligible.groupBy { it.context to it.fingerprint }
+    val imported=if(sheet==null) emptyList() else blocks.flatMap { b->b.projection.days.flatMap { (_,p)->
+        val context=LocalSession.context(sheet,b.tab.id,p)
+        val drafts=matched[context to p.fingerprint].orEmpty()
+        p.exercises.flatMap { e->e.sets.mapNotNull { s->
+            val k=WorkoutChecklist.key(e,s)
+            val a=s.actual
+            val exists=drafts.any { w->w.sets[k]?.let { v->v.name==e.name && v.number==s.index && v.total==e.sets.size }==true }
+            if(a==null || exists) null
+            else HistoryEntry("import:"+context+":"+k,e.name,b.tab.name,p.week.label,p.day.title,s.index,e.sets.size,a,null,false)
+        } }
+    } }
     return local+imported
 }
 @Composable
-fun HistoryScreen(sessions:List<LocalSession>,block:String,days:List<TrainingDayItem>,modifier:Modifier=Modifier) {
+fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab?,selectedPlan:PlanProjection?,archive:ArchiveState,modifier:Modifier=Modifier) {
     var query by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var mode by rememberSaveable { mutableIntStateOf(0) }
-    val records=remember(sessions,block,days) { historyEntries(sessions,block,days) }
-    val grouped=records.groupBy { ExerciseNames.key(it.name) }
-    val visible=grouped.entries.filter { (_,v)->v.any { it.name.contains(query,true) } }.sortedBy { it.value.first().name.lowercase() }
+    val blocks=remember(sheet,selectedTab,selectedPlan,archive.blocks,archive.sheet) {
+        val map=if(archive.sheet==sheet) archive.blocks.toMutableMap() else mutableMapOf()
+        if(selectedTab!=null && selectedPlan!=null) map[selectedTab.id]=ArchivedBlock(selectedTab,selectedPlan,0)
+        map.values.sortedByDescending { PlanSelection.number(it.tab.name) ?: -1 }
+    }
+    var grouped by remember(sessions,sheet,blocks) { mutableStateOf<Map<String,List<HistoryEntry>>?>(null) }
+    LaunchedEffect(sessions,sheet,blocks) {
+        val result=withContext(Dispatchers.Default) { historyEntries(sessions,sheet,blocks).groupBy { ExerciseNames.key(it.name) } }
+        grouped=result
+    }
+    val visible=remember(grouped,query) { grouped.orEmpty().entries.filter { (_,v)->v.any { it.name.contains(query,true) } }.sortedBy { it.value.first().name.lowercase() } }
     LazyColumn(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)) {
         item {
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -41,21 +62,26 @@ fun HistoryScreen(sessions:List<LocalSession>,block:String,days:List<TrainingDay
             }
             OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.search_history))},singleLine=true,modifier=Modifier.fillMaxWidth())
             Text(stringResource(R.string.history_scope),style=MaterialTheme.typography.bodySmall)
+            if(archive.sheet==sheet) ArchiveSummary(archive,selectedTab?.id)
         }
         if(mode==0) {
-            if(visible.isEmpty()) item { Text(stringResource(R.string.no_local_workouts)) }
-            items(visible,key={it.key}) { entry->
-                Card(onClick={selected=if(selected==entry.key) null else entry.key},modifier=Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                        Text(entry.value.first().name,style=MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.history_set_count,entry.value.size),style=MaterialTheme.typography.bodySmall)
-                        val best=entry.value.maxOf { it.actual.kg }.stripTrailingZeros().toPlainString()
-                        Text(stringResource(R.string.history_heaviest,best),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
-                        if(selected==entry.key) for(s in entry.value) {
-                            HorizontalDivider()
-                            Text(s.block+" · "+s.week+" · "+s.day,style=MaterialTheme.typography.labelMedium)
-                            Text(EntryCodec.encode(s.actual,Prescription(null,null,null),Layout.GROUPED)+" · "+stringResource(if(s.local) R.string.saved_set else R.string.from_sheet))
+            if(grouped==null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            else if(visible.isEmpty()) item { Text(stringResource(R.string.no_local_workouts)) }
+            for(entry in visible) {
+                item(key="exercise:"+entry.key) {
+                    Card(onClick={selected=if(selected==entry.key) null else entry.key},modifier=Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                            Text(entry.value.first().name,style=MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.history_set_count,entry.value.size),style=MaterialTheme.typography.bodySmall)
+                            val best=remember(entry.value) { entry.value.maxOf { it.actual.kg }.stripTrailingZeros().toPlainString() }
+                            Text(stringResource(R.string.history_heaviest,best),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
                         }
+                    }
+                }
+                if(selected==entry.key) items(entry.value,key={it.id}) { s->
+                    Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp)) {
+                        Text(s.block+" · "+s.week+" · "+s.day,style=MaterialTheme.typography.labelMedium)
+                        Text(EntryCodec.encode(s.actual,Prescription(null,null,null),Layout.GROUPED)+" · "+stringResource(if(s.local) R.string.saved_set else R.string.from_sheet))
                     }
                 }
             }

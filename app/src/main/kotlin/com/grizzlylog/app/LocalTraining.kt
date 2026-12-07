@@ -34,16 +34,19 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     fun toggleCheck(key:String)=copy(checkedItems=if(key in checkedItems) checkedItems-key else checkedItems+key)
     fun abort()=copy(timing=WorkoutTiming(),finished=false,rpe="")
     fun withPlan(plan:PlannedDay):LocalSession {
+        if(feedbackSlots!=null && progressKeys!=null) return this
         val keys=plan.exercises.flatMap { e->if(e.warmup) listOf(WorkoutChecklist.key(e)) else e.sets.map { WorkoutChecklist.key(e,it) } }.toSet()
         val done=plan.exercises.flatMap { e->e.sets.filter { it.actual!=null }.map { WorkoutChecklist.key(e,it) } }.toSet()
         return copy(feedbackSlots=feedbackSlots ?: FeedbackWorkflow.slots(plan),progressKeys=progressKeys ?: keys,
             importedKeys=if(progressKeys==null) done else importedKeys)
     }
     fun progress():Pair<Int,Int>?=progressKeys?.let { keys->keys.count { it in sets || it in checkedItems || it in importedKeys } to keys.size }
-    fun queue()=FeedbackWorkflow.queue(day,dayNumber,feedbackSlots,sets.values.map {
+    private val feedbackQueue by lazy(LazyThreadSafetyMode.PUBLICATION) { FeedbackWorkflow.queue(day,dayNumber,feedbackSlots,sets.values.map {
         FeedbackEntry(it.key,it.name,it.number,it.total,it.actual,it.note,it.video)
-    },exerciseNotes,notes)
-    fun feedbackComplete()=finished && queue().complete(receipts)
+    },exerciseNotes,notes) }
+    fun queue()=feedbackQueue
+    private val feedbackDone by lazy(LazyThreadSafetyMode.PUBLICATION) { finished && queue().complete(receipts) }
+    fun feedbackComplete()=feedbackDone
     fun packet():String=buildString {
         append("Tag $dayNumber Training:")
         if(notes.isNotBlank()) append("\n").append(notes)

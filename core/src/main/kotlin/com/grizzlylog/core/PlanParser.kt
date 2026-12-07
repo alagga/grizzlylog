@@ -24,7 +24,7 @@ data class PlannedDay(
     val day:DayPreview,val week:WeekPreview,val exercises:List<PlanExercise>,
     val previous:List<PlanExercise> = emptyList()
 ) {
-    val fingerprint:String get() = PlanParser.digest(buildString {
+    val fingerprint:String by lazy(LazyThreadSafetyMode.PUBLICATION) { PlanParser.digest(buildString {
         fun add(s:String) { append(s.length); append(':'); append(s) }
         add(day.title); add(day.headerRow.toString()); add(week.label); add(week.startColumn.toString())
         exercises.forEach { e ->
@@ -33,7 +33,7 @@ data class PlannedDay(
                 add(s.index.toString());add(s.row.toString());add(s.reps);add(s.kg);add(s.rpe);add(s.ambiguousReps.toString())
             }
         }
-    })
+    }) }
     fun prior(e:PlanExercise):PlanExercise? = previous.singleOrNull { it.row==e.row && !it.warmup }
     /** Previous values may be shown across a replacement but never used for weight suggestions. */
     fun suggestedWeight(e:PlanExercise,s:PlanSet):BigDecimal? {
@@ -50,8 +50,11 @@ data class PlannedDay(
     }
 }
 object PlanParser {
-    fun digest(raw:String):String=MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it.toInt() and 255) }
+    fun digest(raw:String):String {
+        val bytes=MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+        val hex="0123456789abcdef"
+        return buildString(bytes.size*2) { for(b in bytes) { val n=b.toInt() and 255;append(hex[n ushr 4]);append(hex[n and 15]) } }
+    }
     fun decimal(s:String):BigDecimal? = s.trim().replace(',','.').toBigDecimalOrNull()
     fun positiveInt(s:String):Int? = decimal(s)?.let { runCatching { it.intValueExact() }.getOrNull() }?.takeIf { it in 1..1000 }
     private fun meaningful(s:String)=s.trim().lowercase(Locale.ROOT) !in setOf("","/","-","–","x","off","entfällt")

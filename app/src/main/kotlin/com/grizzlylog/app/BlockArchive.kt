@@ -1,0 +1,32 @@
+package com.grizzlylog.app
+
+import android.content.Context
+import com.grizzlylog.core.*
+
+data class ArchivedBlock(val tab:SheetTab,val projection:PlanProjection,val fetchedAt:Long)
+data class ArchiveState(val sheet:String="",val blocks:Map<Int,ArchivedBlock> = emptyMap(),
+    val failed:Set<Int> = emptySet(),val total:Int=0,val syncing:Boolean=false)
+
+/** Independent atomic per-block snapshots, scoped to the connected spreadsheet.
+ * The active plan cache is deliberately separate; archive reads cannot replace it. */
+class BlockArchive(context:Context) {
+    private val app=context.applicationContext
+    private fun cache(sheet:String,tab:Int)=PlanCache(app,"block-archive/"+PlanParser.digest(sheet)+"/"+tab+".json")
+    @Synchronized fun read(sheet:String,tab:SheetTab):CachedPlan? =
+        runCatching { cache(sheet,tab.id).read() }.getOrNull()?.takeIf { it.sheet==sheet && it.tab==tab }
+    @Synchronized fun save(plan:CachedPlan) {
+        val store=cache(plan.sheet,plan.tab.id)
+        val old=runCatching { store.read() }.getOrNull()
+        if(old==null || old.fetchedAt<=plan.fetchedAt) store.save(plan)
+    }
+    fun load(sheet:String,tabs:List<SheetTab>,cancelled:()->Boolean):Map<Int,ArchivedBlock> {
+        val result=mutableMapOf<Int,ArchivedBlock>()
+        for(tab in tabs) {
+            if(cancelled()) break
+            val p=read(sheet,tab) ?: continue
+            runCatching { ArchivedBlock(tab,PlanProjection.build(p.data,p.names),p.fetchedAt) }
+                .onSuccess { result[tab.id]=it }
+        }
+        return result
+    }
+}
