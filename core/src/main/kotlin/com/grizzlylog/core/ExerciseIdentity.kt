@@ -11,6 +11,8 @@ object ExerciseNames {
         .replace(Regex("\\bbankdrücken\\b"), "bench press")
         .replace(Regex("\\bkreuzheben\\b"), "deadlift")
         .replace(Regex("\\s+"), " ").trim()
+    // Order labels are not exercise variants. Keep the existing identity key for saved drafts.
+    fun historyKey(raw:String):String=key(raw.replace(Regex("^[A-Za-z]\\d+\\)\\s*"),""))
     fun sameExercise(a: String,b: String): Boolean = key(a).isNotBlank() && key(a)==key(b)
 }
 

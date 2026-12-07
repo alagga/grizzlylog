@@ -243,4 +243,7 @@
     <string name="archive_not_cached">This block has not been cached yet.</string>
     <string name="archive_audit">%1$d released day/weeks · %2$d count mismatches · %3$d raw entries · %4$d layout warnings</string>
     <string name="archive_stale">Cached version; refresh failed.</string>
+    <string name="source_prescription">Prescription: %1$s</string>
+    <string name="history_partial_count">%1$d additional source observations (not counted as regular sets)</string>
+    <string name="archive_measurement_audit">%1$d integer actual sets · %2$d other source observations · %3$d fractional reps · %4$d text prescriptions · %5$d missing exercise anchors</string>
 </resources>

@@ -4,14 +4,20 @@ import com.grizzlylog.core.*
 
 /** Construct on the existing IO executor, publish atomically with the imported grid. */
 data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,PlannedDay>>) {
-    data class Audit(val countMismatch:Int,val rawEntries:Int,val layoutWarnings:Int,val missingWeights:Int)
+    data class Audit(val countMismatch:Int,val rawEntries:Int,val layoutWarnings:Int,val missingWeights:Int,
+        val fractional:Int,val partial:Int,val rpeRanges:Int,val textPrescriptions:Int,val missingAnchors:Int,val measured:Int)
     val audit:Audit by lazy(LazyThreadSafetyMode.PUBLICATION) {
         val plans=days.map { it.second }
-        Audit(plans.sumOf { p->p.exercises.count { it.countMismatch } },unparsedCount(),
+        val exercises=plans.flatMap { it.exercises }
+        val evidence=exercises.flatMap { e->e.sets.mapNotNull { it.measurement } }
+        Audit(exercises.count { it.countMismatch },unparsedCount(),
             discovery.warnings.size+discovery.days.sumOf { d->d.weeks.count { it.publication==Publication.NEEDS_REVIEW } },
-            plans.filter { it.week.legacy }.sumOf { p->p.exercises.sumOf { e->e.sets.count { s->
-                s.actual==null && s.rawActual.split(" | ").let { it.size==3 && it[1].isBlank() && (it[0].isNotBlank() || it[2].isNotBlank()) }
-            } } })
+            evidence.count { it.weightText.isBlank() && (it.reps!=null || it.rpe!=null || it.rpeRange!=null) },
+            evidence.count { it.fractional },evidence.count { it.actual==null },evidence.count { it.rpeRange!=null },
+            exercises.count { it.prescriptionText.isNotBlank() },
+            plans.sumOf { p->p.week.visibleExerciseRows.count { row->p.exercises.none { it.row==row } } },
+            evidence.count { it.actual!=null })
+
     }
     companion object {
         fun build(data:ImportedGrid,names:Map<Pair<Int,Int>,String>):PlanProjection {
@@ -37,6 +43,16 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
         count("count_mismatch_exercises",plans.sumOf { p->p.exercises.count { it.countMismatch } })
         count("unparsed_entries",audit.rawEntries)
         count("missing_actual_weights",audit.missingWeights)
+        count("fractional_rep_sets",audit.fractional)
+        count("partial_measurements",audit.partial)
+        count("actual_rpe_ranges",audit.rpeRanges)
+        count("text_prescriptions",audit.textPrescriptions)
+        count("missing_exercise_anchors",audit.missingAnchors)
+        count("measured_integer_sets",audit.measured)
+        count("released_day_weeks",days.size)
+        count("hidden_day_weeks",discovery.days.sumOf { d->d.weeks.count { it.publication==Publication.HIDDEN } })
+        count("unreleased_day_weeks",discovery.days.sumOf { d->d.weeks.count { it.publication==Publication.NOT_RELEASED } })
+        count("session_rpe_values",plans.count { it.week.sessionRpeText.isNotBlank() })
         count("shared_weight_only",plans.sumOf { p->p.exercises.count(PlanParser::sharedWeightOnly) })
         count("partial_group_entries",plans.sumOf { p->p.exercises.count { it.raw.isNotBlank() && it.sets.any { s->s.actual!=null } } })
         count("parsed_days",discovery.days.size)
@@ -48,6 +64,7 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
         fun issue(code:String,row:Int,col:Int) {
             if(budget>0 && emitted.add(Triple(code,row,col))) { diagnostics.event(code,row+1,col+1,ordinal);budget-- }
         }
+        for(p in plans) for(row in p.week.visibleExerciseRows) if(p.exercises.none { it.row==row }) issue("import_missing_exercise_cell",row,p.week.startColumn)
         for(p in plans) for(e in p.exercises) {
             val c=p.week.startColumn
             if(e.countMismatch) issue("import_count_mismatch_cell",e.row,c+(if(p.week.legacy) 1 else 0))

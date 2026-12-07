@@ -73,7 +73,8 @@ object LegacyPlanReader {
             val physical=(row until minOf(next,merge?.lastRow ?: next,end)).filter { i->
                 i !in g.hiddenRows && (2..6).any { meaningful(g.cell(i,c+it)) }
             }
-            val count=prescribedCount ?: physical.size.takeIf { it>0 } ?: return@mapNotNull null
+            // A total-reps or other text prescription is still an exercise, not zero data.
+            val count=prescribedCount ?: physical.size
             val size=maxOf(count,physical.size).coerceAtMost(100)
             val sets=(0 until size).map { index->
                 val sr=physical.getOrNull(index)
@@ -88,21 +89,20 @@ object LegacyPlanReader {
                 val weight=weightRow?.let { g.cell(it,c+2) }.orEmpty()
                 val performedReps=sr?.let { g.cell(it,c+4) }.orEmpty()
                 val actualRpe=sr?.let { g.cell(it,c+5) }.orEmpty()
-                val kg=weightRow?.takeUnless { g.ambiguousDate(it,c+2) }?.let { PlanParser.decimal(weight) }?.takeIf { it.signum()>=0 }
-                val reps=sr?.takeUnless { g.ambiguousDate(it,c+4) }?.let { PlanParser.positiveInt(performedReps) }
-                val rpe=sr?.takeUnless { g.ambiguousDate(it,c+5) }?.let { PlanParser.decimal(actualRpe) }?.takeIf { it>=java.math.BigDecimal.ONE && it<=java.math.BigDecimal.TEN }
-                val a=if(kg!=null && reps!=null) Actual(reps,kg,rpe) else null
-                val raw=if(weight.isNotBlank() || actualRpe.isNotBlank()) listOf(performedReps,weight,actualRpe).joinToString(" | ") else ""
-                PlanSet(index+1,displayRow,prescribedReps.ifBlank { if(weight.isBlank()) performedReps else "" },
-                    g.cell(displayRow,c+3),g.cell(displayRow,c+6),raw,a,
+                val measurement=ImportMeasurements.legacy(performedReps,weight,actualRpe,
+                    sr?.let { g.ambiguousDate(it,c+4) }==true,weightRow?.let { g.ambiguousDate(it,c+2) }==true,
+                    sr?.let { g.ambiguousDate(it,c+5) }==true)
+                val raw=measurement?.raw.orEmpty()
+                PlanSet(index+1,displayRow,prescribedReps,
+                    g.cell(displayRow,c+3),g.cell(displayRow,c+6),raw,measurement?.actual,
                     (displayRow to c+2) in red || (displayRow to c+4) in red,g.cell(displayRow,c+7),
                     ambiguousReps=g.ambiguousDate(displayRow,c+4),
                     importDetail=if(weightRow!=null && weightRow!=sr) weight else "",
                     ambiguousKg=g.ambiguousDate(displayRow,c+3),ambiguousRpe=g.ambiguousDate(displayRow,c+6),
-                    identityAmbiguousReps=(displayRow to c+4) in g.dateCells)
+                    identityAmbiguousReps=(displayRow to c+4) in g.dateCells,measurement=measurement)
             }
             PlanExercise(name,row,count,if(physical.size>1) Layout.INDIVIDUAL else Layout.GROUPED,sets,
-                raw=rawSchema.takeIf { it.isNotBlank() && match==null }.orEmpty(),
+                prescriptionText=rawSchema.takeIf { it.isNotBlank() && prescribedCount==null }.orEmpty(),
                 countMismatch=physical.size>count,notes=g.cell(row,c+7))
         }
     }

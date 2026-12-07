@@ -29,6 +29,7 @@ fun ArchiveSummary(state:ArchiveState,selected:Int?) {
                 val warnings=p.audit.layoutWarnings
                 Text(block.tab.name,style=MaterialTheme.typography.labelMedium)
                 Text(stringResource(R.string.archive_audit,p.days.size,count,unparsed,warnings),style=MaterialTheme.typography.bodySmall,color=if(count+unparsed+warnings>0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.archive_measurement_audit,p.audit.measured,p.audit.partial,p.audit.fractional,p.audit.textPrescriptions,p.audit.missingAnchors),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 if(p.audit.missingWeights>0) Text(pluralStringResource(R.plurals.archive_missing_weight,p.audit.missingWeights,p.audit.missingWeights),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 if(block.tab.id in state.failed) Text(stringResource(R.string.archive_stale),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.error)
             }
