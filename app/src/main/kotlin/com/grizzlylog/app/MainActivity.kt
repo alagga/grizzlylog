@@ -264,7 +264,7 @@ class MainActivity : ComponentActivity() {
     private var sheetId: String?=null
     private val executor=Executors.newSingleThreadExecutor()
     private val archive by lazy { BlockArchive(this) }
-    private val archiveExecutor=Executors.newSingleThreadExecutor()
+    private val archiveExecutor=Executors.newSingleThreadExecutor { task -> Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);task.run() },"GrizzlyLogArchive") }
     private var archiveState by mutableStateOf(ArchiveState())
     private var archiveEpoch=0L
     @Volatile private var archiveGeneration=0L
@@ -514,6 +514,8 @@ class MainActivity : ComponentActivity() {
     }
     private fun refresh(url:String=link,interactive:Boolean=false,target:Int?=null) {
         if(!cacheReady || busy || saving || url.isBlank()) return
+        // The archive already uses the network; automatic polling must not compete for quota.
+        if(!interactive && archiveState.syncing && archiveJobNetwork) return
         val id=SpreadsheetLink.parse(url)
         if(id==null) { if(interactive) status=R.string.link_error;return }
         if((workoutOpen || sessions.any { it.timing.running }) && imported!=null && (id!=sheetId || (target!=null && target!=chosen?.id))) {
@@ -696,8 +698,13 @@ class MainActivity : ComponentActivity() {
                     w.startColumn to WeekStatusPolicy.status(evidence,olderBlock || (activeNumber!=null && w.number<activeNumber))
                 }
                 }
+                val itemsByWeek=remember(allItems) { allItems.groupBy { it.plan.week.startColumn } }
+                val publicationsByWeek=remember(discovery,groups) { groups.associate { w->
+                    w.startColumn to discovery?.days.orEmpty().map { d->d.title to (d.weeks.firstOrNull { it.startColumn==w.startColumn }?.publication ?: Publication.NOT_RELEASED) }
+                } }
+                val sortedGroups=remember(groups) { groups.sortedWith(compareByDescending<WeekPreview>{it.number}.thenByDescending{it.startColumn}) }
                 val trainingColumn=trainingWeek?.takeIf { c->groups.any { it.startColumn==c } } ?: defaultWeek
-                val weekItems=remember(allItems,trainingColumn) { allItems.filter { it.plan.week.startColumn==trainingColumn } }
+                val weekItems=itemsByWeek[trainingColumn].orEmpty()
                 val running=remember(sessions) { sessions.filter { it.timing.running } }
                 val day=discovery?.days?.firstOrNull { it.headerRow==selectedDay }
                 val week=day?.weeks?.firstOrNull { it.startColumn==workoutColumn && it.publication==Publication.AVAILABLE }
@@ -706,7 +713,7 @@ class MainActivity : ComponentActivity() {
                 val scope=remember(sheetId) { sheetId?.let(PlanParser::digest).orEmpty() }
                 val saved=if(context!=null && plan!=null) sessions.firstOrNull { it.context==context && it.fingerprint==plan.fingerprint && (workoutId==null || it.id==workoutId) } else null
                 val fresh=remember(context,plan?.fingerprint) { if(context!=null && plan!=null) LocalSession.fresh(context,chosen!!.name,(discovery!!.days.indexOf(day)+1).coerceAtLeast(1),plan) else null }
-                val active=(saved ?: fresh?.takeIf { workoutId==null })?.let { if(plan!=null) it.withPlan(plan) else it }?.let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it }
+                val active=remember(saved,fresh,workoutId,plan,scope) { (saved ?: fresh?.takeIf { workoutId==null })?.let { if(plan!=null) it.withPlan(plan) else it }?.let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it } }
                 val persistentNotes=remember(sessions,scope,active) {
                     (sessions.filter { scope.isNotBlank() && it.sheetScope==scope }+listOfNotNull(active)).flatMap { it.personalNotes.entries }.groupBy { it.key }.mapValues { (_,entries)->entries.maxBy { it.value.updated }.value }
                 }
@@ -879,7 +886,7 @@ class MainActivity : ComponentActivity() {
                                         },enabled=!busy&&running.isEmpty()) {Text(stringResource(R.string.auto_latest_block))}
                                     }
                                 }
-                                items(catalog(tabs),key={"block:"+it.id}) { tab->
+                                items(catalog(tabs),key={"block:"+it.id},contentType={"block"}) { tab->
                                     Card(onClick={
                                         if(tab.id==chosen?.id) { manualBlockId=tab.id;sheetId?.let { getPreferences(MODE_PRIVATE).edit().putString(preferenceKey(it,"manual_block"),tab.id.toString()).apply() };blockPicker=false;acknowledgeBlocks() }
                                         else open(tab)
@@ -902,9 +909,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 if(groups.isEmpty()) item { Text(stringResource(R.string.unsupported),modifier=Modifier.padding(horizontal=12.dp)) }
-                                items(groups.sortedWith(compareByDescending<WeekPreview>{it.number}.thenByDescending{it.startColumn}),key={"week:"+it.startColumn}) { w->
-                                    val ds=allItems.filter { it.plan.week.startColumn==w.startColumn }
-                                    val pubs=discovery.days.map { d->d.title to (d.weeks.firstOrNull { it.startColumn==w.startColumn }?.publication ?: Publication.NOT_RELEASED) }
+                                items(sortedGroups,key={"week:"+it.startColumn},contentType={"week"}) { w->
+                                    val ds=itemsByWeek[w.startColumn].orEmpty()
+                                    val pubs=publicationsByWeek[w.startColumn].orEmpty()
                                     Box(Modifier.padding(horizontal=12.dp)) {
                                         WeekCard(w,ds,pubs,weekStatuses[w.startColumn] ?: WeekStatus.UPCOMING,w.startColumn==defaultWeek) {
                                             trainingWeek=w.startColumn

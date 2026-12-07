@@ -10,7 +10,7 @@ android {
         applicationId = "com.grizzlylog.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
+        versionCode = 23
         versionName = "0.2.2-workout-preview"
     }
     val stableStore = System.getenv("GRIZZLYLOG_KEYSTORE")
@@ -21,7 +21,11 @@ android {
             keyAlias = requireNotNull(System.getenv("GRIZZLYLOG_KEY_ALIAS"))
             keyPassword = requireNotNull(System.getenv("GRIZZLYLOG_KEY_PASSWORD"))
         }
-        buildTypes.getByName("debug").signingConfig = signingConfigs.getByName("stablePreview")
+        buildTypes.getByName("debug").apply {
+            signingConfig = signingConfigs.getByName("stablePreview")
+            // Signed device-test previews should measure normal ART execution, not debugger overhead.
+            isDebuggable = false
+        }
     }
     buildFeatures { compose = true }
     compileOptions {

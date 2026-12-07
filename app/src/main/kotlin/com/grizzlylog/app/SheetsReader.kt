@@ -5,6 +5,8 @@ import com.grizzlylog.core.MergeRegion
 import com.grizzlylog.core.ExerciseLinks
 import com.grizzlylog.core.PlanParser
 import com.grizzlylog.core.GridReadWindow
+import com.grizzlylog.core.ReadQuotaGate
+import android.os.SystemClock
 import java.io.IOException
 import org.json.JSONObject
 import org.json.JSONArray
@@ -18,17 +20,27 @@ class SheetsFailure(val status: Int,val retryAfterSeconds:Long?=null): Exception
 
 /** Network-only read adapter. No mutation endpoints. Token never logged or persisted. */
 class SheetsReader(private val token: String) {
+    companion object {
+        // Shared by active-plan, archive and write-preflight read adapters.
+        private val quota=ReadQuotaGate()
+    }
     private fun get(id:String,params:Map<String,String>,suffix:String=""):JSONObject {
-        for(attempt in 0..2) {
+        for(attempt in 0..3) {
             if(Thread.currentThread().isInterrupted) throw InterruptedException()
-            try { return getOnce(id,params,suffix) }
+            try {
+                quota.acquire(SystemClock::elapsedRealtime,Thread::sleep)
+                return getOnce(id,params,suffix)
+            }
             catch(e:Exception) {
                 val status=(e as? SheetsFailure)?.status
                 val retry=status==429 || (status!=null && status in 500..599) || e is IOException
-                if(!retry || attempt==2 || Thread.currentThread().isInterrupted) throw e
-                val delay=(e as? SheetsFailure)?.retryAfterSeconds?.coerceIn(1,60)?.times(1000)
-                    ?: if(attempt==0) 2000L else 6000L
-                Thread.sleep(delay)
+                if(status==429) quota.penalize(SystemClock.elapsedRealtime(),(e as? SheetsFailure)?.retryAfterSeconds)
+                if(!retry || attempt==3 || Thread.currentThread().isInterrupted) throw e
+                if(status!=429) {
+                    val delay=(e as? SheetsFailure)?.retryAfterSeconds?.coerceIn(1,60)?.times(1000)
+                        ?: (2000L shl attempt)
+                    Thread.sleep(delay)
+                }
             }
         }
         error("Unreachable")

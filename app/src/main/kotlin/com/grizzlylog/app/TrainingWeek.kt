@@ -21,6 +21,7 @@ fun formatWorkoutTime(ms:Long?):String {
     return String.format(Locale.ROOT,"%02d:%02d:%02d",sec/3600,(sec/60)%60,sec%60)
 }
 
+@Immutable
 data class TrainingDayItem(val plan:PlannedDay,val context:String,val dayNumber:Int,val session:LocalSession?) {
     val total:Int=WorkoutChecklist.total(plan)
     val recorded:Int=WorkoutChecklist.done(plan,session?.sets?.keys.orEmpty(),session?.checkedItems.orEmpty())
@@ -46,7 +47,7 @@ fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:L
             }
         }
         if(weeks.isNotEmpty()) item { WeekStrip(weeks,selected,weekStatuses,onWeek) }
-        items(elsewhere,key={"running:"+it.id}) { r->
+        items(elsewhere,key={"running:"+it.id},contentType={"running"}) { r->
             Card(modifier=Modifier.padding(horizontal=12.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(if(r.timing.paused) R.string.workout_paused else R.string.workout_running_title),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
@@ -64,7 +65,7 @@ fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:L
                 LinearProgressIndicator(progress={days.count { it.complete }.toFloat()/days.size},modifier=Modifier.fillMaxWidth())
             }
         }
-        items(days,key={it.context}) { d->
+        items(days,key={it.context},contentType={"day"}) { d->
             Box(Modifier.padding(horizontal=12.dp)) { DayCard(d){ onOpen(d) } }
         }
         if(weeks.isNotEmpty() && days.isEmpty()) item { Text(stringResource(R.string.not_released),modifier=Modifier.padding(horizontal=12.dp)) }

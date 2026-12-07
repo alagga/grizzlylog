@@ -33,3 +33,5 @@ Build 17 supersedes previous removal of the pull gesture. Use Material 3 PullToR
 Build 18: branded root title column shows GrizzlyLog above selected block, inline Offline only when network unavailable. Nested destination titles and Up remain. Write-test dialog reachable from Plan/Training overflow only when no active workout; preview candidate and exact A1 target/value, require test-copy URL and explicit checkbox before requesting write permission. Result toast; ambiguous write results explicitly require manual inspection.
 
 Build 19: root pull-to-refresh uses the native Material gesture and shared state, translating the list in the graphics layer (80dp at threshold, bounded overshoot) to reveal the indicator above content. No custom fling velocity. Keep standard nested scroll and no refresh in the editor.
+
+Build 23: same pull gesture and revealed indicator, offset applied during placement instead of constant full-screen graphics layer; lazy row content types, immutable day projections and cached overview calculations. Actual device frame rate still needs verification.

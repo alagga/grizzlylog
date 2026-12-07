@@ -227,9 +227,19 @@
     <string name="write_test_unconfirmed">Write result unconfirmed. Check the test copy before trying again.</string>
     <string name="archive_refresh">Sync all blocks</string>
     <string name="archive_progress">%1$d / %2$d blocks cached · import overview</string>
-    <string name="archive_incomplete">%1$d blocks missing. Sync all blocks to retry.</string>
+    <plurals name="archive_incomplete">
+        <item quantity="one">%d block missing. Sync all blocks to retry.</item>
+        <item quantity="other">%d blocks missing. Sync all blocks to retry.</item>
+    </plurals>
+    <plurals name="archive_missing_weight">
+        <item quantity="one">Includes %d historical set with missing weight.</item>
+        <item quantity="other">Includes %d historical sets with missing weight.</item>
+    </plurals>
     <string name="archive_syncing">Importing historical blocks…</string>
-    <string name="archive_failed_count">%1$d blocks could not be refreshed.</string>
+    <plurals name="archive_failed_count">
+        <item quantity="one">%d block could not be refreshed.</item>
+        <item quantity="other">%d blocks could not be refreshed.</item>
+    </plurals>
     <string name="archive_not_cached">This block has not been cached yet.</string>
     <string name="archive_audit">%1$d released day/weeks · %2$d count mismatches · %3$d raw entries · %4$d layout warnings</string>
     <string name="archive_stale">Cached version; refresh failed.</string>
