@@ -27,3 +27,5 @@ Automatic plan refresh supersedes the build-14 pull gesture: remove manual Refre
 Manual Refresh now is available in the Plan/Training overflow as a secondary action alongside automatic refresh. No pull gesture. Help describes both options.
 
 Build 16 running-workout card below root/detail app bar when outside active workout: accent outline, day/week, live elapsed time, optional compact progress. Entire card opens matching session. Workout header has explicit pause/resume and finish. Targets labelled under numeric fields, source/status labels separate; fields use page surface for contrast with exercise cards.
+
+Build 17 supersedes previous removal of the pull gesture. Use Material 3 PullToRefreshBox on root Plan/Training only; manual refresh spinner replaces duplicate top progress indication there (initial empty state may show loading). Background checks stay unobtrusive. Cached data on connected startup is not labelled offline; failed checks retain contextual error messages.

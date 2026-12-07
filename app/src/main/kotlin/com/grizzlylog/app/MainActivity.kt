@@ -250,7 +250,7 @@ class MainActivity : ComponentActivity() {
                 if(isDestroyed) return@runOnUiThread
                 saved.onSuccess { sessions=it }.onFailure { toast(R.string.local_save_error) }
                 if(cached!=null && (link.isBlank() || SpreadsheetLink.parse(link)==cached.sheet)) {
-                    sheetId=cached.sheet;chosen=cached.tab;tabs=cached.tabs;imported=cached.data;historicalNames=cached.names;offline=true
+                    sheetId=cached.sheet;chosen=cached.tab;tabs=cached.tabs;imported=cached.data;historicalNames=cached.names;offline=!online()
                     if(link.isBlank()) link="https://docs.google.com/spreadsheets/d/"+cached.sheet+"/edit"
                     newBlocks=getPreferences(MODE_PRIVATE).getStringSet(preferenceKey(cached.sheet,"unread"),emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
                     manualBlockId=getPreferences(MODE_PRIVATE).getString(preferenceKey(cached.sheet,"manual_block"),null)?.toIntOrNull()
@@ -280,7 +280,7 @@ class MainActivity : ComponentActivity() {
         return cm?.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)==true
     }
     private fun failRefresh(message:Int) {
-        busy=false;request=null;token=null;status=message;offline=imported!=null
+        busy=false;request=null;token=null;status=message;offline=imported!=null && !online()
         diagnostics.event("refresh_failed")
     }
     private fun refresh(url:String=link,interactive:Boolean=false,target:Int?=null) {
@@ -334,8 +334,10 @@ class MainActivity : ComponentActivity() {
                 if(req.freeze) {
                     runOnUiThread {
                         if(isDestroyed) return@runOnUiThread
-                        updateBlockNotice(req.id,result,baseline);tabs=result;busy=false;request=null;status=null
+                        updateBlockNotice(req.id,result,baseline);tabs=result;busy=false;request=null;status=null;offline=false
                         deferredRefresh=true;diagnostics.event("refresh_grid_deferred")
+                        if(!workoutOpen && sessions.none { it.timing.running }) refreshAfterWorkout()
+                        else if(req.interactive) toast(R.string.refresh_deferred)
                     }
                     return@execute
                 }
@@ -548,11 +550,13 @@ class MainActivity : ComponentActivity() {
                         RunningWorkoutBar(s,progress) { reopen(s) }
                     }
                     if(offline && status==null) Text(stringResource(R.string.offline_plan),modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    if(busy && (imported==null || request?.interactive==true)) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    val pullEnabled=screen in 0..1 && !nested && link.isNotBlank()
+                    if(busy && (imported==null || (request?.interactive==true && !pullEnabled))) LinearProgressIndicator(Modifier.fillMaxWidth())
                     status?.let { message ->
                         Text(stringResource(message),modifier=Modifier.padding(horizontal=14.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    PlanRefreshContainer(enabled=pullEnabled,refreshing=busy && request?.interactive==true,
+                        onRefresh={if(!busy && !saving) refresh(interactive=true)},modifier=Modifier.weight(1f).fillMaxWidth()) {
                     stateHolder.SaveableStateProvider(screen) {
                     when {
                         screen==1 && detail!=null -> PlanDayDetail(detail,saving||busy,running.any { it.id!=detail.session?.id },

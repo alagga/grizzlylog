@@ -195,7 +195,7 @@
     <string name="warmup_done">Warm-up completed</string>
     <string name="shared_weight_hint">Shared sheet weight: %1$s kg (suggestion only)</string>
     <string name="help_title">Help</string>
-    <string name="help_plan">Select a block, then a week. The plan updates automatically when the app is opened and periodically while it is in use. You can also refresh now from the menu.</string>
+    <string name="help_plan">Select a block, then a week. The plan updates automatically when the app is opened and periodically while it is in use. Pull down in the overview or select Refresh now from the menu.</string>
     <string name="help_training">Open a day, start the workout, save sets or check off warm-ups. Finish with Session RPE. Cancel from the menu to keep a draft.</string>
     <string name="help_feedback">Prepare set and exercise feedback, then share each message in order and confirm sending. Missing video can be acknowledged.</string>
     <string name="help_history">Browse recorded sets by exercise or session.</string>
@@ -212,4 +212,5 @@
     <string name="actual_values_label">Recorded values</string>
     <string name="suggested_values_label">Editable values – not yet recorded</string>
     <string name="legacy_read_only">Historical layout · read only</string>
+    <string name="refresh_deferred">Plan checked. Changes will be loaded after your workout.</string>
 </resources>
