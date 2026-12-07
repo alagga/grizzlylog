@@ -69,6 +69,58 @@ class MainActivity : ComponentActivity() {
     }
     private data class RefreshRequest(val url:String,val id:String,val interactive:Boolean,val target:Int?,val freeze:Boolean)
     private var request:RefreshRequest?=null
+    private var pendingWrite:TestWriteRequest?=null
+    private val writeAuthLauncher=registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result->
+        val data=result.data
+        if(data==null || result.resultCode!=RESULT_OK) failWriteAuthorization()
+        else try { writeAuthorized(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data).accessToken) }
+        catch(_:Exception) { failWriteAuthorization() }
+    }
+    private fun failWriteAuthorization() {
+        pendingWrite=null;busy=false
+        diagnostics.event("write_test_auth_failed")
+        toast(R.string.write_test_auth_error)
+    }
+    private fun beginWrite(req:TestWriteRequest,copyLink:String) {
+        if(busy || saving || workoutOpen || sessions.any { it.timing.running } ||
+            sheetId!=req.sheet || chosen!=req.tab || SpreadsheetLink.parse(copyLink)!=req.sheet ||
+            sessions.none { it.id==req.sessionId && it.fingerprint==req.candidate.fingerprint &&
+                req.actuals.all { (key,a)->it.sets[key]?.actual==a } }) return
+        if(!online()) { toast(R.string.offline_sync);return }
+        pendingWrite=req;busy=true
+        diagnostics.event("write_test_requested")
+        val auth=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets"))).build()
+        Identity.getAuthorizationClient(this).authorize(auth).addOnSuccessListener(this) { result->
+            if(result.hasResolution()) {
+                val p=result.pendingIntent
+                if(p==null) failWriteAuthorization() else writeAuthLauncher.launch(IntentSenderRequest.Builder(p.intentSender).build())
+            } else writeAuthorized(result.accessToken)
+        }.addOnFailureListener(this) { failWriteAuthorization() }
+    }
+    private fun writeAuthorized(value:String?) {
+        val req=pendingWrite ?: return
+        if(value.isNullOrBlank()) { failWriteAuthorization();return }
+        executor.execute {
+            val result=SheetWriteTest(value).execute(req)
+            diagnostics.event(when(result) {
+                TestWriteResult.VERIFIED->"write_test_verified"
+                TestWriteResult.CONFLICT->"write_test_conflict"
+                TestWriteResult.FAILED->"write_test_failed"
+                TestWriteResult.UNCONFIRMED->"write_test_unconfirmed"
+            })
+            runOnUiThread {
+                if(isDestroyed) return@runOnUiThread
+                pendingWrite=null;busy=false
+                toast(when(result) {
+                    TestWriteResult.VERIFIED->R.string.write_test_verified
+                    TestWriteResult.CONFLICT->R.string.write_test_conflict
+                    TestWriteResult.FAILED->R.string.write_test_failed
+                    TestWriteResult.UNCONFIRMED->R.string.write_test_unconfirmed
+                })
+                if(result==TestWriteResult.VERIFIED || result==TestWriteResult.UNCONFIRMED) { lastAttempt=0;refresh() }
+            }
+        }
+    }
     private var workoutOpen by mutableStateOf(false)
     private var workoutId by mutableStateOf<String?>(null)
     private var trainingWeek by mutableStateOf<Int?>(null)
@@ -448,6 +500,7 @@ class MainActivity : ComponentActivity() {
                     (sessions.filter { scope.isNotBlank() && it.sheetScope==scope }+listOfNotNull(active)).flatMap { it.personalNotes.entries }.groupBy { it.key }.mapValues { (_,entries)->entries.maxBy { it.value.updated }.value }
                 }
                 var planMenu by remember { mutableStateOf(false) }
+                var writeTestOpen by remember { mutableStateOf(false) }
                 var help by remember { mutableStateOf(false) }
                 var abortTarget by remember { mutableStateOf<LocalSession?>(null) }
                 var connectionDialog by remember { mutableStateOf(false) }
@@ -504,6 +557,28 @@ class MainActivity : ComponentActivity() {
                         }){Text(stringResource(R.string.save_local))}},
                         dismissButton={TextButton(onClick={finishTarget=null}){Text(stringResource(android.R.string.cancel))}})
                 }
+                if(writeTestOpen) {
+                    val sid=sheetId
+                    val tab=chosen
+                    val options=remember(allItems,data,sid,tab) {
+                        if(sid==null || tab==null || data==null) emptyList() else allItems.flatMap { item->
+                            val session=item.session
+                            if(session==null || session.sheetScope!=PlanParser.digest(sid)) emptyList() else {
+                                val actuals=item.plan.exercises.flatMap { e->e.sets.mapNotNull { s->
+                                    val key=WorkoutChecklist.key(e,s)
+                                    session.sets[key]?.takeIf { it.name==e.name && it.number==s.index && it.total==e.sets.size }?.let { key to it.actual }
+                                } }.toMap()
+                                SheetWritePreview.candidates(item.plan,actuals,data.grid).map { c->
+                                    TestWriteRequest(sid,tab,c,session.id,actuals,item.plan.day.title,item.plan.week.label)
+                                }
+                            }
+                        }
+                    }
+                    SheetWriteTestDialog(options,link,busy||saving||running.isNotEmpty()||workoutOpen,
+                        onDismiss={writeTestOpen=false},onConfirm={req,copyLink->
+                            writeTestOpen=false;beginWrite(req,copyLink)
+                        })
+                }
                 if(connectionDialog) AlertDialog(onDismissRequest={connectionDialog=false},title={Text(stringResource(R.string.plan_connection))},
                     text={OutlinedTextField(editLink,{editLink=it},label={Text(stringResource(R.string.sheet_link))},modifier=Modifier.fillMaxWidth(),singleLine=true)},
                     confirmButton={TextButton(enabled=SpreadsheetLink.parse(editLink)!=null&&!busy,onClick={connectionDialog=false;refresh(editLink,true)}) {Text(stringResource(R.string.connect))}},
@@ -525,7 +600,7 @@ class MainActivity : ComponentActivity() {
                         screen==2 -> stringResource(R.string.feedback)
                         else -> stringResource(R.string.history)
                     }
-                    GrizzlyTopBar(title,onUp=if(nested) ::navigateUp else null,branded=!nested) {
+                    GrizzlyTopBar(title,onUp=if(nested) ::navigateUp else null,branded=!nested,blockName=chosen?.name,offline=offline) {
                         if(screen==0 && !isBlockPicker && chosen!=null) IconButton(onClick={blockPicker=true}) {
                             Icon(painterResource(R.drawable.ic_layers),stringResource(R.string.choose_block))
                         }
@@ -535,6 +610,7 @@ class MainActivity : ComponentActivity() {
                                 if(screen==0 || screen==1) {
                                     DropdownMenuItem(text={Text(stringResource(R.string.refresh_plan))},onClick={planMenu=false;refresh(interactive=true)},enabled=link.isNotBlank()&&!busy&&!saving)
                                     DropdownMenuItem(text={Text(stringResource(R.string.plan_connection))},onClick={planMenu=false;editLink=link;connectionDialog=true},enabled=!busy)
+                                    if(!nested) DropdownMenuItem(text={Text(stringResource(R.string.write_test_title))},onClick={planMenu=false;writeTestOpen=true},enabled=chosen!=null && !busy && !saving && running.isEmpty() && !workoutOpen)
                                     HorizontalDivider()
                                 }
                                 if(isWorkout && active?.timing?.running==true) DropdownMenuItem(text={Text(stringResource(if(active.timing.paused) R.string.workout_resume else R.string.workout_pause))},onClick={planMenu=false;changeWorkoutPause(active)},enabled=!saving)
@@ -549,10 +625,10 @@ class MainActivity : ComponentActivity() {
                         val progress=allItems.firstOrNull { it.session?.id==s.id }?.let { it.recorded to it.total } ?: s.progress()
                         RunningWorkoutBar(s,progress) { reopen(s) }
                     }
-                    if(offline && status==null) Text(stringResource(R.string.offline_plan),modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    if(nested && offline && status==null) Text(stringResource(R.string.offline_short),modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
                     val pullEnabled=screen in 0..1 && !nested && link.isNotBlank()
-                    if(busy && (imported==null || (request?.interactive==true && !pullEnabled))) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    status?.let { message ->
+                    if(busy && (pendingWrite!=null || imported==null || (request?.interactive==true && !pullEnabled))) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    status?.takeUnless { it==R.string.offline_sync && !nested && chosen!=null }?.let { message ->
                         Text(stringResource(message),modifier=Modifier.padding(horizontal=14.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     PlanRefreshContainer(enabled=pullEnabled,refreshing=busy && request?.interactive==true,

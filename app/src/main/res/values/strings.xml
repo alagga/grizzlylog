@@ -213,4 +213,16 @@
     <string name="suggested_values_label">Editable values – not yet recorded</string>
     <string name="legacy_read_only">Historical layout · read only</string>
     <string name="refresh_deferred">Plan checked. Changes will be loaded after your workout.</string>
+    <string name="offline_short">Offline</string>
+    <string name="write_test_title">Sheet write test</string>
+    <string name="write_test_info">Preview: fill exactly one empty actual-value cell using locally saved sets. No existing cell values will be overwritten.</string>
+    <string name="write_test_no_candidates">No eligible empty actual-value cells with matching saved sets in this block. Finish or cancel the workout and save a set first. Grouped exercises need all sets.</string>
+    <string name="write_test_copy_link">Link to the connected test copy</string>
+    <string name="write_test_confirm_copy">I confirm this is a disposable test copy, not the original plan.</string>
+    <string name="write_test_execute">Write test</string>
+    <string name="write_test_auth_error">Write permission not granted. No write performed.</string>
+    <string name="write_test_verified">Write test successful. Cell value verified.</string>
+    <string name="write_test_conflict">Write blocked: cell or plan changed, or is not safe to write.</string>
+    <string name="write_test_failed">Preflight failed. No write sent.</string>
+    <string name="write_test_unconfirmed">Write result unconfirmed. Check the test copy before trying again.</string>
 </resources>
