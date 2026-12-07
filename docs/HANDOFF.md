@@ -105,3 +105,6 @@ New log (58 events) shows four complete refreshes each with 101 exercises, 284 s
 
 ## Build 20 all-block import
 Build 19 PR #23 CI failed at TrainingWeek.kt:48:23 due remember inside LazyColumn DSL. Move remember to composable scope. Keep pull list translation and prior projection optimization. Extend same feature branch with all recognized visible training blocks via independent per-block atomic caches, historical read-only executor (missing/24h due), explicit full sync, offline block opening, scoped all-block exercise history and archive import overview/ordinal diagnostics. Preserve selected cache and local workout data; no historical writes or new scopes. VersionCode 20, versionName unchanged. Synthetic cadence test. CI/live all-block import and actual scroll performance pending. No main merge.
+
+## Build 20 CI repair (2026-12-07)
+Head 21b363cb4fb8bcc67f25e1bc7deb090c56a13bf9 failed push 47864032187 and PR 47864047906: HistoryScreen ProduceStateDoesNotAssignValue lint error. Code commit 7caa72cba9985a17311b0fe93131251cc703c170 replaces produceState with input-keyed remembered state and LaunchedEffect; retains Dispatchers.Default and cancellation on key changes. Same unreleased versionCode 20. CI and device archive/scroll validation pending. No Sheet writes or main merge.
