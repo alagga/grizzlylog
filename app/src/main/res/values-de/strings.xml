@@ -200,4 +200,16 @@
     <string name="help_feedback">Bereite Satz- und Übungsfeedback vor, teile die Nachrichten der Reihe nach und bestätige den Versand. Fehlende Videos kannst du bestätigen.</string>
     <string name="help_history">Durchsuche aufgezeichnete Sätze nach Übung oder Training.</string>
     <string name="refresh_plan">Jetzt aktualisieren</string>
+    <string name="workout_running_title">Training läuft</string>
+    <string name="workout_paused">Training pausiert</string>
+    <string name="workout_resume">Fortsetzen</string>
+    <string name="workout_pause">Pausieren</string>
+    <string name="workout_notification_channel">Laufendes Training</string>
+    <string name="workout_notification_denied">Benachrichtigungen deaktiviert. Dein Training läuft weiter. Aktiviere sie in den Android-Einstellungen.</string>
+    <string name="target_field">Soll: %1$s</string>
+    <string name="checklist_checked">Abgehakt</string>
+    <string name="unsaved_set_changes">Änderungen nicht gespeichert</string>
+    <string name="actual_values_label">Erfasste Werte</string>
+    <string name="suggested_values_label">Eingaben – noch nicht gespeichert</string>
+    <string name="legacy_read_only">Historisches Layout · schreibgeschützt</string>
 </resources>

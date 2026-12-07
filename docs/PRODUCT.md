@@ -58,3 +58,6 @@ Read automatically on open/resume subject to a five-minute cooldown and every fi
 
 ## Manual refresh fallback
 Automatic five-minute checks and initial/resume checks remain. Restore Refresh now in Plan/Training overflow; bypass the automatic cooldown, use explicit authorization recovery if needed, disable duplicate requests and defer grid replacement during an open/running workout. No pull gesture. No periodic closed-app scheduler.
+
+## Running workout continuity and historical import (build 16)
+Leaving a workout/tab/app does not pause it. Explicit pause/resume excludes paused time. In-app bar under top bar shows active day, elapsed time and known set/checklist progress; tap reopens exact matching workout, detached sessions remain finishable. Ongoing silent notification uses system chronometer; Pause/Resume modifies persisted timing, Finish opens confirmation with mandatory Session RPE, never automatically completes. Permission denial does not block training. Older layouts (separate exercise/schema/actual and target weight/RPE columns) are read-only, with actuals available to history. Partial grouped decoding preserves positional slots and raw text; fractional reps and uncertain RPE are never rounded/invented. Current-format fingerprints unchanged. UI labels distinguish targets, recorded values, unsaved edits and checkmarks.

@@ -28,7 +28,8 @@ data class WeekPreview(
     val headerRow: Int,
     val publication: Publication,
     val visibleExerciseRows: List<Int>,
-    val sessionRpeLabelColumn: Int?
+    val sessionRpeLabelColumn: Int?,
+    val legacy:Boolean=false
 )
 data class DayPreview(val title: String, val headerRow: Int, val weeks: List<WeekPreview>)
 data class Discovery(val days: List<DayPreview>, val warnings: List<String>)
@@ -48,9 +49,11 @@ object GridDiscovery {
         setOf("", "/", "-", "–", "x", "off", "entfällt")
 
     fun discover(grid: Grid): Discovery {
+        val width=grid.width
         val headers = grid.rows.indices.flatMap { row ->
-            (0 until grid.width).filter { grid.isHeader(row,it) }.map { row to it }
+            (0 until width).filter { grid.isHeader(row,it) }.map { row to it }
         }
+        if(headers.isEmpty()) LegacyPlanReader.discover(grid)?.let { return it }
         val warnings = mutableListOf<String>()
         val days = headers.mapIndexed { index, (row, anchor) ->
             val end = headers.getOrNull(index+1)?.first ?: grid.rows.size
@@ -66,7 +69,7 @@ object GridDiscovery {
                 val exerciseRows = if (valid && !headerHidden) (row+2 until end).filter { r ->
                     r !in grid.hiddenRows && grid.cell(r,anchor+1).isNotBlank() &&
                         positiveCount(grid.cell(r,col)) &&
-                        (meaningful(grid.cell(r,col+1)) || meaningful(grid.cell(r,col+3)) ||
+                        (meaningful(grid.cell(r,col+1)) || meaningful(grid.cell(r,col+2)) || meaningful(grid.cell(r,col+3)) ||
                          meaningful(grid.cell(r,col+4)))
                 } else emptyList()
                 val status = when {

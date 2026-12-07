@@ -1,6 +1,9 @@
 package com.grizzlylog.app
 
 import android.os.Bundle
+import android.os.Build
+import android.Manifest
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
@@ -74,6 +77,48 @@ class MainActivity : ComponentActivity() {
     private var offline by mutableStateOf(false)
     private var saving by mutableStateOf(false)
     private var videoTarget:Pair<String,String>?=null
+    private var requestedWorkout by mutableStateOf<Pair<String,Long>?>(null)
+    private var requestedEnd by mutableStateOf(false)
+    private var finishTarget by mutableStateOf<String?>(null)
+    private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed->
+        WorkoutNotification.sync(this)
+        if(!allowed) toast(R.string.workout_notification_denied)
+    }
+    private fun ensureWorkoutNotification() {
+        WorkoutNotification.sync(this)
+        if(Build.VERSION.SDK_INT>=33 && !WorkoutNotification.allowed(this) &&
+            !getPreferences(MODE_PRIVATE).getBoolean("workout_notification_asked",false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("workout_notification_asked",true).apply()
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    private val sessionObserver=SharedPreferences.OnSharedPreferenceChangeListener { _,_->
+        if(!isDestroyed) executor.execute {
+            val result=runCatching { local.all() }
+            runOnUiThread { if(!isDestroyed) result.onSuccess { sessions=it } }
+        }
+    }
+    private fun receiveWorkoutIntent(intent:Intent?) {
+        val action=intent?.action ?: return
+        if(action !in listOf(WorkoutNotification.OPEN,WorkoutNotification.END)) return
+        val id=intent.getStringExtra(WorkoutNotification.SESSION) ?: return
+        val started=intent.getLongExtra(WorkoutNotification.STARTED,-1)
+        if(started<=0) return
+        settings=false
+        requestedEnd=action==WorkoutNotification.END
+        requestedWorkout=id to started
+    }
+    override fun onNewIntent(intent:Intent) { super.onNewIntent(intent);setIntent(intent);receiveWorkoutIntent(intent) }
+    private fun changeWorkoutPause(s:LocalSession) {
+        if(saving || !s.timing.running) return
+        val started=s.timing.startedAt ?: return
+        saving=true
+        executor.execute {
+            val result=runCatching { local.changeTiming(s.id,started,!s.timing.paused);local.all() }
+            WorkoutNotification.sync(this)
+            runOnUiThread { saving=false;result.onSuccess { sessions=it;diagnostics.event(if(s.timing.paused) "workout_resumed" else "workout_paused") }.onFailure { toast(R.string.local_save_error) } }
+        }
+    }
     private val pickVideo=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val target=videoTarget;videoTarget=null
         if(uri!=null && target!=null) {
@@ -101,7 +146,7 @@ class MainActivity : ComponentActivity() {
                 val raw=contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(12000001) }
                 require(raw.size<=12000000);val count=local.restore(raw.toString(Charsets.UTF_8));diagnostics.event("backup_imported",count);count to local.all()
             }
-            runOnUiThread { result.onSuccess { (count,rows)->sessions=rows;Toast.makeText(this,getString(R.string.backup_count,count),Toast.LENGTH_LONG).show() }.onFailure { diagnostics.event("backup_import_failed");toast(R.string.backup_error) } }
+            runOnUiThread { result.onSuccess { (count,rows)->sessions=rows;WorkoutNotification.sync(this);Toast.makeText(this,getString(R.string.backup_count,count),Toast.LENGTH_LONG).show() }.onFailure { diagnostics.event("backup_import_failed");toast(R.string.backup_error) } }
         }
     }
     private fun java.io.InputStream.readNBytesCompat(max:Int):ByteArray {
@@ -113,11 +158,14 @@ class MainActivity : ComponentActivity() {
     }
     private fun toast(id:Int) { Toast.makeText(this,getString(id),Toast.LENGTH_SHORT).show() }
     private fun copyText(value:String) { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("GrizzlyLog",value));toast(R.string.copied) }
-    private fun saveSession(s:LocalSession,onResult:(Boolean)->Unit={}) {
+    private fun saveSession(s:LocalSession,onResult:(Boolean)->Unit={})=persistSession(s,false,onResult)
+    private fun saveTimingSession(s:LocalSession,onResult:(Boolean)->Unit={})=persistSession(s,true,onResult)
+    private fun persistSession(s:LocalSession,timingChange:Boolean,onResult:(Boolean)->Unit) {
         if(saving) { onResult(false);return }
         saving=true
         executor.execute {
-            val result=runCatching { local.save(s);local.all() }
+            val result=runCatching { local.save(s,timingChange);local.all() }
+            if(result.isSuccess) WorkoutNotification.sync(this)
             runOnUiThread { saving=false;result.onSuccess { sessions=it;diagnostics.event("local_session_saved",s.sets.size);onResult(true) }.onFailure { diagnostics.event("local_save_failed");toast(R.string.local_save_error);onResult(false) } }
         }
     }
@@ -192,6 +240,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         diagnostics.event("app_start")
+        receiveWorkoutIntent(intent)
+        local.observe(sessionObserver)
         link=getPreferences(MODE_PRIVATE).getString("sheet_link","").orEmpty()
         executor.execute {
             val saved=runCatching { local.all() }
@@ -206,7 +256,8 @@ class MainActivity : ComponentActivity() {
                     manualBlockId=getPreferences(MODE_PRIVATE).getString(preferenceKey(cached.sheet,"manual_block"),null)?.toIntOrNull()
                 }
                 cacheReady=true
-                if(resumed) refresh()
+                WorkoutNotification.sync(this)
+                if(resumed) { if(sessions.any { it.timing.running }) ensureWorkoutNotification();refresh() }
             }
         }
         setContent { Preview() }
@@ -215,6 +266,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         resumed=true
         refreshHandler.removeCallbacks(refreshTick)
+        if(cacheReady) WorkoutNotification.sync(this)
         refresh()
         refreshHandler.postDelayed(refreshTick,refreshIntervalMs)
     }
@@ -328,7 +380,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun open(tab:SheetTab) { refresh(interactive=true,target=tab.id) }
     private fun refreshAfterWorkout() { if(deferredRefresh) { lastAttempt=0;refresh() } }
-    override fun onDestroy() { refreshHandler.removeCallbacks(refreshTick);executor.shutdownNow();super.onDestroy() }
+    override fun onDestroy() { local.unobserve(sessionObserver);refreshHandler.removeCallbacks(refreshTick);executor.shutdownNow();super.onDestroy() }
     @Suppress("DEPRECATION")
     private fun fingerprint():String = runCatching {
         val cert=packageManager.getPackageInfo(packageName,android.content.pm.PackageManager.GET_SIGNATURES).signatures!!.first().toByteArray()
@@ -401,7 +453,7 @@ class MainActivity : ComponentActivity() {
                 
                 val detail=allItems.firstOrNull { it.context==detailContext }
                 fun startItem(item:TrainingDayItem) {
-                    if(busy || saving) return
+                    if(busy || saving || item.plan.week.legacy) return
                     val previous=item.session
                     val baseSession=(previous ?: LocalSession.fresh(item.context,chosen?.name.orEmpty(),item.dayNumber,item.plan)).let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it }
                     fun show(id:String?) {
@@ -409,16 +461,53 @@ class MainActivity : ComponentActivity() {
                         workoutId=id;workoutOpen=true;detailContext=null;screen=1
                     }
                     if(item.complete || item.importedFull || baseSession.timing.running) show(previous?.id)
-                    else if(running.isEmpty()) saveSession(baseSession.copy(timing=baseSession.timing.start(System.currentTimeMillis()))) { ok->
-                        if(ok) { diagnostics.event("workout_started");show(baseSession.id) }
+                    else if(running.isEmpty()) saveTimingSession(baseSession.withPlan(item.plan).copy(timing=baseSession.timing.start(System.currentTimeMillis()))) { ok->
+                        if(ok) { diagnostics.event("workout_started");show(baseSession.id);ensureWorkoutNotification() }
                     }
+                }
+                fun reopen(s:LocalSession) {
+                    val item=allItems.firstOrNull { it.session?.id==s.id }
+                    settings=false;screen=1;detailContext=null;blockPicker=false
+                    if(item!=null) {
+                        trainingWeek=item.plan.week.startColumn
+                        selectedDay=item.plan.day.headerRow;workoutColumn=item.plan.week.startColumn
+                        workoutId=s.id;workoutOpen=true
+                    } else { workoutOpen=false;workoutId=null }
+                }
+                LaunchedEffect(requestedWorkout,sessions,allItems,cacheReady) {
+                    val req=requestedWorkout ?: return@LaunchedEffect
+                    if(!cacheReady) return@LaunchedEffect
+                    val target=sessions.firstOrNull { it.id==req.first && it.timing.running && it.timing.startedAt==req.second }
+                    if(target!=null) {
+                        reopen(target)
+                        if(requestedEnd) finishTarget=target.id
+                        val match=allItems.firstOrNull { it.session?.id==target.id }
+                        if(target.progressKeys==null && match!=null && !saving) saveSession(target.withPlan(match.plan))
+                    }
+                    requestedWorkout=null;requestedEnd=false
+                }
+                val finishing=sessions.firstOrNull { it.id==finishTarget && it.timing.running }
+                if(finishing!=null) {
+                    var rpe by remember(finishing.id) { mutableStateOf(finishing.rpe) }
+                    val valid=SessionDraft(finishing.id,finishing.dayNumber,sessionRpe=PlanParser.decimal(rpe)).canFinish()
+                    AlertDialog(onDismissRequest={finishTarget=null},title={Text(stringResource(R.string.finish_session))},
+                        text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            val progress=allItems.firstOrNull { it.session?.id==finishing.id }?.let { it.recorded to it.total } ?: finishing.progress()
+                            if(progress!=null && progress.first<progress.second) Text(stringResource(R.string.incomplete_session),color=MaterialTheme.colorScheme.error)
+                            OutlinedTextField(rpe,{rpe=it.take(6)},label={Text("Session RPE")},singleLine=true)
+                        }},confirmButton={TextButton(enabled=valid&&!saving,onClick={
+                            saveTimingSession(finishing.copy(rpe=rpe,finished=true,timing=finishing.timing.finish(System.currentTimeMillis()))) { ok->
+                                if(ok){finishTarget=null;workoutOpen=false;workoutId=null;diagnostics.event("session_finished");refreshAfterWorkout()}
+                            }
+                        }){Text(stringResource(R.string.save_local))}},
+                        dismissButton={TextButton(onClick={finishTarget=null}){Text(stringResource(android.R.string.cancel))}})
                 }
                 if(connectionDialog) AlertDialog(onDismissRequest={connectionDialog=false},title={Text(stringResource(R.string.plan_connection))},
                     text={OutlinedTextField(editLink,{editLink=it},label={Text(stringResource(R.string.sheet_link))},modifier=Modifier.fillMaxWidth(),singleLine=true)},
                     confirmButton={TextButton(enabled=SpreadsheetLink.parse(editLink)!=null&&!busy,onClick={connectionDialog=false;refresh(editLink,true)}) {Text(stringResource(R.string.connect))}},
                     dismissButton={TextButton(onClick={connectionDialog=false}){Text(stringResource(android.R.string.cancel))}})
                 if(help) AlertDialog(onDismissRequest={help=false},title={Text(stringResource(R.string.help_title))},text={Text(stringResource(when(screen){0->R.string.help_plan;1->R.string.help_training;2->R.string.help_feedback;else->R.string.help_history}))},confirmButton={TextButton(onClick={help=false}){Text(stringResource(android.R.string.ok))}})
-                abortTarget?.let { s->AlertDialog(onDismissRequest={abortTarget=null},title={Text(stringResource(R.string.abort_workout))},text={Text(stringResource(R.string.abort_workout_info))},confirmButton={TextButton(enabled=!saving,onClick={saveSession(s.abort()) { ok->if(ok){abortTarget=null;workoutOpen=false;workoutId=null;detailContext=null;diagnostics.event("workout_aborted");refreshAfterWorkout()} }}){Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={abortTarget=null}){Text(stringResource(android.R.string.cancel))}}) }
+                abortTarget?.let { s->AlertDialog(onDismissRequest={abortTarget=null},title={Text(stringResource(R.string.abort_workout))},text={Text(stringResource(R.string.abort_workout_info))},confirmButton={TextButton(enabled=!saving,onClick={saveTimingSession(s.abort()) { ok->if(ok){abortTarget=null;workoutOpen=false;workoutId=null;detailContext=null;diagnostics.event("workout_aborted");refreshAfterWorkout()} }}){Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={abortTarget=null}){Text(stringResource(android.R.string.cancel))}}) }
                 val changed=context!=null && plan!=null && sessions.any { it.context==context && it.fingerprint!=plan.fingerprint }
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     val isWorkout=screen==1 && workoutOpen && plan!=null && active!=null && data!=null
@@ -446,12 +535,17 @@ class MainActivity : ComponentActivity() {
                                     DropdownMenuItem(text={Text(stringResource(R.string.plan_connection))},onClick={planMenu=false;editLink=link;connectionDialog=true},enabled=!busy)
                                     HorizontalDivider()
                                 }
+                                if(isWorkout && active?.timing?.running==true) DropdownMenuItem(text={Text(stringResource(if(active.timing.paused) R.string.workout_resume else R.string.workout_pause))},onClick={planMenu=false;changeWorkoutPause(active)},enabled=!saving)
                                 if(isWorkout && active?.timing?.running==true) DropdownMenuItem(text={Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)},onClick={planMenu=false;abortTarget=active},enabled=!saving)
                                 DropdownMenuItem(text={Text(stringResource(R.string.help_title))},onClick={planMenu=false;help=true})
                                 DropdownMenuItem(text={Text(stringResource(R.string.settings))},onClick={planMenu=false;settingsSection=SettingsSection.ROOT;settings=true},
                                     leadingIcon={Icon(painterResource(R.drawable.ic_settings),null)})
                             }
                         }
+                    }
+                    if(!isWorkout) running.firstOrNull()?.let { s->
+                        val progress=allItems.firstOrNull { it.session?.id==s.id }?.let { it.recorded to it.total } ?: s.progress()
+                        RunningWorkoutBar(s,progress) { reopen(s) }
                     }
                     if(offline && status==null) Text(stringResource(R.string.offline_plan),modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     if(busy && (imported==null || request?.interactive==true)) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -463,15 +557,15 @@ class MainActivity : ComponentActivity() {
                     when {
                         screen==1 && detail!=null -> PlanDayDetail(detail,saving||busy,running.any { it.id!=detail.session?.id },
                             {startItem(detail)})
-                        screen==1 && workoutOpen && plan!=null && active!=null && data!=null -> WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },
+                        screen==1 && workoutOpen && plan!=null && active!=null && data!=null -> WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },{ s,done->saveTimingSession(s,done) },
                             { url->runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { toast(R.string.network_error) } },
-                            ::selectVideo,{ screen=2;workoutOpen=false },::copyText,{ event->diagnostics.event(event) },
+                            ::selectVideo,{ screen=2;workoutOpen=false },::copyText,{ event->diagnostics.event(event) },{changeWorkoutPause(active)},
                             {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp))
                         screen==1 -> TrainingWeekScreen(chosen?.name.orEmpty(),groups,trainingColumn,weekItems,running,saving||busy,
                             {col->trainingWeek=col},
                             {item->detailContext=item.context;workoutOpen=false},
                             {screen=0},
-                            {s,rpe->saveSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) {diagnostics.event("session_finished");refreshAfterWorkout()} }},
+                            {s,rpe->saveTimingSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) {diagnostics.event("session_finished");refreshAfterWorkout()} }},
                             {s->abortTarget=s},Modifier.fillMaxSize(),weekStatuses)
                         screen==2 -> FeedbackScreen(feedbackSessions,saving,{ s,done->saveSession(s,done) },::selectVideo,::shareFeedback,::copyText,Modifier.fillMaxSize().padding(horizontal=12.dp))
                         screen==3 -> HistoryScreen(sessions,chosen?.name.orEmpty(),allItems,Modifier.fillMaxSize().padding(horizontal=12.dp))

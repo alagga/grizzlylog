@@ -31,3 +31,6 @@ Added 2026-12-06 at user request. All three are TODO only; build 9 does not impl
 - [ ] Apply through central Material 3 color scheme throughout app, including system bars, dialogs and widgets. Preserve semantic red filming, green completion, orange pending and gray unknown; readable contrast for custom accent.
 - Acceptance: instant preview/change without losing drafts or navigation; theme survives restart; all screens legible in each theme; default/current appearance unchanged until selected.
 - Priority: later. Requested 2026-12-06; TODO only.
+
+### GL-001 implementation (build 16)
+Implemented in-app running workout bar, OS chronometer notification with Pause/Resume and Finish, permission handling, persisted explicit pause timing, session/attempt-bound actions and progress snapshot. No foreground service needed for system chronometer. Android 14+ can dismiss ongoing notifications; force-stop/reboot can remove them until app reopens. Device acceptance still pending. GL-002/003/004 remain deferred.

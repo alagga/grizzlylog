@@ -54,7 +54,7 @@ fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:L
         items(elsewhere,key={"running:"+it.id}) { r->
             Card(modifier=Modifier.padding(horizontal=12.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.workout_running),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
+                    Text(stringResource(if(r.timing.paused) R.string.workout_paused else R.string.workout_running_title),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
                     Text(r.block+" · "+r.week+" · "+r.day,style=MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.workout_duration,formatWorkoutTime(r.timing.elapsed(now))))
                     Text(stringResource(R.string.detached_workout),style=MaterialTheme.typography.bodySmall)
