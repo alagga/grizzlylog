@@ -123,21 +123,25 @@ object PlanParser {
         val scalar=decimal(raw)
         val source=if(scalar!=null) repField.trim() else raw.trim()
         val rpeToken="(?:$n\\s*[-–/]\\s*$n|$n\\?|\\?|$n)"
-        val token=Regex("(?:$n\\s*[x×]\\s*)?$n\\s*@\\s*$rpeToken")
-        val chunks=if(source.contains(';') || source.contains('\n')) source.split(Regex("[;\\n]")).map { it.trim() }
+        val token=Regex("(?:(?:$n|\\?)?\\s*[x×]\\s*)?$n\\s*@\\s*$rpeToken|\\?")
+        // A trailing parenthesized extra-rep annotation is not a new set or a change
+        // to the known performed reps. Keep the original raw cell for review.
+        val extra=Regex("\\s*\\(\\s*\\+\\s*$n\\s*\\)$")
+        val input=source.replace(extra,"").trim()
+        val chunks=if(input.contains(';') || input.contains('\n')) input.split(Regex("[;\\n]")).map { it.trim() }
         else {
-            val found=token.findAll(source).toList()
+            val found=token.findAll(input).toList()
             var end=0
             for(m in found) {
-                val gap=source.substring(end,m.range.first)
+                val gap=input.substring(end,m.range.first)
                 if(gap.any { !it.isWhitespace() } || (end>0 && gap.isEmpty())) return null
                 end=m.range.last+1
             }
-            if(source.substring(end).any { !it.isWhitespace() }) return null
+            if(input.substring(end).any { !it.isWhitespace() }) return null
             found.map { it.value }
         }
         if(chunks.size !in 1..count) return null
-        val explicit=Regex("^($n)\\s*[x×]\\s*($n)\\s*@\\s*($rpeToken)$")
+        val explicit=Regex("^($n|\\?)?\\s*[x×]\\s*($n)\\s*@\\s*($rpeToken)$")
         val short=Regex("^($n)\\s*@\\s*($rpeToken)$")
         var kg=scalar
         fun knownRpe(s:String)=rpe(s)?.takeIf { it>=BigDecimal.ONE && it<=BigDecimal.TEN }

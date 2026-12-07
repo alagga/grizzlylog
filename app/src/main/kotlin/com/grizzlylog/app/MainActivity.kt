@@ -309,6 +309,10 @@ class MainActivity : ComponentActivity() {
                     if(!isDestroyed && archiveGeneration==generation && sheetId==sheet) {
                         val currentTab=chosen;val currentProjection=projection
                         val merged=snapshot.blocks.toMutableMap()
+                        // A selected block can be refreshed while the archive job is active.
+                        // Never let an older job replace a newer snapshot after switching tabs.
+                        for((id,b) in archiveState.blocks) if(blocks.any { it==b.tab } &&
+                            (merged[id]?.fetchedAt ?: -1)<b.fetchedAt) merged[id]=b
                         if(currentTab!=null && currentProjection!=null && blocks.any { it==currentTab }) {
                             merged[currentTab.id]=ArchivedBlock(currentTab,currentProjection,selectedFetchedAt)
                         }

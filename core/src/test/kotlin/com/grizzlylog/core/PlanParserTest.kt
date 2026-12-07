@@ -65,6 +65,15 @@ class PlanParserTest {
         val d=PlanParser.groupedSlots("12x50@8;bad;9@8","8-12",3)!!
         assertNull(d[1])
         assertNull(d[2])
+        val e=PlanParser.groupedSlots("12x50@8 ?x45@8 10@8","8-12",3)!!
+        assertEquals(12,e[0]?.reps)
+        assertNull(e[1])
+        assertEquals("45",e[2]?.kg?.toPlainString())
+        val f=PlanParser.groupedSlots("12x50@8 x45@8 10@8","8-12",3)!!
+        assertNull(f[1])
+        assertEquals(10,f[2]?.reps)
+        assertEquals(2,PlanParser.groupedSlots("12x50@8 10@8 (+2)","8-12",2)?.count { it!=null })
+        assertEquals(12,PlanParser.groupedSlots("12x50@8 ?","8-12",2)?.first()?.reps)
     }
     @Test fun formattedDateMetadataDoesNotDetachExistingPlan() {
         val rows=MutableList(4){MutableList(9){""}}
