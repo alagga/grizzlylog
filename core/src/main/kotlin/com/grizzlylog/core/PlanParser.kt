@@ -123,7 +123,7 @@ object PlanParser {
         val scalar=decimal(raw)
         val source=if(scalar!=null) repField.trim() else raw.trim()
         val rpeToken="(?:$n\\s*[-–/]\\s*$n|$n\\?|\\?|$n)"
-        val token=Regex("(?:(?:$n|\\?)?\\s*[x×]\\s*)?$n\\s*@\\s*$rpeToken|\\?")
+        val token=Regex("(?:(?:(?:$n|\\?)\\s*)?[x×]\\s*)?$n\\s*@\\s*$rpeToken|\\?")
         // A trailing parenthesized extra-rep annotation is not a new set or a change
         // to the known performed reps. Keep the original raw cell for review.
         val extra=Regex("\\s*\\(\\s*\\+\\s*$n\\s*\\)$")
