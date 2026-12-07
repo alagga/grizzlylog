@@ -227,6 +227,7 @@
     <string name="write_test_unconfirmed">Write result unconfirmed. Check the test copy before trying again.</string>
     <string name="archive_refresh">Sync all blocks</string>
     <string name="archive_progress">%1$d / %2$d blocks cached · import overview</string>
+    <string name="archive_incomplete">%1$d blocks missing. Sync all blocks to retry.</string>
     <string name="archive_syncing">Importing historical blocks…</string>
     <string name="archive_failed_count">%1$d blocks could not be refreshed.</string>
     <string name="archive_not_cached">This block has not been cached yet.</string>

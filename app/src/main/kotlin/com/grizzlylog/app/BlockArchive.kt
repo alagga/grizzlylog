@@ -13,11 +13,12 @@ class BlockArchive(context:Context) {
     private val app=context.applicationContext
     private fun cache(sheet:String,tab:Int)=PlanCache(app,"block-archive/"+PlanParser.digest(sheet)+"/"+tab+".json")
     @Synchronized fun read(sheet:String,tab:SheetTab):CachedPlan? =
-        runCatching { cache(sheet,tab.id).read() }.getOrNull()?.takeIf { it.sheet==sheet && it.tab==tab }
+        try { cache(sheet,tab.id).read()?.takeIf { it.sheet==sheet && it.tab==tab } }
+        catch(_:Exception) { null }
     @Synchronized fun save(plan:CachedPlan) {
         val store=cache(plan.sheet,plan.tab.id)
-        val old=runCatching { store.read() }.getOrNull()
-        if(old==null || old.fetchedAt<=plan.fetchedAt) store.save(plan)
+        val old=try { store.fetchedAt() } catch(_:Exception) { null }
+        if(old==null || old<=plan.fetchedAt) store.save(plan)
     }
     fun load(sheet:String,tabs:List<SheetTab>,cancelled:()->Boolean):Map<Int,ArchivedBlock> {
         val result=mutableMapOf<Int,ArchivedBlock>()

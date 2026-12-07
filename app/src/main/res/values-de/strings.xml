@@ -227,6 +227,7 @@
     <string name="write_test_unconfirmed">Schreibergebnis nicht bestätigt. Prüfe die Testkopie vor einem erneuten Versuch.</string>
     <string name="archive_refresh">Alle Blöcke synchronisieren</string>
     <string name="archive_progress">%1$d / %2$d Blöcke gespeichert · Importübersicht</string>
+    <string name="archive_incomplete">%1$d Blöcke fehlen. Erneut synchronisieren, um sie nachzuladen.</string>
     <string name="archive_syncing">Historische Blöcke werden eingelesen…</string>
     <string name="archive_failed_count">%1$d Blöcke konnten nicht aktualisiert werden.</string>
     <string name="archive_not_cached">Dieser Block ist noch nicht lokal gespeichert.</string>

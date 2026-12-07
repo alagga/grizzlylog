@@ -280,6 +280,7 @@ class MainActivity : ComponentActivity() {
         val active=chosen
         val activeProjection=projection
         val activeSnapshot=if(active!=null && activeProjection!=null) ArchivedBlock(active,activeProjection,selectedFetchedAt) else null
+        val priorFailures=if(archiveState.sheet==sheet) archiveState.failed.intersect(blocks.map { it.id }.toSet()) else emptySet()
         val retained=(if(archiveState.sheet==sheet) archiveState.blocks.filter { (id,b)->blocks.any { it.id==id && it==b.tab } } else emptyMap()).toMutableMap()
         if(activeSnapshot!=null) retained[activeSnapshot.tab.id]=activeSnapshot
         if(!force && archiveState.sheet==sheet && archiveState.syncing && archiveJob?.isDone==false &&
@@ -288,21 +289,43 @@ class MainActivity : ComponentActivity() {
             return
         }
         if(!force && accessToken!=null && archiveState.sheet==sheet && blocks.all { tab->
-                tab.id==active?.id || retained[tab.id]?.let { it.tab==tab && ArchiveRefresh.due(it.fetchedAt,System.currentTimeMillis()).not() }==true
+                tab.id==active?.id || (tab.id !in priorFailures && retained[tab.id]?.let { it.tab==tab && ArchiveRefresh.due(it.fetchedAt,System.currentTimeMillis()).not() }==true)
             }) {
-            archiveState=archiveState.copy(blocks=retained,total=blocks.size,syncing=false)
+            archiveState=archiveState.copy(blocks=retained,failed=emptySet(),total=blocks.size,syncing=false)
             return
         }
         val generation=++archiveEpoch
         archiveGeneration=generation
         archiveJob?.cancel(true)
         archiveJobNetwork=accessToken!=null;archiveJobTabs=blocks
-        archiveState=ArchiveState(sheet,retained,emptySet(),blocks.size,true)
+        val forceAll=ArchiveRefresh.forceAll(force,blocks.size,retained.size,priorFailures.size)
+        archiveState=ArchiveState(sheet,retained,priorFailures,blocks.size,true)
         archiveJob=archiveExecutor.submit {
             diagnostics.event("archive_sync_started",blocks.size)
             fun cancelled()=Thread.currentThread().isInterrupted || archiveGeneration!=generation
             val results=retained.toMutableMap()
-            val failed=mutableSetOf<Int>()
+            val failed=priorFailures.toMutableSet()
+            var traversed=false
+            fun memory(ordinal:Int) {
+                val rt=Runtime.getRuntime()
+                diagnostics.event("archive_heap_used_mib",((rt.totalMemory()-rt.freeMemory())/1048576L).toInt(),ordinal)
+                diagnostics.event("archive_heap_max_mib",(rt.maxMemory()/1048576L).toInt(),ordinal)
+            }
+            fun failure(tab:SheetTab,ordinal:Int,e:Throwable) {
+                failed.add(tab.id)
+                diagnostics.event("archive_block_failed",ordinal)
+                when(e) {
+                    is OutOfMemoryError -> diagnostics.event("archive_failure_oom",ordinal)
+                    is SheetsFailure -> diagnostics.event("archive_failure_http",e.status,ordinal)
+                    is java.net.SocketTimeoutException -> diagnostics.event("archive_failure_timeout",ordinal)
+                    is java.io.IOException -> diagnostics.event("archive_failure_io",ordinal)
+                    is org.json.JSONException -> diagnostics.event("archive_failure_json",ordinal)
+                    is IllegalStateException -> diagnostics.event("archive_failure_state",ordinal)
+                    is IllegalArgumentException -> diagnostics.event("archive_failure_argument",ordinal)
+                    else -> diagnostics.event("archive_failure_other",ordinal)
+                }
+                memory(ordinal)
+            }
             fun publish(syncing:Boolean) {
                 val snapshot=ArchiveState(sheet,results.toMap(),failed.toSet(),blocks.size,syncing)
                 runOnUiThread {
@@ -321,17 +344,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
             try {
-                for(tab in blocks) {
+                for((index,tab) in blocks.withIndex()) {
                     if(cancelled()) return@submit
                     if(tab.id==active?.id && activeProjection!=null) {
                         results[tab.id]=ArchivedBlock(tab,activeProjection,activeSnapshot?.fetchedAt ?: 0L)
                         continue
                     }
-                    val cached=archive.read(sheet,tab)
-                    if(cached!=null && (results[tab.id]?.fetchedAt ?: -1)<cached.fetchedAt) {
-                        runCatching { ArchivedBlock(tab,PlanProjection.build(cached.data,cached.names),cached.fetchedAt) }
-                            .onSuccess { results[tab.id]=it }
-                    }
+                    if(tab.id in results) continue
+                    try {
+                        val cached=archive.read(sheet,tab) ?: continue
+                        results[tab.id]=ArchivedBlock(tab,PlanProjection.build(cached.data,cached.names),cached.fetchedAt)
+                    } catch(e:OutOfMemoryError) { failure(tab,index+1,e) }
+                      catch(e:Exception) { if(cancelled()) return@submit;failure(tab,index+1,e) }
                 }
                 publish(true)
                 if(accessToken==null) return@submit
@@ -343,31 +367,56 @@ class MainActivity : ComponentActivity() {
                     if(tab.id==active?.id && activeProjection!=null) {
                         diagnostics.event("archive_block_number",PlanSelection.number(tab.name) ?: 0,ordinal)
                         activeProjection.log(diagnostics,ordinal)
+                        failed.remove(tab.id)
                         continue
                     }
-                    if(!force && current?.tab==tab && !ArchiveRefresh.due(current.fetchedAt,System.currentTimeMillis())) continue
+                    if(!ArchiveRefresh.shouldFetch(forceAll,tab.id in failed,current?.takeIf { it.tab==tab }?.fetchedAt,System.currentTimeMillis())) continue
                     diagnostics.event("archive_block_number",PlanSelection.number(tab.name) ?: 0,ordinal)
                     val started=System.currentTimeMillis()
+                    memory(ordinal)
                     try {
-                        val grid=reader.grid(sheet,tab)
+                        val grid=reader.grid(sheet,tab,compact=true) { part,total->
+                            if(part==1) diagnostics.event("archive_chunk_count",total,ordinal)
+                            diagnostics.event("archive_chunk_loaded",part,ordinal)
+                        }
+                        diagnostics.event("archive_grid_ready",ordinal)
                         if(cancelled()) return@submit
                         val names=history.capture(sheet,tab.id,grid)
                         val parsed=PlanProjection.build(grid,names)
+                        diagnostics.event("archive_projection_ready",ordinal)
                         if(cancelled()) return@submit
                         archive.save(CachedPlan(sheet,tab,available,grid,names,started))
                         results[tab.id]=ArchivedBlock(tab,parsed,started)
+                        failed.remove(tab.id)
                         parsed.log(diagnostics,ordinal)
                         diagnostics.event("archive_block_loaded",ordinal)
+                    } catch(e:OutOfMemoryError) {
+                        if(cancelled()) return@submit
+                        failure(tab,ordinal,e)
                     } catch(e:Exception) {
                         if(cancelled()) return@submit
-                        failed.add(tab.id)
-                        diagnostics.event("archive_block_failed",ordinal)
+                        failure(tab,ordinal,e)
                     }
                     publish(true)
                 }
+                traversed=true
+            } catch(e:OutOfMemoryError) {
+                diagnostics.event("archive_sync_oom",results.size)
+            } catch(e:Exception) {
+                if(!cancelled()) diagnostics.event("archive_sync_error",results.size)
             } finally {
-                if(!cancelled()) { diagnostics.event("archive_sync_finished",results.size);publish(false) }
-                else diagnostics.event("archive_sync_cancelled",results.size)
+                if(cancelled()) diagnostics.event("archive_sync_cancelled",results.size)
+                else {
+                    val outcome=ArchiveRefresh.outcome(accessToken!=null,traversed,results.size,blocks.size,failed.size)
+                    if(accessToken!=null && !traversed) failed.addAll(blocks.map { it.id }.filter { it !in results })
+                    diagnostics.event(when(outcome) {
+                        ArchiveRefresh.Outcome.CACHED -> "archive_cache_loaded"
+                        ArchiveRefresh.Outcome.COMPLETE -> "archive_sync_finished"
+                        ArchiveRefresh.Outcome.INCOMPLETE -> "archive_sync_incomplete"
+                        ArchiveRefresh.Outcome.ABORTED -> "archive_sync_aborted"
+                    },results.size,blocks.size.takeIf { it>0 })
+                    publish(false)
+                }
             }
         }
     }
@@ -562,6 +611,9 @@ class MainActivity : ComponentActivity() {
                     diagnostics.event("refresh_completed")
                     archiveAfterRefresh(req.id,result,value)
                 }
+            } catch(e:OutOfMemoryError) {
+                diagnostics.event("load_oom")
+                runOnUiThread { if(!isDestroyed) failRefresh(R.string.network_error) }
             } catch(e:Exception) {
                 diagnostics.event("load_failed",(e as? SheetsFailure)?.status)
                 runOnUiThread { if(!isDestroyed) failRefresh(error(e)) }
