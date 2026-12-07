@@ -17,17 +17,20 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
             return PlanProjection(discovery,days)
         }
     }
-    fun log(diagnostics:Diagnostics) {
+    fun log(diagnostics:Diagnostics,ordinal:Int?=null) {
+        fun count(code:String,n:Int) { if(ordinal==null) diagnostics.event(code,n) else diagnostics.event("archive_"+code,n,ordinal) }
         val plans=days.map { it.second }
-        diagnostics.event("parsed_exercises",plans.sumOf { it.exercises.size })
-        diagnostics.event("parsed_set_rows",plans.sumOf { p->p.exercises.sumOf { it.sets.size } })
-        diagnostics.event("count_mismatch_exercises",plans.sumOf { p->p.exercises.count { it.countMismatch } })
-        diagnostics.event("unparsed_entries",plans.sumOf { p->p.exercises.count { it.raw.isNotBlank() }+p.exercises.sumOf { e->e.sets.count { it.rawActual.isNotBlank() && it.actual==null } } })
-        diagnostics.event("parsed_days",discovery.days.size)
+        count("parsed_exercises",plans.sumOf { it.exercises.size })
+        count("parsed_set_rows",plans.sumOf { p->p.exercises.sumOf { it.sets.size } })
+        count("count_mismatch_exercises",plans.sumOf { p->p.exercises.count { it.countMismatch } })
+        count("unparsed_entries",plans.sumOf { p->p.exercises.count { it.raw.isNotBlank() }+p.exercises.sumOf { e->e.sets.count { it.rawActual.isNotBlank() && it.actual==null } } })
+        count("parsed_days",discovery.days.size)
+        count("discovery_warnings",discovery.warnings.size)
+        count("unrecognized_week_groups",discovery.days.sumOf { day->day.weeks.count { it.publication==Publication.NEEDS_REVIEW } })
         // 1-based numeric row/column coordinates only, no cell contents, names or spreadsheet IDs.
         var budget=100
         fun issue(code:String,row:Int,col:Int) {
-            if(budget>0) { diagnostics.event(code,row+1,col+1);budget-- }
+            if(budget>0) { diagnostics.event(code,row+1,col+1,ordinal);budget-- }
         }
         for(p in plans) for(e in p.exercises) {
             val c=p.week.startColumn

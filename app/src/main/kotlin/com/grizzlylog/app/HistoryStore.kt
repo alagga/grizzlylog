@@ -11,8 +11,8 @@ import java.security.MessageDigest
  */
 class HistoryStore(context: Context) {
     private val prefs=context.getSharedPreferences("history_observations_v1",Context.MODE_PRIVATE)
-    private fun hash(s:String)=MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
-    fun capture(sheet:String, tab:Int, data:ImportedGrid): Map<Pair<Int,Int>,String> {
+    private fun hash(s:String)=PlanParser.digest(s)
+    @Synchronized fun capture(sheet:String, tab:Int, data:ImportedGrid): Map<Pair<Int,Int>,String> {
         val result=mutableMapOf<Pair<Int,Int>,String>()
         val edit=prefs.edit()
         val grid=data.grid

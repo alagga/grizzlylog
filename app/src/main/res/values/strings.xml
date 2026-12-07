@@ -175,7 +175,7 @@
     <string name="feedback_week_progress">Feedback: %1$d / %2$d completed</string>
     <string name="history_exercises">Exercises</string>
     <string name="history_sessions">Workouts</string>
-    <string name="history_scope">Local workouts and parsed entries from the currently loaded block. Older blocks appear after selection; no inferred dates.</string>
+    <string name="history_scope">Exercise history combines cached blocks of the connected plan and matching local sets. Workouts lists all local sessions. Historical dates are not inferred.</string>
     <string name="history_set_count">%1$d sets</string>
     <string name="history_heaviest">Heaviest logged weight: %1$s kg</string>
     <string name="feedback_video_missing">Requested video missing</string>
@@ -225,4 +225,11 @@
     <string name="write_test_conflict">Write blocked: cell or plan changed, or is not safe to write.</string>
     <string name="write_test_failed">Preflight failed. No write sent.</string>
     <string name="write_test_unconfirmed">Write result unconfirmed. Check the test copy before trying again.</string>
+    <string name="archive_refresh">Sync all blocks</string>
+    <string name="archive_progress">%1$d / %2$d blocks cached · import overview</string>
+    <string name="archive_syncing">Importing historical blocks…</string>
+    <string name="archive_failed_count">%1$d blocks could not be refreshed.</string>
+    <string name="archive_not_cached">This block has not been cached yet.</string>
+    <string name="archive_audit">%1$d released day/weeks · %2$d count mismatches · %3$d raw entries · %4$d layout warnings</string>
+    <string name="archive_stale">Cached version; refresh failed.</string>
 </resources>

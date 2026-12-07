@@ -4,3 +4,5 @@ Inspired by GoneSmart docs/LOGGING.md. Settings only, no bottom-nav tab. Grizzly
 Automatic read refresh records fixed events, including refresh_unchanged when the downloaded projection and tab metadata have not changed. No spreadsheet values or IDs logged.
 
 Build 19: import diagnostic events ending in _cell record two positive 1-based integers (row, column), up to 100 per import; no raw values, names or spreadsheet IDs. Explicit unchanged refresh logs the retained projection audit. Compare these coordinates to a separately provided spreadsheet export. Existing counts remain; no live write test performed.
+
+Build 20 archive audit: archive_block_number gives block number (0 for nonnumbered) and catalog ordinal. archive_parsed_* and archive_*_warnings counts followed by ordinal. import_*_cell row column ordinal identifies archived block issues (selected standalone audit remains row column). No workbook IDs, names or cell contents. Historical fetch failures log ordinal; caches retained. Per-block issue coordinate budget 100. No live sheet writes.

@@ -175,7 +175,7 @@
     <string name="feedback_week_progress">Feedback: %1$d / %2$d abgeschlossen</string>
     <string name="history_exercises">Übungen</string>
     <string name="history_sessions">Trainings</string>
-    <string name="history_scope">Lokale Trainings und erkannte Einträge des aktuell geladenen Blocks. Ältere Blöcke nach Auswahl; keine geschätzten Daten.</string>
+    <string name="history_scope">Übungsverlauf aus allen gespeicherten Blöcken des verbundenen Plans und passenden lokalen Sätzen. Unter Trainings bleiben alle lokalen Einheiten erhalten. Historische Daten werden nicht geschätzt.</string>
     <string name="history_set_count">%1$d Sätze</string>
     <string name="history_heaviest">Höchstes erfasstes Gewicht: %1$s kg</string>
     <string name="feedback_video_missing">Angefordertes Video fehlt</string>
@@ -225,4 +225,11 @@
     <string name="write_test_conflict">Schreiben blockiert: Zelle oder Plan geändert oder nicht sicher beschreibbar.</string>
     <string name="write_test_failed">Vorprüfung fehlgeschlagen. Kein Schreibvorgang gesendet.</string>
     <string name="write_test_unconfirmed">Schreibergebnis nicht bestätigt. Prüfe die Testkopie vor einem erneuten Versuch.</string>
+    <string name="archive_refresh">Alle Blöcke synchronisieren</string>
+    <string name="archive_progress">%1$d / %2$d Blöcke gespeichert · Importübersicht</string>
+    <string name="archive_syncing">Historische Blöcke werden eingelesen…</string>
+    <string name="archive_failed_count">%1$d Blöcke konnten nicht aktualisiert werden.</string>
+    <string name="archive_not_cached">Dieser Block ist noch nicht lokal gespeichert.</string>
+    <string name="archive_audit">%1$d freigegebene Trainingstage · %2$d Satzabweichungen · %3$d Rohwerte · %4$d Layoutwarnungen</string>
+    <string name="archive_stale">Gespeicherte Version; Aktualisierung fehlgeschlagen.</string>
 </resources>

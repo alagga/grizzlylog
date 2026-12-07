@@ -7,13 +7,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-data class CachedPlan(val sheet:String,val tab:SheetTab,val tabs:List<SheetTab>,val data:ImportedGrid,val names:Map<Pair<Int,Int>,String>)
-class PlanCache(context:Context) {
-    private val file=AtomicFile(File(context.filesDir,"last-plan-v1.json"))
+data class CachedPlan(val sheet:String,val tab:SheetTab,val tabs:List<SheetTab>,val data:ImportedGrid,val names:Map<Pair<Int,Int>,String>,val fetchedAt:Long=0L)
+class PlanCache(context:Context,path:String="last-plan-v1.json") {
+    private val file=AtomicFile(File(context.filesDir,path).apply { parentFile?.mkdirs() })
     private fun pairs(v:Set<Pair<Int,Int>>)=JSONArray(v.map { JSONArray(listOf(it.first,it.second)) })
     @Synchronized fun save(p:CachedPlan) {
         val g=p.data.grid
-        val o=JSONObject().put("sheet",p.sheet).put("tab",JSONObject().put("id",p.tab.id).put("name",p.tab.name))
+        val o=JSONObject().put("fetchedAt",p.fetchedAt).put("sheet",p.sheet).put("tab",JSONObject().put("id",p.tab.id).put("name",p.tab.name))
             .put("tabs",JSONArray(p.tabs.map { JSONObject().put("id",it.id).put("name",it.name) }))
             .put("rows",JSONArray(g.rows.map { JSONArray(it.dropLastWhile { v->v.isBlank() }) }))
             .put("hiddenRows",JSONArray(g.hiddenRows.toList())).put("hiddenColumns",JSONArray(g.hiddenColumns.toList()))
@@ -38,6 +38,6 @@ class PlanCache(context:Context) {
             (a.getInt(0) to a.getInt(1)) to a.getJSONArray(2).let { x->(0 until x.length()).map { x.getString(it) } }.mapNotNull(ExerciseLinks::safe)
         }
         val names=list("names").map { it as JSONArray }.associate { (it.getInt(0) to it.getInt(1)) to it.getString(2) }
-        return CachedPlan(o.getString("sheet"),tab(o.getJSONObject("tab")),list("tabs").map { tab(it as JSONObject) },ImportedGrid(grid,pairs("red"),links),names)
+        return CachedPlan(o.getString("sheet"),tab(o.getJSONObject("tab")),list("tabs").map { tab(it as JSONObject) },ImportedGrid(grid,pairs("red"),links),names,o.optLong("fetchedAt",0))
     }
 }

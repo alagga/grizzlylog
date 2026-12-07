@@ -35,6 +35,7 @@ fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:L
                        saving:Boolean,onWeek:(Int)->Unit,onOpen:(TrainingDayItem)->Unit,onPlan:()->Unit,
                        onFinishDetached:(LocalSession,String)->Unit,onAbort:(LocalSession)->Unit,modifier:Modifier=Modifier,weekStatuses:Map<Int,WeekStatus> = emptyMap()) {
     var detached by remember { mutableStateOf<LocalSession?>(null) }
+    val elsewhere=remember(running,days) { running.filter { r->days.none { it.session?.id==r.id } } }
     LazyColumn(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=16.dp)) {
         item {
             Column(Modifier.padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -45,7 +46,6 @@ fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:L
             }
         }
         if(weeks.isNotEmpty()) item { WeekStrip(weeks,selected,weekStatuses,onWeek) }
-        val elsewhere=remember(running,days) { running.filter { r->days.none { it.session?.id==r.id } } }
         items(elsewhere,key={"running:"+it.id}) { r->
             Card(modifier=Modifier.padding(horizontal=12.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {

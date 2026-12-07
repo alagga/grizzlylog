@@ -263,6 +263,102 @@ class MainActivity : ComponentActivity() {
     private var token: String?=null
     private var sheetId: String?=null
     private val executor=Executors.newSingleThreadExecutor()
+    private val archive by lazy { BlockArchive(this) }
+    private val archiveExecutor=Executors.newSingleThreadExecutor()
+    private var archiveState by mutableStateOf(ArchiveState())
+    private var archiveEpoch=0L
+    @Volatile private var archiveGeneration=0L
+    private var archiveJob:java.util.concurrent.Future<*>?=null
+    private var fullArchiveRequested=false
+
+    private fun loadArchive(sheet:String,available:List<SheetTab>,accessToken:String?,force:Boolean=false) {
+        if(isDestroyed) return
+        val blocks=catalog(available)
+        val active=chosen
+        val activeProjection=projection
+        val retained=if(archiveState.sheet==sheet) archiveState.blocks.filterKeys { id->blocks.any { it.id==id } } else emptyMap()
+        if(!force && archiveState.sheet==sheet && archiveState.syncing && archiveJob?.isDone==false) return
+        if(!force && accessToken!=null && archiveState.sheet==sheet && blocks.all { tab->
+                tab.id==active?.id || retained[tab.id]?.let { it.tab==tab && ArchiveRefresh.due(it.fetchedAt,System.currentTimeMillis()).not() }==true
+            }) return
+        val generation=++archiveEpoch
+        archiveGeneration=generation
+        archiveJob?.cancel(true)
+        archiveState=ArchiveState(sheet,retained,emptySet(),blocks.size,true)
+        archiveJob=archiveExecutor.submit {
+            fun cancelled()=Thread.currentThread().isInterrupted || archiveGeneration!=generation
+            val results=retained.toMutableMap()
+            val failed=mutableSetOf<Int>()
+            fun publish(syncing:Boolean) {
+                val snapshot=ArchiveState(sheet,results.toMap(),failed.toSet(),blocks.size,syncing)
+                runOnUiThread { if(!isDestroyed && archiveGeneration==generation && sheetId==sheet) archiveState=snapshot }
+            }
+            try {
+                for(tab in blocks) {
+                    if(cancelled()) return@submit
+                    if(tab.id==active?.id && activeProjection!=null) {
+                        results[tab.id]=ArchivedBlock(tab,activeProjection,System.currentTimeMillis())
+                        continue
+                    }
+                    val cached=archive.read(sheet,tab)
+                    if(cached!=null && (results[tab.id]?.fetchedAt ?: -1)<cached.fetchedAt) {
+                        runCatching { ArchivedBlock(tab,PlanProjection.build(cached.data,cached.names),cached.fetchedAt) }
+                            .onSuccess { results[tab.id]=it }
+                    }
+                }
+                publish(true)
+                if(accessToken==null) return@submit
+                val reader=SheetsReader(accessToken)
+                for((index,tab) in blocks.withIndex()) {
+                    if(cancelled()) return@submit
+                    val ordinal=index+1
+                    val current=results[tab.id]
+                    if(tab.id==active?.id && activeProjection!=null) {
+                        if(force) {
+                            diagnostics.event("archive_block_number",PlanSelection.number(tab.name) ?: 0,ordinal)
+                            activeProjection.log(diagnostics,ordinal)
+                        }
+                        continue
+                    }
+                    if(!force && current?.tab==tab && !ArchiveRefresh.due(current.fetchedAt,System.currentTimeMillis())) continue
+                    diagnostics.event("archive_block_number",PlanSelection.number(tab.name) ?: 0,ordinal)
+                    val started=System.currentTimeMillis()
+                    try {
+                        val grid=reader.grid(sheet,tab)
+                        if(cancelled()) return@submit
+                        val names=history.capture(sheet,tab.id,grid)
+                        val parsed=PlanProjection.build(grid,names)
+                        if(cancelled()) return@submit
+                        archive.save(CachedPlan(sheet,tab,available,grid,names,started))
+                        results[tab.id]=ArchivedBlock(tab,parsed,started)
+                        parsed.log(diagnostics,ordinal)
+                        diagnostics.event("archive_block_loaded",ordinal)
+                    } catch(e:Exception) {
+                        if(cancelled()) return@submit
+                        failed.add(tab.id)
+                        diagnostics.event("archive_block_failed",ordinal)
+                    }
+                    publish(true)
+                }
+            } finally { if(!cancelled()) publish(false) }
+        }
+    }
+
+    private fun refreshArchive() {
+        fullArchiveRequested=true
+        lastAttempt=0L
+        refresh(interactive=true)
+    }
+
+    private fun archiveAfterRefresh(sheet:String,available:List<SheetTab>,value:String) {
+        val force=fullArchiveRequested
+        fullArchiveRequested=false
+        loadArchive(sheet,available,value,force)
+    }
+
+    private fun cacheArchive(p:CachedPlan) {
+        runCatching { archive.save(p) }.onFailure { diagnostics.event("archive_cache_failed") }
+    }
     private val authLauncher=registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         try {
             val data=result.data
@@ -310,6 +406,7 @@ class MainActivity : ComponentActivity() {
                     manualBlockId=getPreferences(MODE_PRIVATE).getString(preferenceKey(cached.sheet,"manual_block"),null)?.toIntOrNull()
                 }
                 cacheReady=true
+                sheetId?.let { loadArchive(it,tabs,null) }
                 WorkoutNotification.sync(this)
                 if(resumed) { if(sessions.any { it.timing.running }) ensureWorkoutNotification();refresh() }
             }
@@ -334,7 +431,7 @@ class MainActivity : ComponentActivity() {
         return cm?.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)==true
     }
     private fun failRefresh(message:Int) {
-        busy=false;request=null;token=null;status=message;offline=imported!=null && !online()
+        busy=false;request=null;token=null;fullArchiveRequested=false;status=message;offline=imported!=null && !online()
         diagnostics.event("refresh_failed")
     }
     private fun refresh(url:String=link,interactive:Boolean=false,target:Int?=null) {
@@ -346,7 +443,7 @@ class MainActivity : ComponentActivity() {
         }
         val now=SystemClock.elapsedRealtime()
         if(!interactive && lastAttempt>0 && now-lastAttempt<refreshIntervalMs) return
-        if(!online()) { offline=imported!=null;status=R.string.offline_sync;return }
+        if(!online()) { fullArchiveRequested=false;offline=imported!=null;status=R.string.offline_sync;return }
         lastAttempt=now
         val freeze=id==sheetId && imported!=null && (workoutOpen || sessions.any { it.timing.running })
         request=RefreshRequest(url,id,interactive,target,freeze)
@@ -377,6 +474,7 @@ class MainActivity : ComponentActivity() {
         val previousGrid=if(same) imported else null
         val previousTab=if(same) chosen else null
         val previousProjection=if(same) projection else null
+        val previousNames=historicalNames
         val previousLink=link
         val hadDeferred=deferredRefresh
         val manual=if(same) manualBlockId else null
@@ -395,23 +493,29 @@ class MainActivity : ComponentActivity() {
                         deferredRefresh=true;diagnostics.event("refresh_grid_deferred")
                         if(!workoutOpen && sessions.none { it.timing.running }) refreshAfterWorkout()
                         else if(req.interactive) toast(R.string.refresh_deferred)
+                        if(req.id==sheetId) archiveAfterRefresh(req.id,result,value)
                     }
                     return@execute
                 }
+                val fetchedAt=System.currentTimeMillis()
                 val grid=reader.grid(req.id,target)
                 if(!hadDeferred && req.target==null && req.url==previousLink && previousProjection!=null && grid==previousGrid && target==previousTab && result==baseline) {
                     if(req.interactive) previousProjection.log(diagnostics)
+                    if(archive.read(req.id,target)==null) cacheArchive(CachedPlan(req.id,target,result,grid,previousNames,fetchedAt))
                     runOnUiThread {
                         if(isDestroyed) return@runOnUiThread
                         busy=false;offline=false;request=null;status=null
                         diagnostics.event("refresh_unchanged")
+                        archiveAfterRefresh(req.id,result,value)
                     }
                     return@execute
                 }
                 val names=history.capture(req.id,target.id,grid)
                 val parsed=PlanProjection.build(grid,names)
                 parsed.log(diagnostics)
-                cache.save(CachedPlan(req.id,target,result,grid,names))
+                val snapshot=CachedPlan(req.id,target,result,grid,names,fetchedAt)
+                cache.save(snapshot)
+                cacheArchive(snapshot)
                 diagnostics.event("grid_loaded",grid.grid.rows.size)
                 runOnUiThread {
                     if(isDestroyed) return@runOnUiThread
@@ -426,6 +530,7 @@ class MainActivity : ComponentActivity() {
                     busy=false;offline=false;request=null;status=null;deferredRefresh=false
                     if(req.target!=null) acknowledgeBlocks()
                     diagnostics.event("refresh_completed")
+                    archiveAfterRefresh(req.id,result,value)
                 }
             } catch(e:Exception) {
                 diagnostics.event("load_failed",(e as? SheetsFailure)?.status)
@@ -433,9 +538,34 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    private fun open(tab:SheetTab) { refresh(interactive=true,target=tab.id) }
+    private fun open(tab:SheetTab) {
+        if(online()) { refresh(interactive=true,target=tab.id);return }
+        if(busy || saving || workoutOpen || sessions.any { it.timing.running }) return
+        val sid=sheetId ?: return
+        busy=true
+        executor.execute {
+            val result=runCatching {
+                val p=archive.read(sid,tab) ?: error("No cached block")
+                val parsed=PlanProjection.build(p.data,p.names)
+                cache.save(p)
+                p to parsed
+            }
+            runOnUiThread {
+                if(isDestroyed) return@runOnUiThread
+                busy=false
+                if(sheetId!=sid) return@runOnUiThread
+                result.onSuccess { (p,parsed)->
+                    chosen=p.tab;imported=p.data;historicalNames=p.names;projection=parsed
+                    selectedDay=null;trainingWeek=null;detailContext=null;workoutColumn=null;workoutId=null;workoutOpen=false
+                    manualBlockId=tab.id;blockPicker=false;offline=true;status=null
+                    getPreferences(MODE_PRIVATE).edit().putString(preferenceKey(sid,"manual_block"),tab.id.toString()).apply()
+                    diagnostics.event("archive_block_opened_offline")
+                }.onFailure { toast(R.string.archive_not_cached) }
+            }
+        }
+    }
     private fun refreshAfterWorkout() { if(deferredRefresh) { lastAttempt=0;refresh() } }
-    override fun onDestroy() { local.unobserve(sessionObserver);refreshHandler.removeCallbacks(refreshTick);executor.shutdownNow();super.onDestroy() }
+    override fun onDestroy() { local.unobserve(sessionObserver);refreshHandler.removeCallbacks(refreshTick);archiveGeneration=++archiveEpoch;archiveJob?.cancel(true);archiveExecutor.shutdownNow();executor.shutdownNow();super.onDestroy() }
     @Suppress("DEPRECATION")
     private fun fingerprint():String = runCatching {
         val cert=packageManager.getPackageInfo(packageName,android.content.pm.PackageManager.GET_SIGNATURES).signatures!!.first().toByteArray()
@@ -607,6 +737,7 @@ class MainActivity : ComponentActivity() {
                             DropdownMenu(expanded=planMenu,onDismissRequest={planMenu=false}) {
                                 if(screen==0 || screen==1) {
                                     DropdownMenuItem(text={Text(stringResource(R.string.refresh_plan))},onClick={planMenu=false;refresh(interactive=true)},enabled=link.isNotBlank()&&!busy&&!saving)
+                                    DropdownMenuItem(text={Text(stringResource(R.string.archive_refresh))},onClick={planMenu=false;refreshArchive()},enabled=link.isNotBlank()&&!busy&&!saving && running.isEmpty() && !workoutOpen)
                                     DropdownMenuItem(text={Text(stringResource(R.string.plan_connection))},onClick={planMenu=false;editLink=link;connectionDialog=true},enabled=!busy)
                                     if(!nested) DropdownMenuItem(text={Text(stringResource(R.string.write_test_title))},onClick={planMenu=false;writeTestOpen=true},enabled=chosen!=null && !busy && !saving && running.isEmpty() && !workoutOpen)
                                     HorizontalDivider()
@@ -646,7 +777,7 @@ class MainActivity : ComponentActivity() {
                             {s,rpe->saveTimingSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) {diagnostics.event("session_finished");refreshAfterWorkout()} }},
                             {s->abortTarget=s},Modifier.fillMaxSize(),weekStatuses)
                         screen==2 -> FeedbackScreen(feedbackSessions,saving,{ s,done->saveSession(s,done) },::selectVideo,::shareFeedback,::copyText,Modifier.fillMaxSize().padding(horizontal=12.dp))
-                        screen==3 -> HistoryScreen(sessions,chosen?.name.orEmpty(),allItems,Modifier.fillMaxSize().padding(horizontal=12.dp))
+                        screen==3 -> HistoryScreen(sessions,sheetId,chosen,projection,archiveState,Modifier.fillMaxSize().padding(horizontal=12.dp))
                         else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
                             if(data==null && tabs.isEmpty()) item {
                                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -683,6 +814,7 @@ class MainActivity : ComponentActivity() {
                                     Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
                                         Text(chosen?.name.orEmpty(),style=MaterialTheme.typography.headlineSmall)
                                         if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
+                                        if(archiveState.sheet==sheetId) ArchiveSummary(archiveState,chosen?.id)
                                         Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.titleMedium)
                                     }
                                 }
