@@ -16,7 +16,7 @@ data class Grid(
     val merges: List<MergeRegion> = emptyList(),
     val dateCells: Set<Pair<Int,Int>> = emptySet()
 ) {
-    val width: Int get() = rows.maxOfOrNull { it.size } ?: 0
+    val width: Int = rows.maxOfOrNull { it.size } ?: 0
     fun cell(row: Int, column: Int): String =
         rows.getOrNull(row)?.getOrNull(column)?.trim().orEmpty()
 }
@@ -37,9 +37,10 @@ data class Discovery(val days: List<DayPreview>, val warnings: List<String>)
 object GridDiscovery {
     private val week = Regex("^Woche\\s+(\\d+)(?:\\s.*)?$", RegexOption.IGNORE_CASE)
     private val columns = listOf("sätze", "wdh", "ist-kg", "ziel-kg", "rpe", "notizen")
-    private fun norm(text: String) = text.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+    private val whitespace=Regex("\\s+")
+    private fun norm(text: String) = text.trim().lowercase(Locale.ROOT).replace(whitespace, " ")
     private fun Grid.isHeader(row: Int, column: Int): Boolean =
-        norm(cell(row,column)) == "order" &&
+        cell(row,column).equals("Order",ignoreCase=true) &&
             cell(row,column+1).isNotBlank() &&
             norm(cell(row+1,column)) == "nr" &&
             norm(cell(row+1,column+1)) == "übung"

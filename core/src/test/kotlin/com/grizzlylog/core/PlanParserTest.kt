@@ -42,4 +42,10 @@ class PlanParserTest {
         assertNull(a.rpe)
         assertNull(PlanParser.individualActual("@6",6))
     }
+    @Test fun digestRemainsCompatible() {
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",PlanParser.digest("abc"))
+        val raw="Woche 4 – Kniebeuge"
+        val expected=java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
+        assertEquals(expected,PlanParser.digest(raw))
+    }
 }

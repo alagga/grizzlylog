@@ -22,24 +22,19 @@ fun formatWorkoutTime(ms:Long?):String {
 }
 
 data class TrainingDayItem(val plan:PlannedDay,val context:String,val dayNumber:Int,val session:LocalSession?) {
-    val total:Int get()=WorkoutChecklist.total(plan)
-    val recorded:Int get()=WorkoutChecklist.done(plan,session?.sets?.keys.orEmpty(),session?.checkedItems.orEmpty())
-    val complete:Boolean get()=session?.finished==true
-    val importedFull:Boolean get()=session==null && plan.exercises.any { it.sets.isNotEmpty() } && plan.exercises.filter { !it.warmup }.all { e->e.sets.all { it.actual!=null } } && plan.exercises.none { it.countMismatch || it.raw.isNotBlank() }
-    val importedProgress:Boolean get()=plan.exercises.any { e->e.raw.isNotBlank() || e.sets.any { s->s.actual!=null || s.rawActual.isNotBlank() } }
-    val evidence:DayEvidence get()=DayEvidence(Publication.AVAILABLE,complete,session?.let { it.timing.startedAt!=null || it.sets.isNotEmpty() || it.checkedItems.isNotEmpty() }==true,importedProgress,importedFull)
+    val total:Int=WorkoutChecklist.total(plan)
+    val recorded:Int=WorkoutChecklist.done(plan,session?.sets?.keys.orEmpty(),session?.checkedItems.orEmpty())
+    val complete:Boolean=session?.finished==true
+    val importedFull:Boolean=session==null && plan.exercises.any { it.sets.isNotEmpty() } && plan.exercises.filter { !it.warmup }.all { e->e.sets.all { it.actual!=null } } && plan.exercises.none { it.countMismatch || it.raw.isNotBlank() }
+    val importedProgress:Boolean=plan.exercises.any { e->e.raw.isNotBlank() || e.sets.any { s->s.actual!=null || s.rawActual.isNotBlank() } }
+    val evidence:DayEvidence=DayEvidence(Publication.AVAILABLE,complete,session?.let { it.timing.startedAt!=null || it.sets.isNotEmpty() || it.checkedItems.isNotEmpty() }==true,importedProgress,importedFull)
 }
 
 @Composable
 fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:List<TrainingDayItem>,running:List<LocalSession>,
                        saving:Boolean,onWeek:(Int)->Unit,onOpen:(TrainingDayItem)->Unit,onPlan:()->Unit,
                        onFinishDetached:(LocalSession,String)->Unit,onAbort:(LocalSession)->Unit,modifier:Modifier=Modifier,weekStatuses:Map<Int,WeekStatus> = emptyMap()) {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var detached by remember { mutableStateOf<LocalSession?>(null) }
-    LaunchedEffect(running.map { it.id }) {
-        now=System.currentTimeMillis()
-        while(running.isNotEmpty()) { delay(1000);now=System.currentTimeMillis() }
-    }
     LazyColumn(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=16.dp)) {
         item {
             Column(Modifier.padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -50,13 +45,13 @@ fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:L
             }
         }
         if(weeks.isNotEmpty()) item { WeekStrip(weeks,selected,weekStatuses,onWeek) }
-        val elsewhere=running.filter { r->days.none { it.session?.id==r.id } }
+        val elsewhere=remember(running,days) { running.filter { r->days.none { it.session?.id==r.id } } }
         items(elsewhere,key={"running:"+it.id}) { r->
             Card(modifier=Modifier.padding(horizontal=12.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(if(r.timing.paused) R.string.workout_paused else R.string.workout_running_title),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
                     Text(r.block+" · "+r.week+" · "+r.day,style=MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.workout_duration,formatWorkoutTime(r.timing.elapsed(now))))
+                    DetachedWorkoutDuration(r)
                     Text(stringResource(R.string.detached_workout),style=MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick={detached=r},enabled=!saving){Text(stringResource(R.string.finish_session))}
                     TextButton(onClick={onAbort(r)},enabled=!saving){Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)}
@@ -82,4 +77,14 @@ fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:L
             confirmButton={TextButton(enabled=valid&&!saving,onClick={onFinishDetached(s,rpe);detached=null}) { Text(stringResource(R.string.save_local)) }},
             dismissButton={TextButton(onClick={detached=null}){Text(stringResource(android.R.string.cancel))}})
     }
+}
+
+@Composable
+private fun DetachedWorkoutDuration(session:LocalSession) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(session.id,session.timing) {
+        now=System.currentTimeMillis()
+        while(session.timing.running && !session.timing.paused) { delay(1000);now=System.currentTimeMillis() }
+    }
+    Text(stringResource(R.string.workout_duration,formatWorkoutTime(session.timing.elapsed(now))))
 }

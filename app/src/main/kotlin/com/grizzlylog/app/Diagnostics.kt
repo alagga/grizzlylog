@@ -10,7 +10,7 @@ import java.util.zip.ZipEntry
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
-/** Only fixed event codes, counts and HTTP statuses. Never log names, sheet IDs, URLs, tokens or feedback. */
+/** Only fixed event codes, counts, numeric import coordinates and HTTP statuses. Never log names, sheet IDs, URLs, tokens or feedback. */
 class Diagnostics(private val context:Context) {
     private val prefs=context.getSharedPreferences("diagnostics",Context.MODE_PRIVATE)
     private val events=File(context.filesDir,"diagnostics-events.txt")
@@ -30,9 +30,10 @@ class Diagnostics(private val context:Context) {
             check(prefs.edit().putBoolean("recording",false).commit())
         }
     }
-    @Synchronized fun event(code:String,count:Int?=null) {
+    @Synchronized fun event(code:String,count:Int?=null,column:Int?=null) {
         require(code.matches(Regex("[a-z_]{1,60}")))
-        val line="${System.currentTimeMillis()} $code"+(count?.let{" $it"} ?: "")+"\n"
+        require(column==null || (count!=null && count>0 && column>0 && code.startsWith("import_")))
+        val line="${System.currentTimeMillis()} $code"+(count?.let{" $it"} ?: "")+(column?.let{" $it"} ?: "")+"\n"
         Log.i("GrizzlyLog",line.trim())
         runCatching {
             events.appendText(line); trim(events,capacity)
