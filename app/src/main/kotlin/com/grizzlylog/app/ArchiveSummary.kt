@@ -23,7 +23,7 @@ fun ArchiveSummary(state:ArchiveState,selected:Int?) {
             for(block in state.blocks.values.sortedByDescending { PlanSelection.number(it.tab.name) ?: -1 }) {
                 val p=block.projection
                 val count=remember(p) { p.days.sumOf { (_,d)->d.exercises.count { it.countMismatch } } }
-                val unparsed=remember(p) { p.days.sumOf { (_,d)->d.exercises.sumOf { e->(if(e.raw.isNotBlank()) 1 else 0)+e.sets.count { it.rawActual.isNotBlank() && it.actual==null } } } }
+                val unparsed=remember(p) { p.unparsedCount() }
                 val warnings=remember(p) { p.discovery.warnings.size+p.discovery.days.sumOf { d->d.weeks.count { it.publication==Publication.NEEDS_REVIEW } } }
                 Text(block.tab.name,style=MaterialTheme.typography.labelMedium)
                 Text(stringResource(R.string.archive_audit,p.days.size,count,unparsed,warnings),style=MaterialTheme.typography.bodySmall,color=if(count+unparsed+warnings>0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)

@@ -14,11 +14,15 @@ data class Grid(
     val hiddenRows: Set<Int> = emptySet(),
     val hiddenColumns: Set<Int> = emptySet(),
     val merges: List<MergeRegion> = emptyList(),
-    val dateCells: Set<Pair<Int,Int>> = emptySet()
+    val dateCells: Set<Pair<Int,Int>> = emptySet(),
+    // Retain original format flags for identity/write guards; separately verify display values.
+    val confirmedNonDateCells: Set<Pair<Int,Int>> = emptySet()
 ) {
     val width: Int = rows.maxOfOrNull { it.size } ?: 0
     fun cell(row: Int, column: Int): String =
         rows.getOrNull(row)?.getOrNull(column)?.trim().orEmpty()
+    fun ambiguousDate(row:Int,column:Int):Boolean =
+        cell(row,column).isNotBlank() && (row to column) in dateCells && (row to column) !in confirmedNonDateCells
 }
 enum class Publication { AVAILABLE, NOT_RELEASED, HIDDEN, NEEDS_REVIEW }
 data class WeekPreview(

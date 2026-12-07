@@ -9,7 +9,8 @@ data class PlanSet(
     val index:Int, val row:Int, val reps:String, val kg:String, val rpe:String,
     val rawActual:String, val actual:Actual?, val film:Boolean, val notes:String,
     val ambiguousReps:Boolean=false,
-    val importDetail:String="",val ambiguousKg:Boolean=false,val ambiguousRpe:Boolean=false
+    val importDetail:String="",val ambiguousKg:Boolean=false,val ambiguousRpe:Boolean=false,
+    val identityAmbiguousReps:Boolean=ambiguousReps
 ) {
     val target:Prescription get() = Prescription(
         reps.takeUnless { ambiguousReps }?.let(PlanParser::positiveInt),
@@ -30,7 +31,7 @@ data class PlannedDay(
         exercises.forEach { e ->
             add(ExerciseNames.key(e.name));add(e.row.toString());add(e.count.toString());add(e.layout.name)
             e.sets.forEach { s ->
-                add(s.index.toString());add(s.row.toString());add(s.reps);add(s.kg);add(s.rpe);add(s.ambiguousReps.toString())
+                add(s.index.toString());add(s.row.toString());add(s.reps);add(s.kg);add(s.rpe);add(s.identityAmbiguousReps.toString())
             }
         }
     }) }
@@ -57,6 +58,8 @@ object PlanParser {
     }
     fun decimal(s:String):BigDecimal? = s.trim().replace(',','.').toBigDecimalOrNull()
     fun positiveInt(s:String):Int? = decimal(s)?.let { runCatching { it.intValueExact() }.getOrNull() }?.takeIf { it in 1..1000 }
+    private val rangePattern=Regex("^\\d+(?:[.,]\\d+)?\\s*[-–/]\\s*\\d+(?:[.,]\\d+)?$")
+    fun isRange(s:String)=rangePattern.matches(s.trim())
     private fun meaningful(s:String)=s.trim().lowercase(Locale.ROOT) !in setOf("","/","-","–","x","off","entfällt")
     private val n="[0-9]+(?:[.,][0-9]+)?"
     private val full=Regex("^([0-9]+)\\s*[x×]\\s*($n)\\s*@\\s*($n|\\?)$")
@@ -117,35 +120,50 @@ object PlanParser {
      * Preserve raw text and never shift a later valid set over an ambiguous earlier set. */
     fun groupedSlots(raw:String,repField:String,count:Int):List<Actual?>? {
         groupedActual(raw,repField,count)?.let { return it }
-        val chunks=if(raw.contains(';') || raw.contains('\n')) raw.split(Regex("[;\\n]+")).map { it.trim() }
+        val scalar=decimal(raw)
+        val source=if(scalar!=null) repField.trim() else raw.trim()
+        val rpeToken="(?:$n\\s*[-–/]\\s*$n|$n\\?|\\?|$n)"
+        val token=Regex("(?:(?:(?:$n|\\?)\\s*)?[x×]\\s*)?$n\\s*@\\s*$rpeToken|\\?")
+        // A trailing parenthesized extra-rep annotation is not a new set or a change
+        // to the known performed reps. Keep the original raw cell for review.
+        val extra=Regex("\\s*\\(\\s*\\+\\s*$n\\s*\\)$")
+        val input=source.replace(extra,"").trim()
+        val chunks=if(input.contains(';') || input.contains('\n')) input.split(Regex("[;\\n]")).map { it.trim() }
         else {
-            // Recover only complete tokens separated by whitespace, including fractional
-            // reps/RPE ranges that must remain raw. Never split inside an unknown token.
-            val token=Regex("(?:$n\\s*[x×]\\s*)?$n\\s*@\\s*(?:$n\\s*[-–/]\\s*$n|$n\\?|\\?|$n)")
-            val found=token.findAll(raw).toList()
+            val found=token.findAll(input).toList()
             var end=0
             for(m in found) {
-                if(raw.substring(end,m.range.first).any { !it.isWhitespace() }) return null
+                val gap=input.substring(end,m.range.first)
+                if(gap.any { !it.isWhitespace() } || (end>0 && gap.isEmpty())) return null
                 end=m.range.last+1
             }
-            if(raw.substring(end).any { !it.isWhitespace() }) return null
+            if(input.substring(end).any { !it.isWhitespace() }) return null
             found.map { it.value }
         }
-        if(chunks.size !in 2..count || chunks.any { it.isBlank() }) return null
-        val explicit=Regex("^([0-9]+)\\s*[x×]\\s*($n)\\s*@\\s*($n|\\?|$n\\s*[-–/]\\s*$n|$n\\?)$")
-        var kg:BigDecimal?=null
-        return chunks.map { token->
-            val m=explicit.matchEntire(token)
-            if(m!=null) {
+        if(chunks.size !in 1..count) return null
+        val explicit=Regex("^($n|\\?)?\\s*[x×]\\s*($n)\\s*@\\s*($rpeToken)$")
+        val short=Regex("^($n)\\s*@\\s*($rpeToken)$")
+        var kg=scalar
+        fun knownRpe(s:String)=rpe(s)?.takeIf { it>=BigDecimal.ONE && it<=BigDecimal.TEN }
+        return chunks.map { piece->
+            val m=explicit.matchEntire(piece)
+            if(m!=null && scalar==null) {
+                // Fractional repetitions are not rounded. The explicit weight still establishes
+                // context for a following abbreviated, otherwise fully understood set.
                 kg=decimal(m.groupValues[2])
-                actual(m.groupValues[1].toIntOrNull(),kg,rpe(m.groupValues[3]))
+                actual(positiveInt(m.groupValues[1]),kg,knownRpe(m.groupValues[3]))
             } else {
-                val ab=abbreviated.matchEntire(token)
-                if(ab!=null) actual(ab.groupValues[1].toIntOrNull(),kg,rpe(ab.groupValues[2]))
+                val ab=short.matchEntire(piece)
+                if(ab!=null) actual(positiveInt(ab.groupValues[1]),kg,knownRpe(ab.groupValues[2]))
                 else { kg=null;null }
             }
         }.takeIf { it.any { a->a!=null } }
     }
+
+    /** Scalar shared weight is retained as raw source, not a completed set or parse failure. */
+    fun sharedWeightOnly(e:PlanExercise):Boolean =
+        e.layout==Layout.GROUPED && e.raw.isNotBlank() &&
+            decimal(e.raw)?.signum()?.let { it>=0 }==true && e.sets.all { it.actual==null }
 
     fun day(grid:Grid,day:DayPreview,week:WeekPreview,red:Set<Pair<Int,Int>> = emptySet(),
             historical:Map<Pair<Int,Int>,String> = emptyMap()):PlannedDay {
@@ -187,21 +205,23 @@ object PlanParser {
             if(individual) {
                 val rows=(row until groupEnd).filter { r -> r !in g.hiddenRows && (c+1..c+4).any { meaningful(g.cell(r,it)) } }
                 val sets=rows.mapIndexed { i,r ->
-                    val reps=g.cell(r,c+1); val raw=g.cell(r,c+2);val date=(r to c+1) in g.dateCells
+                    val reps=g.cell(r,c+1); val raw=g.cell(r,c+2);val date=g.ambiguousDate(r,c+1)
                     PlanSet(i+1,r,reps,g.cell(r,c+3),g.cell(r,c+4),raw,
-                        if((r to c+2) in g.dateCells) null else individualActual(raw,if(date) null else positiveInt(reps)),
-                        film(r),g.cell(r,c+5),date,ambiguousKg=(r to c+3) in g.dateCells,ambiguousRpe=(r to c+4) in g.dateCells)
+                        if(g.ambiguousDate(r,c+2)) null else individualActual(raw,if(date) null else positiveInt(reps)),
+                        film(r),g.cell(r,c+5),date,ambiguousKg=g.ambiguousDate(r,c+3),ambiguousRpe=g.ambiguousDate(r,c+4),
+                        identityAmbiguousReps=(r to c+1) in g.dateCells)
                 }
                 PlanExercise(name,row,count,Layout.INDIVIDUAL,sets,countMismatch=mergeMismatch || sets.size!=count)
             } else {
                 val reps=g.cell(row,c+1);val raw=g.cell(row,c+2)
-                val date=(row to c+1) in g.dateCells
-                val parsed=if((row to c+2) in g.dateCells) null else groupedSlots(raw,reps,count)
-                val strict=if((row to c+2) in g.dateCells) null else groupedActual(raw,reps,count)
+                val date=g.ambiguousDate(row,c+1)
+                val parsed=if(g.ambiguousDate(row,c+2)) null else groupedSlots(raw,reps,count)
+                val strict=if(g.ambiguousDate(row,c+2)) null else groupedActual(raw,reps,count)
                 val legacyReps=decimal(raw)!=null && abbreviated.containsMatchIn(reps.substringBefore(' '))
                 val sets=(1..count).map { i ->
                     PlanSet(i,row,if(legacyReps) "" else reps,g.cell(row,c+3),g.cell(row,c+4),"",
-                        parsed?.getOrNull(i-1),film(row), "",date || legacyReps,ambiguousKg=(row to c+3) in g.dateCells,ambiguousRpe=(row to c+4) in g.dateCells)
+                        parsed?.getOrNull(i-1),film(row), "",date || legacyReps,ambiguousKg=g.ambiguousDate(row,c+3),ambiguousRpe=g.ambiguousDate(row,c+4),
+                        identityAmbiguousReps=(row to c+1) in g.dateCells || legacyReps)
                 }
                 PlanExercise(name,row,count,Layout.GROUPED,sets,
                     raw=if(raw.isNotBlank() && strict==null) raw else "",
