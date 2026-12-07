@@ -15,6 +15,7 @@ class Diagnostics(private val context:Context) {
     private val prefs=context.getSharedPreferences("diagnostics",Context.MODE_PRIVATE)
     private val events=File(context.filesDir,"diagnostics-events.txt")
     private val recorded=File(context.filesDir,"diagnostics-recorded.txt")
+    private val eventPattern=Regex("[a-z_]{1,60}")
     val capacity:Int get()=prefs.getInt("capacity_mib",1).coerceIn(1,8)
     val recording:Boolean get()=prefs.getBoolean("recording",false)
     val hasRecording:Boolean get()=recorded.exists() && recorded.length()>0
@@ -31,7 +32,7 @@ class Diagnostics(private val context:Context) {
         }
     }
     @Synchronized fun event(code:String,count:Int?=null,column:Int?=null,block:Int?=null) {
-        require(code.matches(Regex("[a-z_]{1,60}")))
+        require(code.matches(eventPattern))
         require(column==null || (count!=null && column>0 && (code.startsWith("archive_") || (count>0 && code.startsWith("import_")))))
         require(block==null || (block>0 && column!=null && code.startsWith("import_")))
         val line="${System.currentTimeMillis()} $code"+(count?.let{" $it"} ?: "")+(column?.let{" $it"} ?: "")+(block?.let{" $it"} ?: "")+"\n"

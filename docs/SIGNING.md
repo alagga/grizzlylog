@@ -10,3 +10,5 @@ The stable certificate has been generated at the maintainer's explicit request f
 Optional later PC recovery: python scripts/setup_signing.py PATH_TO_ORIGINAL_PRIVATE_BUNDLE.txt (Python, JDK and authenticated GitHub CLI). This uploads only the verified original bundle; no new key generation. If lost, do not generate a replacement or change the public pin casually. A new signer requires explicit migration and OAuth re-registration.
 
 CI uses only the single secret. Prior four-secret and variable setup is superseded. No repository administrative secret-write tool is available to this chat; owner must create the secret through GitHub. Future release builds should use same signer or explicit migration; current builds are signed debug previews.
+
+Build 23: CI stable-signed debug-variant preview sets debuggable=false to test normal ART behavior without debugger overhead. Local unsigned/developer debug builds unchanged. No minification, package/signing/versionName unchanged; diagnostics remain available.

@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.dp
 import com.grizzlylog.core.*
 
@@ -18,16 +19,17 @@ fun ArchiveSummary(state:ArchiveState,selected:Int?) {
             Text(stringResource(R.string.archive_progress,count,state.total))
         }
         if(state.syncing) Text(stringResource(R.string.archive_syncing),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        if(!state.syncing && count<state.total) Text(stringResource(R.string.archive_incomplete,state.total-count),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.tertiary)
-        if(state.failed.isNotEmpty()) Text(stringResource(R.string.archive_failed_count,state.failed.size),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.error)
+        if(!state.syncing && count<state.total) Text(pluralStringResource(R.plurals.archive_incomplete,state.total-count,state.total-count),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.tertiary)
+        if(state.failed.isNotEmpty()) Text(pluralStringResource(R.plurals.archive_failed_count,state.failed.size,state.failed.size),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.error)
         if(expanded) {
             for(block in state.blocks.values.sortedByDescending { PlanSelection.number(it.tab.name) ?: -1 }) {
                 val p=block.projection
-                val count=remember(p) { p.days.sumOf { (_,d)->d.exercises.count { it.countMismatch } } }
-                val unparsed=remember(p) { p.unparsedCount() }
-                val warnings=remember(p) { p.discovery.warnings.size+p.discovery.days.sumOf { d->d.weeks.count { it.publication==Publication.NEEDS_REVIEW } } }
+                val count=p.audit.countMismatch
+                val unparsed=p.audit.rawEntries
+                val warnings=p.audit.layoutWarnings
                 Text(block.tab.name,style=MaterialTheme.typography.labelMedium)
                 Text(stringResource(R.string.archive_audit,p.days.size,count,unparsed,warnings),style=MaterialTheme.typography.bodySmall,color=if(count+unparsed+warnings>0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
+                if(p.audit.missingWeights>0) Text(pluralStringResource(R.plurals.archive_missing_weight,p.audit.missingWeights,p.audit.missingWeights),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 if(block.tab.id in state.failed) Text(stringResource(R.string.archive_stale),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.error)
             }
         }

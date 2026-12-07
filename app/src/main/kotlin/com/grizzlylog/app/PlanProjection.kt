@@ -4,6 +4,15 @@ import com.grizzlylog.core.*
 
 /** Construct on the existing IO executor, publish atomically with the imported grid. */
 data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,PlannedDay>>) {
+    data class Audit(val countMismatch:Int,val rawEntries:Int,val layoutWarnings:Int,val missingWeights:Int)
+    val audit:Audit by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val plans=days.map { it.second }
+        Audit(plans.sumOf { p->p.exercises.count { it.countMismatch } },unparsedCount(),
+            discovery.warnings.size+discovery.days.sumOf { d->d.weeks.count { it.publication==Publication.NEEDS_REVIEW } },
+            plans.filter { it.week.legacy }.sumOf { p->p.exercises.sumOf { e->e.sets.count { s->
+                s.actual==null && s.rawActual.split(" | ").let { it.size==3 && it[1].isBlank() && (it[0].isNotBlank() || it[2].isNotBlank()) }
+            } } })
+    }
     companion object {
         fun build(data:ImportedGrid,names:Map<Pair<Int,Int>,String>):PlanProjection {
             val discovery=GridDiscovery.discover(data.grid)
@@ -14,7 +23,7 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
                     i+1 to plan
                 }
             }
-            return PlanProjection(discovery,days)
+            return PlanProjection(discovery,days).also { it.audit }
         }
     }
     fun unparsedCount():Int = days.sumOf { (_,p)->p.exercises.sumOf { e->
@@ -26,7 +35,8 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
         count("parsed_exercises",plans.sumOf { it.exercises.size })
         count("parsed_set_rows",plans.sumOf { p->p.exercises.sumOf { it.sets.size } })
         count("count_mismatch_exercises",plans.sumOf { p->p.exercises.count { it.countMismatch } })
-        count("unparsed_entries",unparsedCount())
+        count("unparsed_entries",audit.rawEntries)
+        count("missing_actual_weights",audit.missingWeights)
         count("shared_weight_only",plans.sumOf { p->p.exercises.count(PlanParser::sharedWeightOnly) })
         count("partial_group_entries",plans.sumOf { p->p.exercises.count { it.raw.isNotBlank() && it.sets.any { s->s.actual!=null } } })
         count("parsed_days",discovery.days.size)

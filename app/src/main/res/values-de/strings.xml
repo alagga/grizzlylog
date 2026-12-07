@@ -227,9 +227,19 @@
     <string name="write_test_unconfirmed">Schreibergebnis nicht bestätigt. Prüfe die Testkopie vor einem erneuten Versuch.</string>
     <string name="archive_refresh">Alle Blöcke synchronisieren</string>
     <string name="archive_progress">%1$d / %2$d Blöcke gespeichert · Importübersicht</string>
-    <string name="archive_incomplete">%1$d Blöcke fehlen. Erneut synchronisieren, um sie nachzuladen.</string>
+    <plurals name="archive_incomplete">
+        <item quantity="one">%d Block fehlt. Erneut synchronisieren, um ihn nachzuladen.</item>
+        <item quantity="other">%d Blöcke fehlen. Erneut synchronisieren, um sie nachzuladen.</item>
+    </plurals>
+    <plurals name="archive_missing_weight">
+        <item quantity="one">Davon %d historischer Satz ohne Gewichtsangabe.</item>
+        <item quantity="other">Davon %d historische Sätze ohne Gewichtsangabe.</item>
+    </plurals>
     <string name="archive_syncing">Historische Blöcke werden eingelesen…</string>
-    <string name="archive_failed_count">%1$d Blöcke konnten nicht aktualisiert werden.</string>
+    <plurals name="archive_failed_count">
+        <item quantity="one">%d Block konnte nicht aktualisiert werden.</item>
+        <item quantity="other">%d Blöcke konnten nicht aktualisiert werden.</item>
+    </plurals>
     <string name="archive_not_cached">Dieser Block ist noch nicht lokal gespeichert.</string>
     <string name="archive_audit">%1$d freigegebene Trainingstage · %2$d Satzabweichungen · %3$d Rohwerte · %4$d Layoutwarnungen</string>
     <string name="archive_stale">Gespeicherte Version; Aktualisierung fehlgeschlagen.</string>
