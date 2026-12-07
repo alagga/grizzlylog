@@ -13,6 +13,7 @@ data class PlanSet(
     val identityAmbiguousReps:Boolean=ambiguousReps,
     val measurement:ImportedMeasurement?=null
 ) {
+    val durationSeconds:BigDecimal? get()=reps.takeUnless { ambiguousReps }?.let(ImportMeasurements::durationSeconds)
     val repsRange:NumericInterval? get()=reps.takeUnless { ambiguousReps }?.let { NumericInterval.parse(it,BigDecimal.ONE,BigDecimal("1000")) }
     val kgRange:NumericInterval? get()=kg.takeUnless { ambiguousKg }?.let { NumericInterval.parse(it,BigDecimal.ZERO,BigDecimal("10000")) }
     val rpeRange:NumericInterval? get()=rpe.takeUnless { ambiguousRpe }?.let { NumericInterval.parse(it,BigDecimal.ONE,BigDecimal.TEN) }
@@ -25,7 +26,10 @@ data class PlanExercise(
     val name:String,val row:Int,val count:Int,val layout:Layout,val sets:List<PlanSet>,
     val raw:String="",val countMismatch:Boolean=false,val notes:String="",val warmup:Boolean=false,
     val prescriptionText:String=""
-)
+) {
+    val sharedWeight:BigDecimal? get()=if(layout==Layout.GROUPED && sets.all { it.measurement==null && it.actual==null }) PlanParser.decimal(raw) else null
+    val completionMarker:Boolean get()=raw.trim().lowercase(Locale.ROOT) in setOf("done","erledigt") || sets.any { it.measurement?.completionMarker==true }
+}
 data class PlannedDay(
     val day:DayPreview,val week:WeekPreview,val exercises:List<PlanExercise>,
     val previous:List<PlanExercise> = emptyList()
@@ -79,8 +83,7 @@ object PlanParser {
 
     /** Scalar shared weight is retained as raw source, not a completed set or parse failure. */
     fun sharedWeightOnly(e:PlanExercise):Boolean =
-        e.layout==Layout.GROUPED && e.raw.isNotBlank() &&
-            decimal(e.raw)?.signum()?.let { it>=0 }==true && e.sets.all { it.actual==null }
+        e.sharedWeight!=null
 
     fun day(grid:Grid,day:DayPreview,week:WeekPreview,red:Set<Pair<Int,Int>> = emptySet(),
             historical:Map<Pair<Int,Int>,String> = emptyMap()):PlannedDay {

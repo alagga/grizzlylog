@@ -96,10 +96,10 @@ object LegacyPlanReader {
                 PlanSet(index+1,displayRow,prescribedReps,
                     g.cell(displayRow,c+3),g.cell(displayRow,c+6),raw,measurement?.actual,
                     (displayRow to c+2) in red || (displayRow to c+4) in red,g.cell(displayRow,c+7),
-                    ambiguousReps=g.ambiguousDate(displayRow,c+4),
+                    ambiguousReps=g.ambiguousDate(row,c+1),
                     importDetail=if(weightRow!=null && weightRow!=sr) weight else "",
                     ambiguousKg=g.ambiguousDate(displayRow,c+3),ambiguousRpe=g.ambiguousDate(displayRow,c+6),
-                    identityAmbiguousReps=(displayRow to c+4) in g.dateCells,measurement=measurement)
+                    identityAmbiguousReps=(row to c+1) in g.dateCells,measurement=measurement)
             }
             PlanExercise(name,row,count,if(physical.size>1) Layout.INDIVIDUAL else Layout.GROUPED,sets,
                 prescriptionText=rawSchema.takeIf { it.isNotBlank() && prescribedCount==null }.orEmpty(),

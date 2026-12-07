@@ -131,7 +131,7 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                         else if(e.count>0) Text(stringResource(R.string.set_count,e.count),style=MaterialTheme.typography.labelMedium)
                         if(e.prescriptionText.isNotBlank()) Text(stringResource(R.string.source_prescription,e.prescriptionText),style=MaterialTheme.typography.bodyMedium)
                         for(s in e.sets) {
-                            Text(stringResource(R.string.set_number,s.index)+" · "+stringResource(R.string.targets,s.reps.ifBlank{"—"},s.kg.ifBlank{"—"},s.rpe.ifBlank{"—"}),style=MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.set_number,s.index)+" · "+stringResource(if(s.durationSeconds!=null) R.string.targets_duration else R.string.targets,s.reps.ifBlank{"—"},s.kg.ifBlank{"—"},s.rpe.ifBlank{"—"}),style=MaterialTheme.typography.bodySmall)
                             val source=s.measurement
                             val actual=s.actual
                             if(source!=null) Text(stringResource(R.string.from_sheet)+": "+source.display(),style=MaterialTheme.typography.bodySmall)
@@ -139,7 +139,10 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                             else if(s.rawActual.isNotBlank()) Text(s.rawActual,style=MaterialTheme.typography.bodySmall)
                         }
                         (listOf(e.notes)+e.sets.map { it.notes }).filter { it.isNotBlank() }.distinct().forEach { Text(it,style=MaterialTheme.typography.bodySmall) }
-                        if(e.raw.isNotBlank()) Text(stringResource(R.string.raw_entry,e.raw),style=MaterialTheme.typography.bodySmall)
+                        val shared=e.sharedWeight
+                        if(shared!=null) Text(stringResource(R.string.source_shared_weight,e.raw),style=MaterialTheme.typography.bodySmall)
+                        else if(e.completionMarker) Text(stringResource(R.string.source_done_marker),style=MaterialTheme.typography.bodySmall)
+                        else if(e.raw.isNotBlank()) Text(stringResource(R.string.raw_entry,e.raw),style=MaterialTheme.typography.bodySmall)
                     }
                 }
             }

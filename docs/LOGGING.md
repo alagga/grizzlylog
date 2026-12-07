@@ -14,3 +14,5 @@ Build 22: archive_chunk_count/loaded count+ordinal, archive_grid_ready/projectio
 Build 23: archive_missing_actual_weights counts legacy raw sets with absent weight and present reps/RPE, a subset of raw entries, no inferred weight. Existing HTTP failure code 429 stays numeric; no raw exception contents. Regex validation reused.
 
 Build 24: additional aggregate counts for released/hidden/unreleased day-weeks, missing exercise anchors, measured integer actual sets, partial/fractional measurements, RPE ranges, text prescriptions and recorded Session RPE values. import_missing_exercise_cell uses the existing 1-based numeric coordinate budget. No actual values, names or private source data logged.
+
+Build 24 follow-up: timed_load_observations and ambiguous_source_dates counts, legacy actual date coordinates separate from target schema/weight/RPE ambiguity. No raw text logged.

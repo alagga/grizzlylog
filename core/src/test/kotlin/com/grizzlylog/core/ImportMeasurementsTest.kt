@@ -71,4 +71,23 @@ class ImportMeasurementsTest {
         assertEquals(ExerciseNames.historyKey("A1) Kniebeuge"),ExerciseNames.historyKey("B1) Squat"))
         assertNotEquals(ExerciseNames.historyKey("A1) Kniebeuge WK Stil"),ExerciseNames.historyKey("Kniebeuge"))
     }
+    @Test fun timedLoadDoesNotBecomeRepetitionsOrPerformedDuration() {
+        val a=ImportMeasurements.grouped("160 160 164 168","30 Sek",4)!!
+        assertEquals(listOf("160","160","164","168"),a.map { it?.kg?.toPlainString() })
+        assertTrue(a.all { it?.durationLoad==true && it?.reps==null && it?.actual==null })
+        val b=ImportMeasurements.grouped("158@8,5 138@8 120@7,5 120@7,5","45 Sek",4)!!
+        assertEquals("158",b[0]?.kg?.toPlainString());assertEquals("8.5",b[0]?.rpe?.toPlainString())
+        assertNull(b[0]?.reps);assertNull(b[0]?.actual)
+        assertNull(ImportMeasurements.grouped("180","30 Sek",4))
+        assertEquals("45",ImportMeasurements.durationSeconds("45 Sek")?.toPlainString())
+    }
+    @Test fun mixedDelimitersAndTerminalAnnotation() {
+        val a=ImportMeasurements.grouped("12x50@8 10@8; 9@9","8-12",3)!!
+        assertEquals(listOf(12,10,9),a.map { it?.actual?.reps })
+        val b=ImportMeasurements.grouped("7x80@7 (other setup) 10x60@7 - usual setup","8-12",2)!!
+        assertEquals(7,b[0]?.actual?.reps);assertEquals(10,b[1]?.actual?.reps)
+        assertFalse(b[0]!!.recordEligible);assertFalse(b[1]!!.recordEligible)
+        assertEquals("- usual setup",b[1]?.annotation)
+        assertTrue(ImportMeasurements.legacy("","Done","")!!.completionMarker)
+    }
 }
