@@ -3,6 +3,7 @@ package com.grizzlylog.app
 import com.grizzlylog.core.Grid
 import com.grizzlylog.core.MergeRegion
 import com.grizzlylog.core.ExerciseLinks
+import com.grizzlylog.core.PlanParser
 import org.json.JSONObject
 import org.json.JSONArray
 import java.net.HttpURLConnection
@@ -48,12 +49,13 @@ class SheetsReader(private val token: String) {
     }.map { it+offset }.toSet()
     fun grid(id: String, tab: SheetTab): ImportedGrid {
         val range="'"+tab.name.replace("'","''")+"'"
-        val fields="sheets(properties(sheetId),merges(startRowIndex,endRowIndex,startColumnIndex,endColumnIndex),data(startRow,startColumn,rowData(values(formattedValue,hyperlink,textFormatRuns(format(link)),effectiveFormat(numberFormat(type),textFormat(foregroundColor,foregroundColorStyle,link)),userEnteredFormat(textFormat(foregroundColor,foregroundColorStyle,link)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
+        val fields="sheets(properties(sheetId),merges(startRowIndex,endRowIndex,startColumnIndex,endColumnIndex),data(startRow,startColumn,rowData(values(formattedValue,effectiveValue(numberValue,stringValue),hyperlink,textFormatRuns(format(link)),effectiveFormat(numberFormat(type),textFormat(foregroundColor,foregroundColorStyle,link)),userEnteredFormat(textFormat(foregroundColor,foregroundColorStyle,link)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
         val sheet=get(id,mapOf("ranges" to range,"fields" to fields)).getJSONArray("sheets").getJSONObject(0)
         check(sheet.getJSONObject("properties").getInt("sheetId")==tab.id)
         val data=sheet.optJSONArray("data") ?: return ImportedGrid(Grid(emptyList()),emptySet())
         val rows=mutableListOf<MutableList<String>>()
         val dates=mutableSetOf<Pair<Int,Int>>()
+        val confirmedNonDates=mutableSetOf<Pair<Int,Int>>()
         val m=sheet.optJSONArray("merges")
         val merges=(0 until (m?.length() ?: 0)).mapNotNull { i -> m?.optJSONObject(i)?.let { MergeRegion(it.optInt("startRowIndex"),it.optInt("endRowIndex"),it.optInt("startColumnIndex"),it.optInt("endColumnIndex")) } }
         val red=mutableSetOf<Pair<Int,Int>>()
@@ -70,7 +72,18 @@ class SheetsReader(private val token: String) {
                     val cell=cells.optJSONObject(col) ?: continue
                     while(target.size<=sc+col) target.add("")
                     target[sc+col]=cell.optString("formattedValue","")
-                    if(cell.optJSONObject("effectiveFormat")?.optJSONObject("numberFormat")?.optString("type") in setOf("DATE","DATE_TIME","TIME")) dates.add((sr+r) to (sc+col))
+                    if(cell.optJSONObject("effectiveFormat")?.optJSONObject("numberFormat")?.optString("type") in setOf("DATE","DATE_TIME","TIME")) {
+                        val pos=(sr+r) to (sc+col)
+                        dates.add(pos)
+                        val shown=target[sc+col]
+                        val effective=cell.optJSONObject("effectiveValue")
+                        val displayed=PlanParser.decimal(shown)
+                        val numeric=effective?.opt("numberValue")?.toString()?.toBigDecimalOrNull()
+                        // Verify a literal rendered number, not an actual date serial displayed as a day/month.
+                        if((effective?.has("stringValue")==true && effective.optString("stringValue")==shown) ||
+                            (displayed!=null && numeric!=null && numeric.compareTo(displayed)==0 &&
+                                numeric.abs()<=java.math.BigDecimal("10000"))) confirmedNonDates.add(pos)
+                    }
                     val candidates=mutableListOf(cell.optString("hyperlink"))
                     for (format in listOf("effectiveFormat","userEnteredFormat")) candidates.add(cell.optJSONObject(format)?.optJSONObject("textFormat")?.optJSONObject("link")?.optString("uri").orEmpty())
                     val runs=cell.optJSONArray("textFormatRuns")
@@ -81,6 +94,6 @@ class SheetsReader(private val token: String) {
                 }
             }
         }
-        return ImportedGrid(Grid(rows,hiddenRows,hiddenCols,merges,dates),red,links)
+        return ImportedGrid(Grid(rows,hiddenRows,hiddenCols,merges,dates,confirmedNonDates),red,links)
     }
 }

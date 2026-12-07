@@ -17,30 +17,36 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
             return PlanProjection(discovery,days)
         }
     }
+    fun unparsedCount():Int = days.sumOf { (_,p)->p.exercises.sumOf { e->
+        (if(e.raw.isNotBlank() && !PlanParser.sharedWeightOnly(e)) 1 else 0)+e.sets.count { it.rawActual.isNotBlank() && it.actual==null }
+    } }
     fun log(diagnostics:Diagnostics,ordinal:Int?=null) {
         fun count(code:String,n:Int) { if(ordinal==null) diagnostics.event(code,n) else diagnostics.event("archive_"+code,n,ordinal) }
         val plans=days.map { it.second }
         count("parsed_exercises",plans.sumOf { it.exercises.size })
         count("parsed_set_rows",plans.sumOf { p->p.exercises.sumOf { it.sets.size } })
         count("count_mismatch_exercises",plans.sumOf { p->p.exercises.count { it.countMismatch } })
-        count("unparsed_entries",plans.sumOf { p->p.exercises.count { it.raw.isNotBlank() }+p.exercises.sumOf { e->e.sets.count { it.rawActual.isNotBlank() && it.actual==null } } })
+        count("unparsed_entries",unparsedCount())
+        count("shared_weight_only",plans.sumOf { p->p.exercises.count(PlanParser::sharedWeightOnly) })
+        count("partial_group_entries",plans.sumOf { p->p.exercises.count { it.raw.isNotBlank() && it.sets.any { s->s.actual!=null } } })
         count("parsed_days",discovery.days.size)
         count("discovery_warnings",discovery.warnings.size)
         count("unrecognized_week_groups",discovery.days.sumOf { day->day.weeks.count { it.publication==Publication.NEEDS_REVIEW } })
         // 1-based numeric row/column coordinates only, no cell contents, names or spreadsheet IDs.
         var budget=100
+        val emitted=mutableSetOf<Triple<String,Int,Int>>()
         fun issue(code:String,row:Int,col:Int) {
-            if(budget>0) { diagnostics.event(code,row+1,col+1,ordinal);budget-- }
+            if(budget>0 && emitted.add(Triple(code,row,col))) { diagnostics.event(code,row+1,col+1,ordinal);budget-- }
         }
         for(p in plans) for(e in p.exercises) {
             val c=p.week.startColumn
             if(e.countMismatch) issue("import_count_mismatch_cell",e.row,c+(if(p.week.legacy) 1 else 0))
-            if(e.raw.isNotBlank()) issue("import_unparsed_cell",e.row,c+(if(p.week.legacy) 1 else 2))
+            if(e.raw.isNotBlank() && !PlanParser.sharedWeightOnly(e)) issue("import_unparsed_cell",e.row,c+(if(p.week.legacy) 1 else 2))
             for(s in e.sets) {
                 if(s.rawActual.isNotBlank() && s.actual==null) issue("import_unparsed_cell",s.row,c+2)
-                if(s.ambiguousReps) issue("import_ambiguous_reps_cell",s.row,c+(if(p.week.legacy) 4 else 1))
+                if(s.ambiguousReps && s.reps.isNotBlank() && !PlanParser.isRange(s.reps)) issue("import_ambiguous_reps_cell",s.row,c+(if(p.week.legacy) 4 else 1))
                 if(s.ambiguousKg) issue("import_ambiguous_kg_cell",s.row,c+3)
-                if(s.ambiguousRpe) issue("import_ambiguous_rpe_cell",s.row,c+(if(p.week.legacy) 6 else 4))
+                if(s.ambiguousRpe && s.rpe.isNotBlank() && !PlanParser.isRange(s.rpe)) issue("import_ambiguous_rpe_cell",s.row,c+(if(p.week.legacy) 6 else 4))
             }
         }
     }

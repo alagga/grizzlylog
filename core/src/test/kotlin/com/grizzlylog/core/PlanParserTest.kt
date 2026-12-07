@@ -48,4 +48,41 @@ class PlanParserTest {
         val expected=java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
         assertEquals(expected,PlanParser.digest(raw))
     }
+    @Test fun uncertainAndFractionalGroupsPreserveFollowingSet() {
+        val a=PlanParser.groupedSlots("12x50@9/8 10@8","8-12",2)!!
+        assertEquals(12,a[0]?.reps)
+        assertNull(a[0]?.rpe)
+        assertEquals(10,a[1]?.reps)
+        assertEquals("50",a[1]?.kg?.toPlainString())
+        val b=PlanParser.groupedSlots("10,5x40@9 9@8","8-12",2)!!
+        assertNull(b[0])
+        assertEquals(9,b[1]?.reps)
+        assertEquals("40",b[1]?.kg?.toPlainString())
+        val c=PlanParser.groupedSlots("40","12@8/7 10@8",2)!!
+        assertNull(c[0]?.rpe)
+        assertEquals(10,c[1]?.reps)
+        assertNull(PlanParser.groupedSlots("10@8 9@8","8-12",2))
+        val d=PlanParser.groupedSlots("12x50@8;bad;9@8","8-12",3)!!
+        assertNull(d[1])
+        assertNull(d[2])
+    }
+    @Test fun formattedDateMetadataDoesNotDetachExistingPlan() {
+        val rows=MutableList(4){MutableList(9){""}}
+        rows[0][1]="Order";rows[0][2]="Monday";rows[0][3]="Woche 1"
+        rows[1][1]="Nr";rows[1][2]="Übung"
+        listOf("Sätze","Wdh","Ist-Kg","Ziel-Kg","RPE","Notizen").forEachIndexed { i,v -> rows[1][3+i]=v }
+        rows[2][2]="Row";rows[2][3]="2";rows[2][4]="8";rows[2][7]="7,5"
+        val old=Grid(rows,dateCells=setOf(2 to 4,2 to 7,3 to 7))
+        val verified=old.copy(confirmedNonDateCells=setOf(2 to 4,2 to 7))
+        fun plan(g:Grid):PlannedDay {
+            val d=GridDiscovery.discover(g).days.single()
+            return PlanParser.day(g,d,d.weeks.single())
+        }
+        assertEquals(plan(old).fingerprint,plan(verified).fingerprint)
+        assertEquals(8,plan(verified).exercises.single().sets.first().target.reps)
+        assertEquals("7.5",plan(verified).exercises.single().sets.first().target.rpe?.toPlainString())
+        assertFalse(old.ambiguousDate(3,7))
+        assertTrue(old.ambiguousDate(2,7))
+        assertTrue(PlanParser.isRange("6-10"))
+    }
 }

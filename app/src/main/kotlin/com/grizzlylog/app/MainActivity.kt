@@ -271,7 +271,6 @@ class MainActivity : ComponentActivity() {
     private var archiveJob:java.util.concurrent.Future<*>?=null
     private var fullArchiveRequested=false
     private var archiveJobNetwork=false
-    private var archiveJobTab:Int?=null
     private var archiveJobTabs:List<SheetTab> = emptyList()
     private var selectedFetchedAt=0L
 
@@ -284,7 +283,7 @@ class MainActivity : ComponentActivity() {
         val retained=(if(archiveState.sheet==sheet) archiveState.blocks.filter { (id,b)->blocks.any { it.id==id && it==b.tab } } else emptyMap()).toMutableMap()
         if(activeSnapshot!=null) retained[activeSnapshot.tab.id]=activeSnapshot
         if(!force && archiveState.sheet==sheet && archiveState.syncing && archiveJob?.isDone==false &&
-            archiveJobTab==active?.id && archiveJobTabs==blocks && (accessToken==null || archiveJobNetwork)) {
+            archiveJobTabs==blocks && (accessToken==null || archiveJobNetwork)) {
             archiveState=archiveState.copy(blocks=retained)
             return
         }
@@ -297,9 +296,10 @@ class MainActivity : ComponentActivity() {
         val generation=++archiveEpoch
         archiveGeneration=generation
         archiveJob?.cancel(true)
-        archiveJobNetwork=accessToken!=null;archiveJobTab=active?.id;archiveJobTabs=blocks
+        archiveJobNetwork=accessToken!=null;archiveJobTabs=blocks
         archiveState=ArchiveState(sheet,retained,emptySet(),blocks.size,true)
         archiveJob=archiveExecutor.submit {
+            diagnostics.event("archive_sync_started",blocks.size)
             fun cancelled()=Thread.currentThread().isInterrupted || archiveGeneration!=generation
             val results=retained.toMutableMap()
             val failed=mutableSetOf<Int>()
@@ -361,12 +361,15 @@ class MainActivity : ComponentActivity() {
                     }
                     publish(true)
                 }
-            } finally { if(!cancelled()) publish(false) }
+            } finally {
+                if(!cancelled()) { diagnostics.event("archive_sync_finished",results.size);publish(false) }
+                else diagnostics.event("archive_sync_cancelled",results.size)
+            }
         }
     }
 
     private fun refreshArchive() {
-        if(busy || saving || workoutOpen || sessions.any { it.timing.running }) return
+        if(busy || saving || archiveState.syncing || workoutOpen || sessions.any { it.timing.running }) return
         fullArchiveRequested=true
         lastAttempt=0L
         refresh(interactive=true)
@@ -761,7 +764,7 @@ class MainActivity : ComponentActivity() {
                             DropdownMenu(expanded=planMenu,onDismissRequest={planMenu=false}) {
                                 if(screen==0 || screen==1) {
                                     DropdownMenuItem(text={Text(stringResource(R.string.refresh_plan))},onClick={planMenu=false;refresh(interactive=true)},enabled=link.isNotBlank()&&!busy&&!saving)
-                                    DropdownMenuItem(text={Text(stringResource(R.string.archive_refresh))},onClick={planMenu=false;refreshArchive()},enabled=link.isNotBlank()&&!busy&&!saving && running.isEmpty() && !workoutOpen)
+                                    DropdownMenuItem(text={Text(stringResource(R.string.archive_refresh))},onClick={planMenu=false;refreshArchive()},enabled=link.isNotBlank()&&!busy&&!saving && !archiveState.syncing && running.isEmpty() && !workoutOpen)
                                     DropdownMenuItem(text={Text(stringResource(R.string.plan_connection))},onClick={planMenu=false;editLink=link;connectionDialog=true},enabled=!busy)
                                     if(!nested) DropdownMenuItem(text={Text(stringResource(R.string.write_test_title))},onClick={planMenu=false;writeTestOpen=true},enabled=chosen!=null && !busy && !saving && running.isEmpty() && !workoutOpen)
                                     HorizontalDivider()

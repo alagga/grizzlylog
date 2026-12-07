@@ -14,8 +14,12 @@ object LegacyPlanReader {
     private fun header(g:Grid,r:Int,c:Int)=columns.indices.all { norm(g.cell(r,c+it))==columns[it] }
     private fun title(g:Grid,r:Int,c:Int)=day.matches(g.cell(r,c))
     private fun end(g:Grid,r:Int,c:Int)=(r+1 until g.rows.size).firstOrNull { title(g,it,c)||header(g,it,c) } ?: g.rows.size
+    private val exercisePrefix=Regex("^[A-Za-z]\\d+\\)")
+    private val qualifier=Regex("^(?:wk\\s*stil|wettkampfstil|(?:im|am|mit|ohne|auf|an|in)\\s+.+)$",RegexOption.IGNORE_CASE)
+    private fun continuation(g:Grid,row:Int,c:Int):Boolean = row>0 && row-1 !in g.hiddenRows &&
+        exercisePrefix.containsMatchIn(g.cell(row-1,c)) && qualifier.matches(g.cell(row,c)) && g.cell(row,c+1).isBlank()
     private fun anchors(g:Grid,r:Int,c:Int):List<Int> = (r+1 until end(g,r,c)).filter { i->
-        i !in g.hiddenRows && meaningful(g.cell(i,c)) && !title(g,i,c) &&
+        i !in g.hiddenRows && meaningful(g.cell(i,c)) && !title(g,i,c) && !continuation(g,i,c) &&
             (1..6).any { meaningful(g.cell(i,c+it)) }
     }
     fun discover(g:Grid):Discovery? {
@@ -57,9 +61,9 @@ object LegacyPlanReader {
         val c=w.startColumn
         val end=end(g,w.headerRow,c)
         // Any nonblank exercise-column cell is a boundary, including disabled placeholders.
-        val boundaries=(w.headerRow+1 until end).filter { g.cell(it,c).isNotBlank() }
+        val boundaries=(w.headerRow+1 until end).filter { g.cell(it,c).isNotBlank() && !continuation(g,it,c) }
         return w.visibleExerciseRows.mapNotNull { row->
-            val name=g.cell(row,c)
+            val name=g.cell(row,c)+if(row+1<end && row+1 !in g.hiddenRows && continuation(g,row+1,c)) " "+g.cell(row+1,c) else ""
             val rawSchema=g.cell(row,c+1)
             val match=schema.matchEntire(rawSchema)
             val prescribedCount=match?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..50 }
@@ -74,19 +78,28 @@ object LegacyPlanReader {
             val sets=(0 until size).map { index->
                 val sr=physical.getOrNull(index)
                 val displayRow=sr ?: row
-                val weight=sr?.let { g.cell(it,c+2) }.orEmpty()
+                // An explicitly merged weight is shared by its rows. Never infer from an ordinary blank.
+                val weightRow=sr?.let { r->
+                    if(g.cell(r,c+2).isNotBlank()) r else g.merges.singleOrNull { m->
+                        m.firstColumn==c+2 && m.lastColumn==c+3 && m.firstRow>=row && m.lastRow<=next &&
+                            m.firstRow !in g.hiddenRows && m.contains(r,c+2)
+                    }?.firstRow ?: r
+                }
+                val weight=weightRow?.let { g.cell(it,c+2) }.orEmpty()
                 val performedReps=sr?.let { g.cell(it,c+4) }.orEmpty()
                 val actualRpe=sr?.let { g.cell(it,c+5) }.orEmpty()
-                val kg=sr?.takeUnless { (it to c+2) in g.dateCells }?.let { PlanParser.decimal(weight) }?.takeIf { it.signum()>=0 }
-                val reps=sr?.takeUnless { (it to c+4) in g.dateCells }?.let { PlanParser.positiveInt(performedReps) }
-                val rpe=sr?.takeUnless { (it to c+5) in g.dateCells }?.let { PlanParser.decimal(actualRpe) }?.takeIf { it>=java.math.BigDecimal.ONE && it<=java.math.BigDecimal.TEN }
+                val kg=weightRow?.takeUnless { g.ambiguousDate(it,c+2) }?.let { PlanParser.decimal(weight) }?.takeIf { it.signum()>=0 }
+                val reps=sr?.takeUnless { g.ambiguousDate(it,c+4) }?.let { PlanParser.positiveInt(performedReps) }
+                val rpe=sr?.takeUnless { g.ambiguousDate(it,c+5) }?.let { PlanParser.decimal(actualRpe) }?.takeIf { it>=java.math.BigDecimal.ONE && it<=java.math.BigDecimal.TEN }
                 val a=if(kg!=null && reps!=null) Actual(reps,kg,rpe) else null
                 val raw=if(weight.isNotBlank() || actualRpe.isNotBlank()) listOf(performedReps,weight,actualRpe).joinToString(" | ") else ""
                 PlanSet(index+1,displayRow,prescribedReps.ifBlank { if(weight.isBlank()) performedReps else "" },
                     g.cell(displayRow,c+3),g.cell(displayRow,c+6),raw,a,
                     (displayRow to c+2) in red || (displayRow to c+4) in red,g.cell(displayRow,c+7),
-                    ambiguousReps=(displayRow to c+4) in g.dateCells,
-                    ambiguousKg=(displayRow to c+3) in g.dateCells,ambiguousRpe=(displayRow to c+6) in g.dateCells)
+                    ambiguousReps=g.ambiguousDate(displayRow,c+4),
+                    importDetail=if(weightRow!=null && weightRow!=sr) weight else "",
+                    ambiguousKg=g.ambiguousDate(displayRow,c+3),ambiguousRpe=g.ambiguousDate(displayRow,c+6),
+                    identityAmbiguousReps=(displayRow to c+4) in g.dateCells)
             }
             PlanExercise(name,row,count,if(physical.size>1) Layout.INDIVIDUAL else Layout.GROUPED,sets,
                 raw=rawSchema.takeIf { it.isNotBlank() && match==null }.orEmpty(),

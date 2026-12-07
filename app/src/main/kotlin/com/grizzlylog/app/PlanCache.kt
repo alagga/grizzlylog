@@ -18,7 +18,7 @@ class PlanCache(context:Context,path:String="last-plan-v1.json") {
             .put("rows",JSONArray(g.rows.map { JSONArray(it.dropLastWhile { v->v.isBlank() }) }))
             .put("hiddenRows",JSONArray(g.hiddenRows.toList())).put("hiddenColumns",JSONArray(g.hiddenColumns.toList()))
             .put("merges",JSONArray(g.merges.map { JSONArray(listOf(it.firstRow,it.lastRow,it.firstColumn,it.lastColumn)) }))
-            .put("dates",pairs(g.dateCells)).put("red",pairs(p.data.redCells))
+            .put("dates",pairs(g.dateCells)).put("confirmedNonDates",pairs(g.confirmedNonDateCells)).put("red",pairs(p.data.redCells))
             .put("links",JSONArray(p.data.links.map { (k,v)->JSONArray(listOf(k.first,k.second,JSONArray(v))) }))
             .put("names",JSONArray(p.names.map { (k,v)->JSONArray(listOf(k.first,k.second,v)) }))
         val out=file.startWrite()
@@ -28,12 +28,12 @@ class PlanCache(context:Context,path:String="last-plan-v1.json") {
     @Synchronized fun read():CachedPlan? {
         if(!file.baseFile.exists()) return null
         val o=JSONObject(file.readFully().toString(Charsets.UTF_8))
-        fun list(k:String)=o.getJSONArray(k).let { a->(0 until a.length()).map { a.get(it) } }
+        fun list(k:String)=(o.optJSONArray(k) ?: JSONArray()).let { a->(0 until a.length()).map { a.get(it) } }
         fun ints(k:String)=list(k).map { (it as Number).toInt() }.toSet()
         fun pairs(k:String)=list(k).map { it as JSONArray }.map { it.getInt(0) to it.getInt(1) }.toSet()
         fun tab(v:JSONObject)=SheetTab(v.getInt("id"),v.getString("name"))
         val grid=Grid(list("rows").map { (it as JSONArray).let { a->(0 until a.length()).map { a.getString(it) } } },
-            ints("hiddenRows"),ints("hiddenColumns"),list("merges").map { it as JSONArray }.map { MergeRegion(it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3)) },pairs("dates"))
+            ints("hiddenRows"),ints("hiddenColumns"),list("merges").map { it as JSONArray }.map { MergeRegion(it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3)) },pairs("dates"),pairs("confirmedNonDates"))
         val links=list("links").map { it as JSONArray }.associate { a->
             (a.getInt(0) to a.getInt(1)) to a.getJSONArray(2).let { x->(0 until x.length()).map { x.getString(it) } }.mapNotNull(ExerciseLinks::safe)
         }
