@@ -213,4 +213,16 @@
     <string name="suggested_values_label">Eingaben – noch nicht gespeichert</string>
     <string name="legacy_read_only">Historisches Layout · schreibgeschützt</string>
     <string name="refresh_deferred">Plan geprüft. Änderungen werden nach deinem Training geladen.</string>
+    <string name="offline_short">Offline</string>
+    <string name="write_test_title">Sheets-Schreibtest</string>
+    <string name="write_test_info">Vorschau: genau eine leere Ist-Wert-Zelle mit lokal gespeicherten Sätzen füllen. Vorhandene Zellwerte werden nicht überschrieben.</string>
+    <string name="write_test_no_candidates">Keine geeignete leere Ist-Wert-Zelle mit passenden gespeicherten Sätzen in diesem Block. Training abschließen oder abbrechen und zunächst einen Satz speichern. Bei gruppierten Übungen müssen alle Sätze erfasst sein.</string>
+    <string name="write_test_copy_link">Link zur verbundenen Testkopie</string>
+    <string name="write_test_confirm_copy">Ich bestätige, dass dies eine entbehrliche Testkopie und nicht der Originalplan ist.</string>
+    <string name="write_test_execute">Schreibtest ausführen</string>
+    <string name="write_test_auth_error">Schreibberechtigung nicht erteilt. Nichts geschrieben.</string>
+    <string name="write_test_verified">Schreibtest erfolgreich. Zellwert rückgelesen und bestätigt.</string>
+    <string name="write_test_conflict">Schreiben blockiert: Zelle oder Plan geändert oder nicht sicher beschreibbar.</string>
+    <string name="write_test_failed">Vorprüfung fehlgeschlagen. Kein Schreibvorgang gesendet.</string>
+    <string name="write_test_unconfirmed">Schreibergebnis nicht bestätigt. Prüfe die Testkopie vor einem erneuten Versuch.</string>
 </resources>

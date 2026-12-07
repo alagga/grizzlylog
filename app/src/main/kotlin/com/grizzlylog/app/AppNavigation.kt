@@ -18,12 +18,18 @@ enum class SettingsSection { ROOT, DIAGNOSTICS, BACKUP, DEVELOPER }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GrizzlyTopBar(title:String,onUp:(()->Unit)?=null,branded:Boolean=false,actions:@Composable RowScope.()->Unit={}) {
+fun GrizzlyTopBar(title:String,onUp:(()->Unit)?=null,branded:Boolean=false,blockName:String?=null,offline:Boolean=false,actions:@Composable RowScope.()->Unit={}) {
     TopAppBar(
         title={
             if(branded) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 Image(painterResource(R.drawable.ic_bear),null,Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)))
-                Text(stringResource(R.string.app_name),style=MaterialTheme.typography.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.app_name),style=MaterialTheme.typography.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    if(!blockName.isNullOrBlank()) Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text(blockName,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f,false))
+                        if(offline) Text(" · "+stringResource(R.string.offline_short),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.error,maxLines=1)
+                    }
+                }
             } else Text(title,maxLines=1,overflow=TextOverflow.Ellipsis)
         },
         navigationIcon={ if(onUp!=null) IconButton(onClick=onUp) {
