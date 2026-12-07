@@ -270,20 +270,34 @@ class MainActivity : ComponentActivity() {
     @Volatile private var archiveGeneration=0L
     private var archiveJob:java.util.concurrent.Future<*>?=null
     private var fullArchiveRequested=false
+    private var archiveJobNetwork=false
+    private var archiveJobTab:Int?=null
+    private var archiveJobTabs:List<SheetTab> = emptyList()
+    private var selectedFetchedAt=0L
 
     private fun loadArchive(sheet:String,available:List<SheetTab>,accessToken:String?,force:Boolean=false) {
         if(isDestroyed) return
         val blocks=catalog(available)
         val active=chosen
         val activeProjection=projection
-        val retained=if(archiveState.sheet==sheet) archiveState.blocks.filterKeys { id->blocks.any { it.id==id } } else emptyMap()
-        if(!force && archiveState.sheet==sheet && archiveState.syncing && archiveJob?.isDone==false) return
+        val activeSnapshot=if(active!=null && activeProjection!=null) ArchivedBlock(active,activeProjection,selectedFetchedAt) else null
+        val retained=(if(archiveState.sheet==sheet) archiveState.blocks.filter { (id,b)->blocks.any { it.id==id && it==b.tab } } else emptyMap()).toMutableMap()
+        if(activeSnapshot!=null) retained[activeSnapshot.tab.id]=activeSnapshot
+        if(!force && archiveState.sheet==sheet && archiveState.syncing && archiveJob?.isDone==false &&
+            archiveJobTab==active?.id && archiveJobTabs==blocks && (accessToken==null || archiveJobNetwork)) {
+            archiveState=archiveState.copy(blocks=retained)
+            return
+        }
         if(!force && accessToken!=null && archiveState.sheet==sheet && blocks.all { tab->
                 tab.id==active?.id || retained[tab.id]?.let { it.tab==tab && ArchiveRefresh.due(it.fetchedAt,System.currentTimeMillis()).not() }==true
-            }) return
+            }) {
+            archiveState=archiveState.copy(blocks=retained,total=blocks.size,syncing=false)
+            return
+        }
         val generation=++archiveEpoch
         archiveGeneration=generation
         archiveJob?.cancel(true)
+        archiveJobNetwork=accessToken!=null;archiveJobTab=active?.id;archiveJobTabs=blocks
         archiveState=ArchiveState(sheet,retained,emptySet(),blocks.size,true)
         archiveJob=archiveExecutor.submit {
             fun cancelled()=Thread.currentThread().isInterrupted || archiveGeneration!=generation
@@ -291,13 +305,22 @@ class MainActivity : ComponentActivity() {
             val failed=mutableSetOf<Int>()
             fun publish(syncing:Boolean) {
                 val snapshot=ArchiveState(sheet,results.toMap(),failed.toSet(),blocks.size,syncing)
-                runOnUiThread { if(!isDestroyed && archiveGeneration==generation && sheetId==sheet) archiveState=snapshot }
+                runOnUiThread {
+                    if(!isDestroyed && archiveGeneration==generation && sheetId==sheet) {
+                        val currentTab=chosen;val currentProjection=projection
+                        val merged=snapshot.blocks.toMutableMap()
+                        if(currentTab!=null && currentProjection!=null && blocks.any { it==currentTab }) {
+                            merged[currentTab.id]=ArchivedBlock(currentTab,currentProjection,selectedFetchedAt)
+                        }
+                        archiveState=snapshot.copy(blocks=merged)
+                    }
+                }
             }
             try {
                 for(tab in blocks) {
                     if(cancelled()) return@submit
                     if(tab.id==active?.id && activeProjection!=null) {
-                        results[tab.id]=ArchivedBlock(tab,activeProjection,System.currentTimeMillis())
+                        results[tab.id]=ArchivedBlock(tab,activeProjection,activeSnapshot?.fetchedAt ?: 0L)
                         continue
                     }
                     val cached=archive.read(sheet,tab)
@@ -314,10 +337,8 @@ class MainActivity : ComponentActivity() {
                     val ordinal=index+1
                     val current=results[tab.id]
                     if(tab.id==active?.id && activeProjection!=null) {
-                        if(force) {
-                            diagnostics.event("archive_block_number",PlanSelection.number(tab.name) ?: 0,ordinal)
-                            activeProjection.log(diagnostics,ordinal)
-                        }
+                        diagnostics.event("archive_block_number",PlanSelection.number(tab.name) ?: 0,ordinal)
+                        activeProjection.log(diagnostics,ordinal)
                         continue
                     }
                     if(!force && current?.tab==tab && !ArchiveRefresh.due(current.fetchedAt,System.currentTimeMillis())) continue
@@ -345,6 +366,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshArchive() {
+        if(busy || saving || workoutOpen || sessions.any { it.timing.running }) return
         fullArchiveRequested=true
         lastAttempt=0L
         refresh(interactive=true)
@@ -400,7 +422,7 @@ class MainActivity : ComponentActivity() {
                 if(isDestroyed) return@runOnUiThread
                 saved.onSuccess { sessions=it }.onFailure { toast(R.string.local_save_error) }
                 if(cached!=null && (link.isBlank() || SpreadsheetLink.parse(link)==cached.sheet)) {
-                    sheetId=cached.sheet;chosen=cached.tab;tabs=cached.tabs;imported=cached.data;historicalNames=cached.names;projection=cachedPair?.second;offline=!online()
+                    sheetId=cached.sheet;chosen=cached.tab;tabs=cached.tabs;imported=cached.data;historicalNames=cached.names;projection=cachedPair?.second;selectedFetchedAt=cached.fetchedAt;offline=!online()
                     if(link.isBlank()) link="https://docs.google.com/spreadsheets/d/"+cached.sheet+"/edit"
                     newBlocks=getPreferences(MODE_PRIVATE).getStringSet(preferenceKey(cached.sheet,"unread"),emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
                     manualBlockId=getPreferences(MODE_PRIVATE).getString(preferenceKey(cached.sheet,"manual_block"),null)?.toIntOrNull()
@@ -501,10 +523,11 @@ class MainActivity : ComponentActivity() {
                 val grid=reader.grid(req.id,target)
                 if(!hadDeferred && req.target==null && req.url==previousLink && previousProjection!=null && grid==previousGrid && target==previousTab && result==baseline) {
                     if(req.interactive) previousProjection.log(diagnostics)
-                    if(archive.read(req.id,target)==null) cacheArchive(CachedPlan(req.id,target,result,grid,previousNames,fetchedAt))
+                    cacheArchive(CachedPlan(req.id,target,result,grid,previousNames,fetchedAt))
                     runOnUiThread {
                         if(isDestroyed) return@runOnUiThread
                         busy=false;offline=false;request=null;status=null
+                        selectedFetchedAt=fetchedAt
                         diagnostics.event("refresh_unchanged")
                         archiveAfterRefresh(req.id,result,value)
                     }
@@ -524,7 +547,7 @@ class MainActivity : ComponentActivity() {
                         selectedDay=null;trainingWeek=null;workoutOpen=false;workoutId=null;detailContext=null;workoutColumn=null
                     }
                     manualBlockId=if(req.target!=null) target.id else if(same) manual?.takeIf { id->blocks.any { it.id==id } } else null
-                    sheetId=req.id;link=req.url;tabs=result;chosen=target;historicalNames=names;imported=grid;projection=parsed
+                    sheetId=req.id;link=req.url;tabs=result;chosen=target;historicalNames=names;imported=grid;projection=parsed;selectedFetchedAt=fetchedAt
                     getPreferences(MODE_PRIVATE).edit().putString("sheet_link",link).putString(preferenceKey(req.id,"manual_block"),manualBlockId?.toString()).apply()
                     if(req.target!=null) { blockPicker=false }
                     busy=false;offline=false;request=null;status=null;deferredRefresh=false
@@ -555,11 +578,12 @@ class MainActivity : ComponentActivity() {
                 busy=false
                 if(sheetId!=sid) return@runOnUiThread
                 result.onSuccess { (p,parsed)->
-                    chosen=p.tab;imported=p.data;historicalNames=p.names;projection=parsed
+                    chosen=p.tab;imported=p.data;historicalNames=p.names;projection=parsed;selectedFetchedAt=p.fetchedAt
                     selectedDay=null;trainingWeek=null;detailContext=null;workoutColumn=null;workoutId=null;workoutOpen=false
                     manualBlockId=tab.id;blockPicker=false;offline=true;status=null
                     getPreferences(MODE_PRIVATE).edit().putString(preferenceKey(sid,"manual_block"),tab.id.toString()).apply()
                     diagnostics.event("archive_block_opened_offline")
+                    loadArchive(sid,tabs,null)
                 }.onFailure { toast(R.string.archive_not_cached) }
             }
         }
