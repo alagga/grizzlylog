@@ -40,4 +40,14 @@ class ExerciseComparisonTest {
         assertNotEquals(ExerciseNames.historyKey("Row"),ExerciseNames.historyKey("Row einarmig"))
         assertNotEquals(ExerciseNames.historyKey("Low Row"),ExerciseNames.historyKey("Low Row (Neu)"))
     }
+    @Test fun matchingBenchPauseIsExplanationNotNewVariant() {
+        val base="Bankdrücken 0-3-0"
+        assertEquals(ExerciseLabel(base,"3 Sek pausiert"),ExerciseNames.presentation("$base 3 Sek pausiert","3 Sek pausiert"))
+        assertEquals(ExerciseNames.historyKey(base),ExerciseNames.historyKey("$base 3 Sek pausiert"))
+        assertNotEquals(ExerciseNames.historyKey(base),ExerciseNames.historyKey("$base 2 Sek pausiert"))
+        assertNotEquals(ExerciseNames.historyKey(base),ExerciseNames.historyKey("Bankdrücken 3 Sek pausiert"))
+        assertNotEquals(ExerciseNames.historyKey(base),ExerciseNames.historyKey("Bankdrücken 3-0-0 3 Sek pausiert"))
+        assertNotEquals(ExerciseNames.historyKey(base),ExerciseNames.historyKey("$base 3 Sek am Knie pausiert"))
+        assertNotEquals(ExerciseNames.historyKey(base),ExerciseNames.historyKey("Bankdrücken eng 0-3-0 3 Sek pausiert"))
+    }
 }

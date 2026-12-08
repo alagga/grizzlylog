@@ -27,24 +27,28 @@ object ExerciseNames {
     private val competitionBases=setOf("bench press","squat","deadlift")
     private val spotoExplanation=Regex("(?:\\s*,\\s*|\\s+)(\\d+(?:[.,]\\d+)?)\\s*(?:Sek\\.?|Sekunden)\\s+knapp\\s+über\\s+der\\s+Brust\\s+pausiert[.!]?$",RegexOption.IGNORE_CASE)
     private val spotoTempo=Regex("^Spoto Press\\s+(?:Tempo\\s+)?(\\d+)-(\\d+)-(\\d+)$",RegexOption.IGNORE_CASE)
+    private val benchExplanation=Regex("(?:\\s*,\\s*|\\s+)(\\d+(?:[.,]\\d+)?)\\s*(?:Sek\\.?|Sekunden)\\s+pausiert[.!]?$",RegexOption.IGNORE_CASE)
+    private val benchTempo=Regex("^(?:Bankdrücken|Bench Press)\\s+(?:Tempo\\s+)?(\\d+)-(\\d+)-(\\d+)$",RegexOption.IGNORE_CASE)
     private val tempo=Regex("(?<![\\d-])\\d+(?:\\s*[-–]\\s*\\d+){2,3}(?![\\d-])")
     private val optionalInfo=Regex("\\s+(?:Unilateral,?\\s+wenn\\s+möglich|nach\\s+Wahl|\\(Neu\\))$",RegexOption.IGNORE_CASE)
     private val variantQualifier=Regex("^(?:.*\\b(?:Untergriff|Obergriff|Neutralgriff|Griff|Griffbreite|pausiert|einarmig|einbeinig|isometrisch|Iso|sitzend|vorgebeugt|bilateral)\\b.*|\\d+\\s*(?:Sek\\.?|Sekunden).*)$",RegexOption.IGNORE_CASE)
     private fun before(full:String,m:MatchResult)=full.substring(0,m.range.first).trimEnd(' ', ',')
     private fun redundantCompetition(full:String):MatchResult? =
         competition.find(full)?.takeIf { key(before(full,it)) in competitionBases }
-    private fun redundantSpoto(full:String):MatchResult? {
-        val explanation=spotoExplanation.find(full) ?: return null
-        val code=spotoTempo.matchEntire(before(full,explanation)) ?: return null
-        val seconds=explanation.groupValues[1].replace(',','.').toBigDecimalOrNull() ?: return null
-        return explanation.takeIf { seconds.compareTo(code.groupValues[2].toBigDecimal())==0 }
+    private fun matchingPause(full:String,explanation:Regex,tempoCode:Regex):MatchResult? {
+        val detail=explanation.find(full) ?: return null
+        val code=tempoCode.matchEntire(before(full,detail)) ?: return null
+        val seconds=detail.groupValues[1].replace(',','.').toBigDecimalOrNull() ?: return null
+        return detail.takeIf { seconds.compareTo(code.groupValues[2].toBigDecimal())==0 }
     }
+    private fun redundantPause(full:String):MatchResult? =
+        matchingPause(full,spotoExplanation,spotoTempo) ?: matchingPause(full,benchExplanation,benchTempo)
     fun presentation(raw:String,explicitSuffix:String=""):ExerciseLabel {
         val full=historicalDisplay(raw)
         // The entire name retains the tempo and meaningful variations (e.g. grip,
         // equipment, pause location or unilateral execution). A separate explanation
         // may be displayed below it without changing any source identity.
-        val known=competition.find(full) ?: spotoExplanation.find(full) ?: optionalInfo.find(full)
+        val known=competition.find(full) ?: redundantPause(full) ?: spotoExplanation.find(full) ?: optionalInfo.find(full)
         if(known!=null) {
             val title=before(full,known)
             val detail=known.value.trimStart(' ', ',')
@@ -62,7 +66,7 @@ object ExerciseNames {
      * in drafts, exact source matching or write preflight. Unknown variants stay separate. */
     fun historyKey(raw:String):String {
         val full=historicalDisplay(raw)
-        val redundant=redundantCompetition(full) ?: redundantSpoto(full)
+        val redundant=redundantCompetition(full) ?: redundantPause(full)
         return key(if(redundant!=null) before(full,redundant) else full)
     }
     fun sameExercise(a: String,b: String): Boolean = key(a).isNotBlank() && key(a)==key(b)
