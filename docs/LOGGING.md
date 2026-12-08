@@ -20,3 +20,5 @@ Build 24 follow-up: timed_load_observations and ambiguous_source_dates counts, l
 Unresolved_source_entries is a distinct count of raw-only or wholly unknown source observations; retained raw text or valid partial data is not automatically a decoding failure.
 
 Build 24 name audit: archive_qualifier_labels reports remaining standalone recognized historical technique labels, for review without leaking names.
+
+Build 25: review_pattern/review_structure/review_source aggregate numeric counts only. Raw finding text and location context shown in local review UI; explicit copy only, no automatic export to diagnostic logs.

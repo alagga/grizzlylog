@@ -76,3 +76,5 @@ Build 22: the archive progress label reflects actual cached blocks, missing coun
 Build 23: retry quota-limited reads rather than repeatedly exhaust quota, cached successes retained; UI localized singular/plural for missing or stale blocks and missing actual weights.
 
 Build 24: historical source observations (fractional reps, missing or signed weights and uncertain RPE) visible in exercise history without treating them as canonical completed sets or weight records. Text prescriptions with unspecified set count visible in historical day detail. Retain raw cell text and known fields; no changes to local write format or stored session identity.
+
+Build 25: local Import-Prüfung accessible from archive summary in Plan and History, filter categories/search block/week/exercise/cell, original source, expected pattern and check hint, explicit copy. No automatic changes or invented replacement values. Separate exercise title and technique subtitle in overview, day detail, workout and history; full identity remains variant-specific.

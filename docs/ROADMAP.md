@@ -18,3 +18,5 @@ See [BACKLOG.md](BACKLOG.md) for tracked feature requests with stable IDs and ac
 See [FEEDBACK.md](FEEDBACK.md). Separate training/feedback completion, required film snapshot, delayed editing, ordered individual share and reversible content-bound receipts. Global imported history and charting remain pending. Outbound synchronization must be event-driven after explicit local changes with connectivity/retry and safe cell preflight; currently read-only. No minute polling.
 
 GL-004 selectable light/dark/true-black theme and custom accent color: see [BACKLOG.md](BACKLOG.md), deferred.
+
+GL-005 import review and separate technique labels: build 25 candidate; see [BACKLOG.md](BACKLOG.md), device acceptance pending.
