@@ -62,7 +62,7 @@ fun ImportReviewDialog(state:ArchiveState,onClose:()->Unit) {
     val visible=remember(rows,category,query) {
         val terms=query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         rows.filter { x->(category==null || x.finding.kind.category==category) &&
-            terms.all { term->listOf(x.block,x.finding.week,x.finding.day,x.finding.exercise,x.finding.detail,x.finding.cell,x.finding.raw).any { it.contains(term,true) } } }
+            terms.all { term->listOf(x.block,x.finding.week,x.finding.day,x.finding.exercise,x.finding.detail,x.finding.cell,x.finding.raw,x.finding.cellValue.orEmpty()).any { it.contains(term,true) } } }
     }
     val clipboard=LocalClipboardManager.current
     Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
@@ -95,6 +95,10 @@ fun ImportReviewDialog(state:ArchiveState,onClose:()->Unit) {
                         val countText=if(f.expectedCount!=null && f.actualCount!=null) stringResource(R.string.count_mismatch,f.expectedCount,f.actualCount) else ""
                         val original=stringResource(R.string.review_original)
                         val expected=stringResource(R.string.review_expected)
+                        val source=f.cellValue ?: f.raw
+                        val shownSource=source.ifBlank { stringResource(R.string.review_blank) }
+                        val context=f.raw.takeIf { it.isNotBlank() && it!=source }.orEmpty()
+                        val contextLabel=stringResource(R.string.review_context)
                         OutlinedCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                 Text(location,style=MaterialTheme.typography.labelMedium)
@@ -103,15 +107,19 @@ fun ImportReviewDialog(state:ArchiveState,onClose:()->Unit) {
                                 if(setText.isNotBlank()) Text(setText,style=MaterialTheme.typography.labelSmall)
                                 Text(reason,color=if(f.kind.category==ReviewCategory.SOURCE) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.tertiary,style=MaterialTheme.typography.titleSmall)
                                 if(countText.isNotBlank()) Text(countText,style=MaterialTheme.typography.bodySmall)
-                                if(f.raw.isNotBlank()) {
+                                if(f.cellValue!=null || f.raw.isNotBlank()) {
                                     Text(original,style=MaterialTheme.typography.labelMedium)
-                                    SelectionContainer { Text(f.raw,style=MaterialTheme.typography.bodyMedium) }
+                                    SelectionContainer { Text(shownSource,style=MaterialTheme.typography.bodyMedium) }
+                                }
+                                if(context.isNotBlank()) {
+                                    Text(contextLabel,style=MaterialTheme.typography.labelMedium)
+                                    SelectionContainer { Text(context,style=MaterialTheme.typography.bodySmall) }
                                 }
                                 Text(expected,style=MaterialTheme.typography.labelMedium)
                                 Text(hint,style=MaterialTheme.typography.bodySmall)
                                 TextButton(onClick={
                                     clipboard.setText(AnnotatedString(listOf(location,f.exercise,f.detail,setText,reason,countText,
-                                        original+": "+f.raw,expected+": "+hint).filter { it.isNotBlank() }.joinToString("\n")))
+                                        original+": "+shownSource,if(context.isNotBlank()) contextLabel+": "+context else "",expected+": "+hint).filter { it.isNotBlank() }.joinToString("\n")))
                                 }) { Text(stringResource(R.string.review_copy)) }
                             }
                         }

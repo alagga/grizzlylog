@@ -10,6 +10,11 @@ class ImportReviewTest {
         assertEquals(ExerciseLabel("Bankdrücken","WK-Stil"),ExerciseNames.presentation("A1) Bankdrücken WK Stil"))
         assertEquals(ExerciseLabel("Row","mit engem Griff"),ExerciseNames.presentation("Row mit engem Griff","mit engem Griff"))
         assertEquals("Low Bar Kniebeuge",ExerciseNames.presentation("Low Bar Kniebeuge").title)
+        assertEquals(ExerciseLabel("Kreuzheben","pausiert am Knie"),ExerciseNames.presentation("Kreuzheben pausiert am Knie"))
+        assertEquals(ExerciseLabel("Bankdrücken","Tempo TnG 3-0-0"),ExerciseNames.presentation("Bankdrücken Tempo TnG 3-0-0"))
+        assertEquals(ExerciseLabel("Katana Extensions","einarmig"),ExerciseNames.presentation("Katana Extensions einarmig"))
+        assertEquals(ExerciseLabel("Latziehen","breit zur Brust"),ExerciseNames.presentation("Latziehen breit zur Brust"))
+        assertEquals(ExerciseLabel("Drop Jumps","(10 cm Höhe)"),ExerciseNames.presentation("Drop Jumps (10 cm Höhe)"))
         assertNotEquals(ExerciseNames.historyKey("Bankdrücken WK-Stil"),ExerciseNames.historyKey("Bankdrücken"))
         assertEquals(raw,PlanExercise(raw,2,1,Layout.GROUPED,emptyList()).name)
     }
@@ -40,5 +45,6 @@ class ImportReviewTest {
         val issue=ImportReview.collect(g,d,listOf(PlanParser.day(g,day,day.weeks.single()))).single()
         assertEquals(ReviewKind.MISSING_WEIGHT,issue.kind);assertEquals("C4",issue.cell)
         assertEquals("Row",issue.exercise);assertEquals(1,issue.set)
+        assertEquals("",issue.cellValue);assertTrue(issue.raw.contains("7,5"))
     }
 }

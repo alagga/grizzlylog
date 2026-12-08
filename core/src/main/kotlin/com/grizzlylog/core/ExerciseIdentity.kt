@@ -22,7 +22,7 @@ object ExerciseNames {
     fun historicalDisplay(raw:String):String=raw.trim().replace(orderPrefix,"")
         .replace(Regex("\\s+")," ").replace(wkStyle,"WK-Stil").replace(typoChoice,"nach Wahl").trim()
     // Presentation only; never use the title alone for identity or writes.
-    private val suffix=Regex("\\s+(?:WK-Stil|Wettkampfstil|\\d+(?:[.,]\\d+)?\\s*(?:Sek\\.?|Sekunden)\\s+.*pausiert|Unilateral,?\\s+wenn\\s+möglich|(?:im|am|mit|ohne|auf|an|in)\\s+(?:Untergriff|Obergriff|Neutralgriff|enger Griff|breiter Griff)|\\d+-\\d+-\\d+(?:-\\d+)?)(?=\\s|$)",RegexOption.IGNORE_CASE)
+    private val suffix=Regex("\\s+(?:WK-Stil|Wettkampfstil|\\d+(?:[.,]\\d+)?\\s*(?:Sek\\.?|Sekunden)\\s+.*pausiert|pausiert\\s+am\\s+Knie|Tempo\\s+TnG|Unilateral(?:,?\\s+wenn\\s+möglich)?|einarmig|einbeinig|breit\\s+zur\\s+Brust|eng|sitzend|vorgebeugt|isometrisch|Iso|nach\\s+Wahl|Medium\\s+Grip|(?:im|am|mit|ohne|auf|an|in)\\s+(?:Untergriff|Obergriff|Neutralgriff|enger Griff|breiter Griff)|\\d+-\\d+-\\d+(?:-\\d+)?|\\(\\d+\\s*cm\\s+Höhe\\)|\\(Neu\\))(?=\\s|$)",RegexOption.IGNORE_CASE)
     fun presentation(raw:String,explicitSuffix:String=""):ExerciseLabel {
         val full=historicalDisplay(raw)
         val explicit=historicalDisplay(explicitSuffix)

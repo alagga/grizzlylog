@@ -13,7 +13,7 @@ data class ImportFinding(
     val kind:ReviewKind,val week:String,val day:String,val row:Int?,val column:Int?,
     val exercise:String="",val detail:String="",val set:Int?=null,val raw:String="",
     val legacy:Boolean=false,val grouped:Boolean=false,val timed:Boolean=false,
-    val expectedCount:Int?=null,val actualCount:Int?=null
+    val expectedCount:Int?=null,val actualCount:Int?=null,val cellValue:String?=null
 ) {
     val cell:String get()=if(row!=null && column!=null) SheetWritePreview.a1(row,column) else ""
 }
@@ -29,14 +29,22 @@ object ImportReview {
             fun add(kind:ReviewKind,row:Int,col:Int,e:PlanExercise?=null,s:PlanSet?=null,raw:String=grid.cell(row,col),
                     expected:Int?=null,actual:Int?=null) {
                 out.add(ImportFinding(kind,w.label,p.day.title,row,col,e?.label?.title.orEmpty(),e?.label?.detail.orEmpty(),
-                    s?.index,raw,w.legacy,e?.layout==Layout.GROUPED,s?.durationSeconds!=null || e?.sets?.any { it.durationSeconds!=null }==true,expected,actual))
+                    s?.index,raw,w.legacy,e?.layout==Layout.GROUPED,s?.durationSeconds!=null || e?.sets?.any { it.durationSeconds!=null }==true,expected,actual,grid.cell(row,col)))
             }
-            for(row in w.visibleExerciseRows) if(p.exercises.none { it.row==row })
-                add(ReviewKind.MISSING_ANCHOR,row,c)
+            for(row in w.visibleExerciseRows) if(p.exercises.none { it.row==row }) {
+                val nameCol=if(w.legacy)c else (0 until grid.width).firstOrNull { grid.cell(p.day.headerRow,it).equals("Order",true) }?.plus(1)
+                val name=nameCol?.let { grid.cell(row,it) }.orEmpty()
+                val label=ExerciseNames.presentation(name)
+                out.add(ImportFinding(ReviewKind.MISSING_ANCHOR,w.label,p.day.title,row,c,label.title,label.detail,
+                    raw=grid.cell(row,c),legacy=w.legacy,cellValue=grid.cell(row,c)))
+            }
             for(e in p.exercises) {
                 val ac=c+2
                 if(e.countMismatch) add(ReviewKind.COUNT_MISMATCH,e.row,c+(if(w.legacy) 1 else 0),e,expected=e.count,actual=e.sets.size)
-                if(w.legacy && LegacyPlanReader.isTechniqueQualifier(e.name)) add(ReviewKind.ORPHAN_QUALIFIER,e.row,c,e)
+                if(LegacyPlanReader.isTechniqueQualifier(e.name)) {
+                    val nameCol=if(w.legacy)c else (0 until grid.width).firstOrNull { grid.cell(p.day.headerRow,it).equals("Order",true) }?.plus(1) ?: c
+                    add(ReviewKind.ORPHAN_QUALIFIER,e.row,nameCol,e)
+                }
                 if(e.raw.isNotBlank() && e.sharedWeight==null && !e.completionMarker && e.sets.none { it.measurement!=null }) {
                     val kind=if(grid.ambiguousDate(e.row,ac)) ReviewKind.DATE_VALUE else ReviewKind.UNKNOWN_PATTERN
                     add(kind,e.row,ac,e,raw=e.raw)

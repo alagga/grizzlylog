@@ -287,4 +287,6 @@
     <string name="review_hint_weight">Check the original actual weight. A blank unmerged weight is not automatically inherited from the preceding set.</string>
     <string name="review_hint_reps">Check performed reps. Do not fill missing values from an unrelated set or timed prescription.</string>
     <string name="review_hint_ambiguous">Check the original notation. Preserve known parts; do not guess an exact value from an ambiguous one.</string>
+    <string name="review_blank">(empty cell)</string>
+    <string name="review_context">Affected set / source context</string>
 </resources>

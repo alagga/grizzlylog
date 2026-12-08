@@ -287,4 +287,6 @@
     <string name="review_hint_weight">Originalgewicht prüfen. Ein leeres, nicht verbundenes Gewichtsfeld wird nicht automatisch vom vorigen Satz übernommen.</string>
     <string name="review_hint_reps">Ausgeführte Wiederholungen prüfen. Fehlende Werte nicht aus einem anderen Satz oder einer Zeitvorgabe ableiten.</string>
     <string name="review_hint_ambiguous">Originalschreibweise prüfen. Bekannte Teile erhalten; aus mehrdeutigen Angaben keinen exakten Wert erraten.</string>
+    <string name="review_blank">(leere Zelle)</string>
+    <string name="review_context">Betroffener Satz / Quellenkontext</string>
 </resources>
