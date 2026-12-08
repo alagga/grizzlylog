@@ -74,7 +74,8 @@ object LegacyPlanReader {
         // Any nonblank exercise-column cell is a boundary, including disabled placeholders.
         val boundaries=boundaries(g,w.headerRow,c,end)
         return w.visibleExerciseRows.mapNotNull { row->
-            val sourceName=g.cell(row,c)+if(row+1<end && row+1 !in g.hiddenRows && continuation(g,row+1,c)) " "+g.cell(row+1,c) else ""
+            val technique=if(row+1<end && row+1 !in g.hiddenRows && continuation(g,row+1,c)) g.cell(row+1,c) else ""
+            val sourceName=listOf(g.cell(row,c),technique).filter { it.isNotBlank() }.joinToString(" ")
             val name=ExerciseNames.historicalDisplay(sourceName)
             val rawSchema=g.cell(row,c+1)
             val match=schema.matchEntire(rawSchema)
@@ -115,7 +116,7 @@ object LegacyPlanReader {
             }
             PlanExercise(name,row,count,if(physical.size>1) Layout.INDIVIDUAL else Layout.GROUPED,sets,
                 prescriptionText=rawSchema.takeIf { it.isNotBlank() && prescribedCount==null }.orEmpty(),
-                countMismatch=physical.size>count,notes=g.cell(row,c+7))
+                countMismatch=physical.size>count,notes=g.cell(row,c+7),techniqueSuffix=technique)
         }
     }
 }

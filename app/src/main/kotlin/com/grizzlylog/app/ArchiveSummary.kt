@@ -13,10 +13,16 @@ import com.grizzlylog.core.*
 fun ArchiveSummary(state:ArchiveState,selected:Int?) {
     if(state.total==0) return
     var expanded by remember(state.sheet) { mutableStateOf(false) }
+    var reviewOpen by remember(state.sheet) { mutableStateOf(false) }
+    val reviewCount=remember(state.blocks) { state.blocks.values.sumOf { it.projection.review.size } }
+    if(reviewOpen) ImportReviewDialog(state) { reviewOpen=false }
     val count=state.blocks.size.coerceAtMost(state.total)
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {
         TextButton(onClick={expanded=!expanded},contentPadding=PaddingValues(horizontal=0.dp,vertical=4.dp)) {
             Text(stringResource(R.string.archive_progress,count,state.total))
+        }
+        TextButton(onClick={reviewOpen=true},contentPadding=PaddingValues(horizontal=0.dp,vertical=4.dp)) {
+            Text(stringResource(R.string.review_open,reviewCount))
         }
         if(state.syncing) Text(stringResource(R.string.archive_syncing),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(!state.syncing && count<state.total) Text(pluralStringResource(R.plurals.archive_incomplete,state.total-count,state.total-count),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.tertiary)

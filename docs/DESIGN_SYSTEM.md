@@ -35,3 +35,5 @@ Build 18: branded root title column shows GrizzlyLog above selected block, inlin
 Build 19: root pull-to-refresh uses the native Material gesture and shared state, translating the list in the graphics layer (80dp at threshold, bounded overshoot) to reveal the indicator above content. No custom fling velocity. Keep standard nested scroll and no refresh in the editor.
 
 Build 23: same pull gesture and revealed indicator, offset applied during placement instead of constant full-screen graphics layer; lazy row content types, immutable day projections and cached overview calculations. Actual device frame rate still needs verification.
+
+Build 25: exercise name header with secondary technique detail, history variant cards remain separate. Import review full-screen dialog, searchable categorized lazy list, source/expected pattern and copy action. No change to pull-to-refresh behavior.

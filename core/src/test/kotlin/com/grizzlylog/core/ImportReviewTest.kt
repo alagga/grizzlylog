@@ -1,0 +1,50 @@
+package com.grizzlylog.core
+import kotlin.test.*
+
+class ImportReviewTest {
+    @Test fun labelIsPresentationOnly() {
+        val raw="Spoto Press 0-2-0 2 Sek knapp über der Brust pausiert"
+        val label=ExerciseNames.presentation(raw)
+        assertEquals("Spoto Press",label.title)
+        assertEquals("0-2-0 2 Sek knapp über der Brust pausiert",label.detail)
+        assertEquals(ExerciseLabel("Bankdrücken","WK-Stil"),ExerciseNames.presentation("A1) Bankdrücken WK Stil"))
+        assertEquals(ExerciseLabel("Row","mit engem Griff"),ExerciseNames.presentation("Row mit engem Griff","mit engem Griff"))
+        assertEquals("Low Bar Kniebeuge",ExerciseNames.presentation("Low Bar Kniebeuge").title)
+        assertEquals(ExerciseLabel("Kreuzheben","pausiert am Knie"),ExerciseNames.presentation("Kreuzheben pausiert am Knie"))
+        assertEquals(ExerciseLabel("Bankdrücken","Tempo TnG 3-0-0"),ExerciseNames.presentation("Bankdrücken Tempo TnG 3-0-0"))
+        assertEquals(ExerciseLabel("Katana Extensions","einarmig"),ExerciseNames.presentation("Katana Extensions einarmig"))
+        assertEquals(ExerciseLabel("Latziehen","breit zur Brust"),ExerciseNames.presentation("Latziehen breit zur Brust"))
+        assertEquals(ExerciseLabel("Drop Jumps","(10 cm Höhe)"),ExerciseNames.presentation("Drop Jumps (10 cm Höhe)"))
+        assertNotEquals(ExerciseNames.historyKey("Bankdrücken WK-Stil"),ExerciseNames.historyKey("Bankdrücken"))
+        assertEquals(raw,PlanExercise(raw,2,1,Layout.GROUPED,emptyList()).name)
+    }
+    @Test fun separatesPatternsCountsAndSourceWithoutFlaggingValidFractionsOrRanges() {
+        val rows=MutableList(8){MutableList(9){""}}
+        rows[0][1]="Order";rows[0][2]="Monday";rows[0][3]="Woche 1"
+        rows[1][1]="Nr";rows[1][2]="Übung"
+        listOf("Sätze","Wdh","Ist-Kg","Ziel-Kg","RPE","Notizen").forEachIndexed { i,v -> rows[1][3+i]=v }
+        rows[2][2]="Row";rows[2][3]="2";rows[2][4]="8-12";rows[2][5]="7,5x50@8-9 7@8"
+        rows[3][2]="Press";rows[3][3]="2";rows[3][4]="8";rows[3][5]="unrecognized source"
+        rows[4][2]="Squat";rows[4][3]="2";rows[4][4]="5";rows[4][5]="100@8"
+        val g=Grid(rows,merges=listOf(MergeRegion(4,6,2,3),MergeRegion(4,6,3,4)))
+        val d=GridDiscovery.discover(g);val day=d.days.single()
+        val p=PlanParser.day(g,day,day.weeks.single())
+        val findings=ImportReview.collect(g,d,listOf(p))
+        assertTrue(findings.none { it.exercise=="Row" })
+        val pattern=findings.single { it.kind==ReviewKind.UNKNOWN_PATTERN }
+        assertEquals("F4",pattern.cell);assertEquals("Press",pattern.exercise);assertEquals("Woche 1",pattern.week)
+        val count=findings.single { it.kind==ReviewKind.COUNT_MISMATCH }
+        assertEquals(2,count.expectedCount);assertEquals(1,count.actualCount)
+    }
+    @Test fun historicalMissingWeightIsSourceNotPattern() {
+        val rows=MutableList(6){MutableList(8){""}}
+        rows[0][0]="Woche 3";rows[1][0]="Tag 1"
+        listOf("Übung","Schema","Ist Gewicht","Ziel Gewicht","Wdh.","Ist RPE","Ziel RPE","Erklärungen").forEachIndexed { i,v->rows[2][i]=v }
+        rows[3][0]="A1) Row";rows[3][1]="1x8";rows[3][4]="7,5";rows[3][5]="8"
+        val g=Grid(rows);val d=GridDiscovery.discover(g);val day=d.days.single()
+        val issue=ImportReview.collect(g,d,listOf(PlanParser.day(g,day,day.weeks.single()))).single()
+        assertEquals(ReviewKind.MISSING_WEIGHT,issue.kind);assertEquals("C4",issue.cell)
+        assertEquals("Row",issue.exercise);assertEquals(1,issue.set)
+        assertEquals("",issue.cellValue);assertTrue(issue.raw.contains("7,5"))
+    }
+}

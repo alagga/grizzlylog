@@ -3,7 +3,7 @@ package com.grizzlylog.app
 import com.grizzlylog.core.*
 
 /** Construct on the existing IO executor, publish atomically with the imported grid. */
-data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,PlannedDay>>) {
+data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,PlannedDay>>,val review:List<ImportFinding> = emptyList()) {
     data class Audit(val countMismatch:Int,val rawEntries:Int,val layoutWarnings:Int,val missingWeights:Int,
         val fractional:Int,val partial:Int,val rpeRanges:Int,val textPrescriptions:Int,val missingAnchors:Int,val measured:Int,
         val timedLoads:Int,val sourceDateValues:Int,val unresolved:Int)
@@ -33,7 +33,7 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
                     i+1 to plan
                 }
             }
-            return PlanProjection(discovery,days).also { it.audit }
+            return PlanProjection(discovery,days,ImportReview.collect(data.grid,discovery,days.map { it.second })).also { it.audit }
         }
     }
     fun unparsedCount():Int = days.sumOf { (_,p)->p.exercises.sumOf { e->
@@ -42,6 +42,9 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
     fun log(diagnostics:Diagnostics,ordinal:Int?=null) {
         fun count(code:String,n:Int) { if(ordinal==null) diagnostics.event(code,n) else diagnostics.event("archive_"+code,n,ordinal) }
         val plans=days.map { it.second }
+        count("review_pattern",review.count { it.kind.category==ReviewCategory.PATTERN })
+        count("review_structure",review.count { it.kind.category==ReviewCategory.STRUCTURE })
+        count("review_source",review.count { it.kind.category==ReviewCategory.SOURCE })
         count("parsed_exercises",plans.sumOf { it.exercises.size })
         count("parsed_set_rows",plans.sumOf { p->p.exercises.sumOf { it.sets.size } })
         count("count_mismatch_exercises",plans.sumOf { p->p.exercises.count { it.countMismatch } })

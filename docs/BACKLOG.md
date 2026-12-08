@@ -34,3 +34,6 @@ Added 2026-12-06 at user request. All three are TODO only; build 9 does not impl
 
 ### GL-001 implementation (build 16)
 Implemented in-app running workout bar, OS chronometer notification with Pause/Resume and Finish, permission handling, persisted explicit pause timing, session/attempt-bound actions and progress snapshot. No foreground service needed for system chronometer. Android 14+ can dismiss ongoing notifications; force-stop/reboot can remove them until app reopens. Device acceptance still pending. GL-002/003/004 remain deferred.
+
+## GL-005 — Import review and separate technique labels
+Implemented in build 25 candidate: local review with source location, category, expected pattern and copy; no automatic fix or Sheets mutation. Separate visible exercise title and execution detail while preserving variant identity. Acceptance: full sync, inspect and copy findings from multiple blocks, distinguish actual missing data from parser pattern, verify no changed session fingerprint or merged variants. Device acceptance pending.
