@@ -2,6 +2,8 @@ package com.grizzlylog.core
 
 import java.util.Locale
 
+data class ExerciseLabel(val title:String,val detail:String="")
+
 /** Exercise identity, not a movement-family history. Only known spelling aliases merge. */
 object ExerciseNames {
     fun key(raw: String): String = raw.lowercase(Locale.ROOT).trim()
@@ -19,6 +21,16 @@ object ExerciseNames {
      * Preserve tempo, equipment, unilateral/optional qualifiers and replacement labels. */
     fun historicalDisplay(raw:String):String=raw.trim().replace(orderPrefix,"")
         .replace(Regex("\\s+")," ").replace(wkStyle,"WK-Stil").replace(typoChoice,"nach Wahl").trim()
+    // Presentation only; never use the title alone for identity or writes.
+    private val suffix=Regex("\\s+(?:WK-Stil|Wettkampfstil|\\d+(?:[.,]\\d+)?\\s*(?:Sek\\.?|Sekunden)\\s+.*pausiert|Unilateral,?\\s+wenn\\s+möglich|(?:im|am|mit|ohne|auf|an|in)\\s+(?:Untergriff|Obergriff|Neutralgriff|enger Griff|breiter Griff)|\\d+-\\d+-\\d+(?:-\\d+)?)(?=\\s|$)",RegexOption.IGNORE_CASE)
+    fun presentation(raw:String,explicitSuffix:String=""):ExerciseLabel {
+        val full=historicalDisplay(raw)
+        val explicit=historicalDisplay(explicitSuffix)
+        val start=if(explicit.isNotBlank() && full.endsWith(" "+explicit,true)) full.length-explicit.length else full.length
+        val cut=minOf(start,suffix.find(full)?.range?.first ?: full.length)
+        val title=full.substring(0,cut).trim()
+        return if(title.isBlank() || cut==full.length) ExerciseLabel(full) else ExerciseLabel(title,full.substring(cut).trim())
+    }
     fun historyKey(raw:String):String=key(historicalDisplay(raw))
     fun sameExercise(a: String,b: String): Boolean = key(a).isNotBlank() && key(a)==key(b)
 }

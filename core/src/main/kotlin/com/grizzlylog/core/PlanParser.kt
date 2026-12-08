@@ -25,8 +25,9 @@ data class PlanSet(
 data class PlanExercise(
     val name:String,val row:Int,val count:Int,val layout:Layout,val sets:List<PlanSet>,
     val raw:String="",val countMismatch:Boolean=false,val notes:String="",val warmup:Boolean=false,
-    val prescriptionText:String=""
+    val prescriptionText:String="",val techniqueSuffix:String=""
 ) {
+    val label:ExerciseLabel by lazy(LazyThreadSafetyMode.PUBLICATION) { ExerciseNames.presentation(name,techniqueSuffix) }
     val sharedWeight:BigDecimal? get()=if(layout==Layout.GROUPED && sets.all { it.measurement==null && it.actual==null }) PlanParser.decimal(raw) else null
     val completionMarker:Boolean get()=raw.trim().lowercase(Locale.ROOT) in setOf("done","erledigt") || sets.any { it.measurement?.completionMarker==true }
 }
