@@ -20,7 +20,7 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
             evidence.count { it.actual!=null },evidence.count { it.durationLoad },
             evidence.count { it.repsDate || it.weightDate || it.rpeDate },
             exercises.count { e->e.raw.isNotBlank() && e.sharedWeight==null && !e.completionMarker && e.sets.none { it.measurement!=null } }+
-                evidence.count { !it.hasKnownValues && !it.completionMarker && it.raw.trim()!="?" })
+                evidence.count { !it.recognizedNotation && !it.completionMarker })
 
     }
     companion object {

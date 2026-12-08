@@ -300,4 +300,6 @@
     <string name="review_open_failed">Google Sheets konnte nicht geöffnet werden.</string>
     <string name="review_ignore">Ignorieren</string>
     <string name="review_restore">Wieder anzeigen</string>
+    <string name="picker_select">%1$s auswählen</string>
+    <string name="picker_clear">Keine Angabe</string>
 </resources>

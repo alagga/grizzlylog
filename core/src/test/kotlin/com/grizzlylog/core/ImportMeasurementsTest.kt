@@ -101,7 +101,7 @@ class ImportMeasurementsTest {
         val sides=ImportMeasurements.individual("130@8/9",5)!!
         assertEquals("8",sides.rpeSides?.first?.toPlainString())
         assertEquals("9",sides.rpeSides?.last?.toPlainString())
-        assertNull(sides.rpe);assertNull(sides.rpeRange)
+        assertEquals("8.5",sides.rpe?.toPlainString());assertNull(sides.rpeRange)
         assertEquals(7,ImportMeasurements.grouped("7~x50@8","8",1)?.single()?.actual?.reps)
         assertNull(ImportMeasurements.individual("@8",5)?.kg)
         assertNull(ImportMeasurements.grouped("12@8 10@9","8-12",2)?.first()?.kg)

@@ -20,7 +20,7 @@ data class ImportedMeasurement(
     val completionMarker:Boolean get()=repsText.isBlank() && rpeText.isBlank() && weightText.trim().lowercase(java.util.Locale.ROOT) in setOf("done","erledigt")
     val fractional:Boolean get()=reps?.stripTrailingZeros()?.scale()?.let { it>0 }==true
     val recognizedNotation:Boolean get()=hasKnownValues || listOf(repsText,weightText,rpeText).any { it.contains('?') } || raw.trim()=="?"
-    val isStrict:Boolean get()=actual!=null && annotation.isBlank() && (rpe!=null || rpeText=="?")
+    val isStrict:Boolean get()=actual!=null && annotation.isBlank() && rpeSides==null && (rpe!=null || rpeText=="?")
     fun display():String {
         if(completionMarker) return weightText
         if(durationLoad) return weightText.ifBlank { "?" }+" kg"+(if(rpeText.isNotBlank()) " @ "+rpeText else "")
@@ -65,7 +65,11 @@ object ImportMeasurements {
         ImportedMeasurement(raw,reps,weight,rpe,
             reps.takeUnless { repDate }?.trim()?.removeSuffix("~")?.trim()?.let(PlanParser::decimal)?.takeIf { it>=BigDecimal.ZERO && it<=BigDecimal("1000") },
             weight.takeUnless { kgDate }?.let(PlanParser::decimal),
-            rpe.takeUnless { rpeDate }?.let(PlanParser::decimal)?.takeIf { it in BigDecimal.ZERO..BigDecimal.TEN },
+            rpe.takeUnless { rpeDate }?.let { text->
+                PlanParser.decimal(text)?.takeIf { it in BigDecimal.ZERO..BigDecimal.TEN }
+                    ?: text.takeIf { it.contains('/') }?.let { NumericInterval.parse(it,BigDecimal.ZERO,BigDecimal.TEN) }
+                        ?.let { (it.first+it.last).divide(BigDecimal("2")) }
+            },
             rpe.takeUnless { rpeDate || it.contains('/') }?.let { NumericInterval.parse(it,BigDecimal.ZERO,BigDecimal.TEN) },note,inferred,repDate,kgDate,rpeDate,
             rpeSides=rpe.takeUnless { rpeDate || !it.contains('/') }?.let { NumericInterval.parse(it,BigDecimal.ZERO,BigDecimal.TEN) })
     fun legacy(reps:String,kg:String,rpe:String,repDate:Boolean=false,kgDate:Boolean=false,rpeDate:Boolean=false):ImportedMeasurement? {

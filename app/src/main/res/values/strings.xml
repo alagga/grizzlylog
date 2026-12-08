@@ -300,4 +300,6 @@
     <string name="review_open_failed">Could not open Google Sheets.</string>
     <string name="review_ignore">Ignore warning</string>
     <string name="review_restore">Restore warning</string>
+    <string name="picker_select">Select %1$s</string>
+    <string name="picker_clear">Not entered</string>
 </resources>
