@@ -54,7 +54,7 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
         val result=withContext(Dispatchers.Default) { historyEntries(sessions,sheet,blocks).groupBy { ExerciseNames.historyKey(it.name) } }
         grouped=result
     }
-    val visible=remember(grouped,query) { grouped.orEmpty().entries.filter { (_,v)->v.any { it.name.contains(query,true) } }.sortedBy { it.value.first().name.lowercase() } }
+    val visible=remember(grouped,query) { grouped.orEmpty().entries.filter { (_,v)->v.any { it.name.contains(query,true) } }.sortedBy { it.value.first().label.title.lowercase() } }
     LazyColumn(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)) {
         item {
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -72,9 +72,10 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
                 item(key="exercise:"+entry.key) {
                     Card(onClick={selected=if(selected==entry.key) null else entry.key},modifier=Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                            val label=entry.value.first().label
+                            val label=entry.value.firstOrNull { it.label.detail.isBlank() }?.label ?: entry.value.first().label
                             Text(label.title,style=MaterialTheme.typography.titleMedium)
-                            if(label.detail.isNotBlank()) Text(label.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            val commonDetail=remember(entry.value) { entry.value.map { it.label.detail }.distinct().singleOrNull().orEmpty() }
+                            if(commonDetail.isNotBlank()) Text(commonDetail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                             val complete=remember(entry.value) { entry.value.count { it.actual!=null } }
                             Text(stringResource(R.string.history_set_count,complete),style=MaterialTheme.typography.bodySmall)
                             if(entry.value.size>complete) Text(stringResource(R.string.history_partial_count,entry.value.size-complete),style=MaterialTheme.typography.bodySmall)
@@ -86,6 +87,7 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
                 if(selected==entry.key) items(entry.value,key={it.id}) { s->
                     Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp)) {
                         Text(s.block+" · "+s.week+" · "+s.day,style=MaterialTheme.typography.labelMedium)
+                        if(s.label.detail.isNotBlank()) Text(s.label.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         val source=s.measurement?.display() ?: s.actual?.let { EntryCodec.encode(it,Prescription(null,null,null),Layout.GROUPED) }.orEmpty()
                         Text(source+" · "+stringResource(if(s.local) R.string.saved_set else R.string.from_sheet))
                     }

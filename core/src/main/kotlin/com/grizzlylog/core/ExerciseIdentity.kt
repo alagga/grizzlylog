@@ -21,17 +21,50 @@ object ExerciseNames {
      * Preserve tempo, equipment, unilateral/optional qualifiers and replacement labels. */
     fun historicalDisplay(raw:String):String=raw.trim().replace(orderPrefix,"")
         .replace(Regex("\\s+")," ").replace(wkStyle,"WK-Stil").replace(typoChoice,"nach Wahl").trim()
-    // Presentation only; never use the title alone for identity or writes.
-    private val suffix=Regex("\\s+(?:WK-Stil|Wettkampfstil|\\d+(?:[.,]\\d+)?\\s*(?:Sek\\.?|Sekunden)\\s+.*pausiert|pausiert\\s+am\\s+Knie|Tempo\\s+TnG|Unilateral(?:,?\\s+wenn\\s+möglich)?|einarmig|einbeinig|breit\\s+zur\\s+Brust|eng|sitzend|vorgebeugt|isometrisch|Iso|nach\\s+Wahl|Medium\\s+Grip|(?:im|am|mit|ohne|auf|an|in)\\s+(?:Untergriff|Obergriff|Neutralgriff|enger Griff|breiter Griff)|\\d+-\\d+-\\d+(?:-\\d+)?|\\(\\d+\\s*cm\\s+Höhe\\)|\\(Neu\\))(?=\\s|$)",RegexOption.IGNORE_CASE)
+    // Only explicitly approved, provably redundant qualifiers may disappear from
+    // the comparison key. The stored source identity and write/fingerprint key stay exact.
+    private val competition=Regex("\\s+(?:im\\s+)?(?:WK-Stil|Wettkampf[\\s-]*stil)$",RegexOption.IGNORE_CASE)
+    private val competitionBases=setOf("bench press","squat","deadlift")
+    private val spotoExplanation=Regex("(?:\\s*,\\s*|\\s+)(\\d+(?:[.,]\\d+)?)\\s*(?:Sek\\.?|Sekunden)\\s+knapp\\s+über\\s+der\\s+Brust\\s+pausiert[.!]?$",RegexOption.IGNORE_CASE)
+    private val spotoTempo=Regex("^Spoto Press\\s+(?:Tempo\\s+)?(\\d+)-(\\d+)-(\\d+)$",RegexOption.IGNORE_CASE)
+    private val tempo=Regex("(?<![\\d-])\\d+(?:\\s*[-–]\\s*\\d+){2,3}(?![\\d-])")
+    private val optionalInfo=Regex("\\s+(?:Unilateral,?\\s+wenn\\s+möglich|nach\\s+Wahl|\\(Neu\\))$",RegexOption.IGNORE_CASE)
+    private val variantQualifier=Regex("^(?:.*\\b(?:Untergriff|Obergriff|Neutralgriff|Griff|Griffbreite|pausiert|einarmig|einbeinig|isometrisch|Iso|sitzend|vorgebeugt|bilateral)\\b.*|\\d+\\s*(?:Sek\\.?|Sekunden).*)$",RegexOption.IGNORE_CASE)
+    private fun before(full:String,m:MatchResult)=full.substring(0,m.range.first).trimEnd(' ', ',')
+    private fun redundantCompetition(full:String):MatchResult? =
+        competition.find(full)?.takeIf { key(before(full,it)) in competitionBases }
+    private fun redundantSpoto(full:String):MatchResult? {
+        val explanation=spotoExplanation.find(full) ?: return null
+        val code=spotoTempo.matchEntire(before(full,explanation)) ?: return null
+        val seconds=explanation.groupValues[1].replace(',','.').toBigDecimalOrNull() ?: return null
+        return explanation.takeIf { seconds.compareTo(code.groupValues[2].toBigDecimal())==0 }
+    }
     fun presentation(raw:String,explicitSuffix:String=""):ExerciseLabel {
         val full=historicalDisplay(raw)
+        // The entire name retains the tempo and meaningful variations (e.g. grip,
+        // equipment, pause location or unilateral execution). A separate explanation
+        // may be displayed below it without changing any source identity.
+        val known=competition.find(full) ?: spotoExplanation.find(full) ?: optionalInfo.find(full)
+        if(known!=null) {
+            val title=before(full,known)
+            val detail=known.value.trimStart(' ', ',')
+            if(title.isNotBlank() && !tempo.containsMatchIn(detail)) return ExerciseLabel(title,detail)
+        }
         val explicit=historicalDisplay(explicitSuffix)
-        val start=if(explicit.isNotBlank() && full.endsWith(" "+explicit,true)) full.length-explicit.length else full.length
-        val cut=minOf(start,suffix.find(full)?.range?.first ?: full.length)
-        val title=full.substring(0,cut).trim()
-        return if(title.isBlank() || cut==full.length) ExerciseLabel(full) else ExerciseLabel(title,full.substring(cut).trim())
+        if(explicit.isNotBlank() && full.endsWith(" "+explicit,true) &&
+            !tempo.containsMatchIn(explicit) && !variantQualifier.matches(explicit)) {
+            val title=full.dropLast(explicit.length).trimEnd(' ', ',')
+            if(title.isNotBlank()) return ExerciseLabel(title,explicit)
+        }
+        return ExerciseLabel(full)
     }
-    fun historyKey(raw:String):String=key(historicalDisplay(raw))
+    /** Used by history/PR grouping only. Do not substitute for key() or sameExercise()
+     * in drafts, exact source matching or write preflight. Unknown variants stay separate. */
+    fun historyKey(raw:String):String {
+        val full=historicalDisplay(raw)
+        val redundant=redundantCompetition(full) ?: redundantSpoto(full)
+        return key(if(redundant!=null) before(full,redundant) else full)
+    }
     fun sameExercise(a: String,b: String): Boolean = key(a).isNotBlank() && key(a)==key(b)
 }
 
