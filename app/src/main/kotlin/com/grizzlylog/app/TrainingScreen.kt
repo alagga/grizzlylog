@@ -236,7 +236,8 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                         Surface(color=MaterialTheme.colorScheme.primary.copy(alpha=.09f),modifier=Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(e.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
+                                    Text(e.label.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
+                                    if(e.label.detail.isNotBlank()) Text(e.label.detail,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(if(e.warmup) stringResource(R.string.warmup) else stringResource(R.string.set_count,e.count),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if(done) Icon(painterResource(R.drawable.ic_done),stringResource(R.string.finished_local),tint=weekStatusColor(WeekStatus.COMPLETE))
@@ -265,7 +266,8 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                             Surface(color=MaterialTheme.colorScheme.surfaceVariant,shape=MaterialTheme.shapes.small) {
                                 Column(Modifier.fillMaxWidth().padding(10.dp)) {
                                     Text(stringResource(R.string.previous_replacement),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
-                                    Text(old.name,style=MaterialTheme.typography.titleSmall)
+                                    Text(old.label.title,style=MaterialTheme.typography.titleSmall)
+                                    if(old.label.detail.isNotBlank()) Text(old.label.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                     old.sets.forEach { s->(s.actual?.display() ?: s.rawActual).takeIf { it.isNotBlank() }?.let { Text(s.index.toString()+": "+it,style=MaterialTheme.typography.bodySmall) } }
                                     if(old.raw.isNotBlank()) Text(old.raw,style=MaterialTheme.typography.bodySmall)
                                     Text(stringResource(R.string.replacement_explanation),style=MaterialTheme.typography.bodySmall)

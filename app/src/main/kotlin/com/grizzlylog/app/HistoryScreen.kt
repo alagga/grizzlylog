@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
 
 data class HistoryEntry(val id:String,val name:String,val block:String,val week:String,val day:String,
                         val index:Int,val total:Int,val actual:Actual?,val date:Long?,val local:Boolean,
-                        val measurement:ImportedMeasurement?=null)
+                        val measurement:ImportedMeasurement?=null,val label:ExerciseLabel=ExerciseNames.presentation(name))
 
 /** Current connected spreadsheet only for imported exercise statistics. Unmatched old
  * local drafts remain accessible in the workouts tab; no invented dates or merged variants. */
@@ -34,7 +34,7 @@ fun historyEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<Archive
             val a=s.actual
             val exists=drafts.any { w->w.sets[k]?.let { v->v.name==e.name && v.number==s.index && v.total==e.sets.size }==true }
             if((a==null && s.measurement==null) || exists) null
-            else HistoryEntry("import:"+context+":"+k,e.name,b.tab.name,p.week.label,p.day.title,s.index,e.sets.size,a,null,false,s.measurement)
+            else HistoryEntry("import:"+context+":"+k,e.name,b.tab.name,p.week.label,p.day.title,s.index,e.sets.size,a,null,false,s.measurement,e.label)
         } }
     } }
     return local+imported
@@ -72,7 +72,9 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
                 item(key="exercise:"+entry.key) {
                     Card(onClick={selected=if(selected==entry.key) null else entry.key},modifier=Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Text(entry.value.first().name,style=MaterialTheme.typography.titleMedium)
+                            val label=entry.value.first().label
+                            Text(label.title,style=MaterialTheme.typography.titleMedium)
+                            if(label.detail.isNotBlank()) Text(label.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                             val complete=remember(entry.value) { entry.value.count { it.actual!=null } }
                             Text(stringResource(R.string.history_set_count,complete),style=MaterialTheme.typography.bodySmall)
                             if(entry.value.size>complete) Text(stringResource(R.string.history_partial_count,entry.value.size-complete),style=MaterialTheme.typography.bodySmall)

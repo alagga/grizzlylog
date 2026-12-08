@@ -108,7 +108,7 @@ fun DayCard(item:TrainingDayItem,onOpen:()->Unit) {
                 else if(item.session?.timing?.running==true) Text(stringResource(R.string.workout_running),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelSmall)
                 else Icon(painterResource(R.drawable.ic_chevron_right),null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(item.plan.exercises.filter { !it.warmup }.joinToString(" · ") { it.name },style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(item.plan.exercises.filter { !it.warmup }.joinToString(" · ") { it.label.title },style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.progress_sets,item.recorded,item.total),style=MaterialTheme.typography.labelMedium)
             if(item.complete) Text(stringResource(if(item.session?.feedbackComplete()==true) R.string.feedback_done else R.string.feedback_pending),style=MaterialTheme.typography.labelMedium,color=weekStatusColor(if(item.session?.feedbackComplete()==true) WeekStatus.COMPLETE else WeekStatus.IN_PROGRESS))
         }
@@ -126,7 +126,8 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
             items(item.plan.exercises,key={it.row}) { e->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                        Text(e.name,style=MaterialTheme.typography.titleMedium)
+                        Text(e.label.title,style=MaterialTheme.typography.titleMedium)
+                        if(e.label.detail.isNotBlank()) Text(e.label.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         if(e.warmup) Text(stringResource(R.string.warmup))
                         else if(e.count>0) Text(stringResource(R.string.set_count,e.count),style=MaterialTheme.typography.labelMedium)
                         if(e.prescriptionText.isNotBlank()) Text(stringResource(R.string.source_prescription,e.prescriptionText),style=MaterialTheme.typography.bodyMedium)
