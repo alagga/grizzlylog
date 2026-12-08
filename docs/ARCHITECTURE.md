@@ -17,3 +17,5 @@ Build 22: SheetsReader reads grid dimensions and merges separately, then bounded
 Build 23: process-wide monotonic read quota gate shared across SheetsReader instances (minimum 1250ms between starts, >=60s global 429 cooldown; honors longer Retry-After within bounded policy); auto selected refresh skips active network archive. No network calls on UI thread. Cache aggregate audit off UI. Archive executor uses background Android thread priority.
 
 Build 25: ImportReview.collect runs with PlanProjection off UI thread, retains compact local source findings only; no extra network requests, no additional persistence or external transmission. Review UI filters on demand. Existing cached grids reproject on startup.
+
+Build 26: separate immutable source identity (key/sameExercise) from historyKey for narrow user-approved equivalences; no migration of persisted records, coordinates, fingerprints or write preflight. Future PR/chart grouping must use historyKey rather than title alone.

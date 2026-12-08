@@ -37,3 +37,5 @@ Build 19: root pull-to-refresh uses the native Material gesture and shared state
 Build 23: same pull gesture and revealed indicator, offset applied during placement instead of constant full-screen graphics layer; lazy row content types, immutable day projections and cached overview calculations. Actual device frame rate still needs verification.
 
 Build 25: exercise name header with secondary technique detail, history variant cards remain separate. Import review full-screen dialog, searchable categorized lazy list, source/expected pattern and copy action. No change to pull-to-refresh behavior.
+
+Build 26: numeric tempo and defining variants are visible in title; redundant technique explanation/competition label below. History groups show common subtitle only and keep original details on each observation.

@@ -26,3 +26,7 @@ Explicit timed target (e.g. seconds) selects load-only grouped interpretation: p
 Historical exercise label parsing: ordered prefix is structure, not exercise identity. Adjacent known technique qualifiers without independent schema belong to prior ordered exercise, including hyphenated WK-Stil, timed pause text and optional unilateral qualifier. Keep all physical set rows; do not merge across hidden preceding anchor or independent schema. Retain variant details and replacement labels. Source names unchanged; modern plan identity unchanged.
 
 Build 25: ImportFinding is read-only projection evidence, not a write candidate. Known display technique suffix and explicit legacy continuation are presentation only; full canonical name remains identity, underlying slots and fingerprints unchanged.
+
+Build 26: preserve source names and original exact session/write key. The history comparison key applies narrow, explicit equivalences only; tempo never removed, Spoto explanation requires matching explicit middle pause duration, WK-style removal only for bare standard lift aliases. Do not use comparison key for write matching or automatic weight suggestions.
+
+Build 26 matching middle-duration redundancy applies to plain bench press plus generic pause explanation as well as exact Spoto explanation. No other movement or pause location inferred.

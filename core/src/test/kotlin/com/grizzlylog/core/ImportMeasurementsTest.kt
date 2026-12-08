@@ -69,7 +69,7 @@ class ImportMeasurementsTest {
         val w=GridDiscovery.discover(Grid(rows)).days.single().weeks.single()
         assertEquals("7,5",w.sessionRpeText)
         assertEquals(ExerciseNames.historyKey("A1) Kniebeuge"),ExerciseNames.historyKey("B1) Squat"))
-        assertNotEquals(ExerciseNames.historyKey("A1) Kniebeuge WK Stil"),ExerciseNames.historyKey("Kniebeuge"))
+        assertEquals(ExerciseNames.historyKey("A1) Kniebeuge WK Stil"),ExerciseNames.historyKey("Kniebeuge"))
         assertEquals(ExerciseNames.historyKey("A1) Kniebeuge WK-Stil"),ExerciseNames.historyKey("Kniebeuge \nWK Stil"))
         assertNotEquals(ExerciseNames.historyKey("Low Row (Neu)"),ExerciseNames.historyKey("Low Row"))
     }

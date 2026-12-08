@@ -5,17 +5,17 @@ class ImportReviewTest {
     @Test fun labelIsPresentationOnly() {
         val raw="Spoto Press 0-2-0 2 Sek knapp über der Brust pausiert"
         val label=ExerciseNames.presentation(raw)
-        assertEquals("Spoto Press",label.title)
-        assertEquals("0-2-0 2 Sek knapp über der Brust pausiert",label.detail)
+        assertEquals("Spoto Press 0-2-0",label.title)
+        assertEquals("2 Sek knapp über der Brust pausiert",label.detail)
         assertEquals(ExerciseLabel("Bankdrücken","WK-Stil"),ExerciseNames.presentation("A1) Bankdrücken WK Stil"))
-        assertEquals(ExerciseLabel("Row","mit engem Griff"),ExerciseNames.presentation("Row mit engem Griff","mit engem Griff"))
+        assertEquals(ExerciseLabel("Row mit engem Griff"),ExerciseNames.presentation("Row mit engem Griff","mit engem Griff"))
         assertEquals("Low Bar Kniebeuge",ExerciseNames.presentation("Low Bar Kniebeuge").title)
-        assertEquals(ExerciseLabel("Kreuzheben","pausiert am Knie"),ExerciseNames.presentation("Kreuzheben pausiert am Knie"))
-        assertEquals(ExerciseLabel("Bankdrücken","Tempo TnG 3-0-0"),ExerciseNames.presentation("Bankdrücken Tempo TnG 3-0-0"))
-        assertEquals(ExerciseLabel("Katana Extensions","einarmig"),ExerciseNames.presentation("Katana Extensions einarmig"))
-        assertEquals(ExerciseLabel("Latziehen","breit zur Brust"),ExerciseNames.presentation("Latziehen breit zur Brust"))
-        assertEquals(ExerciseLabel("Drop Jumps","(10 cm Höhe)"),ExerciseNames.presentation("Drop Jumps (10 cm Höhe)"))
-        assertNotEquals(ExerciseNames.historyKey("Bankdrücken WK-Stil"),ExerciseNames.historyKey("Bankdrücken"))
+        assertEquals(ExerciseLabel("Kreuzheben pausiert am Knie"),ExerciseNames.presentation("Kreuzheben pausiert am Knie"))
+        assertEquals(ExerciseLabel("Bankdrücken Tempo TnG 3-0-0"),ExerciseNames.presentation("Bankdrücken Tempo TnG 3-0-0"))
+        assertEquals(ExerciseLabel("Katana Extensions einarmig"),ExerciseNames.presentation("Katana Extensions einarmig"))
+        assertEquals(ExerciseLabel("Latziehen breit zur Brust"),ExerciseNames.presentation("Latziehen breit zur Brust"))
+        assertEquals(ExerciseLabel("Drop Jumps (10 cm Höhe)"),ExerciseNames.presentation("Drop Jumps (10 cm Höhe)"))
+        assertEquals(ExerciseNames.historyKey("Bankdrücken WK-Stil"),ExerciseNames.historyKey("Bankdrücken"))
         assertEquals(raw,PlanExercise(raw,2,1,Layout.GROUPED,emptyList()).name)
     }
     @Test fun separatesPatternsCountsAndSourceWithoutFlaggingValidFractionsOrRanges() {

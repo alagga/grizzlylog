@@ -37,3 +37,5 @@ Implemented in-app running workout bar, OS chronometer notification with Pause/R
 
 ## GL-005 — Import review and separate technique labels
 Implemented in build 25 candidate: local review with source location, category, expected pattern and copy; no automatic fix or Sheets mutation. Separate visible exercise title and execution detail while preserving variant identity. Acceptance: full sync, inspect and copy findings from multiple blocks, distinguish actual missing data from parser pattern, verify no changed session fingerprint or merged variants. Device acceptance pending.
+
+GL-005 refinement (build 26 candidate): retain tempo in title; group only proven redundant standard-style labels and matching Spoto explanation in history. Regression tests require different tempos, stance, variants and contradictory/missing tempo to remain distinct; device acceptance pending.
