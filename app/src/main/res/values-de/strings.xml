@@ -289,4 +289,15 @@
     <string name="review_hint_ambiguous">Originalschreibweise prüfen. Bekannte Teile erhalten; aus mehrdeutigen Angaben keinen exakten Wert erraten.</string>
     <string name="review_blank">(leere Zelle)</string>
     <string name="review_context">Betroffener Satz / Quellenkontext</string>
+    <string name="review_summary">Import: %1$d/%2$d Blöcke · %3$d Fehler</string>
+    <string name="review_all_blocks">Alle Blöcke</string>
+    <string name="review_errors">Fehler (%1$d)</string>
+    <string name="review_warnings">Warnungen (%1$d)</string>
+    <string name="review_ignored">Ignoriert (%1$d)</string>
+    <string name="review_open_block">Block öffnen</string>
+    <string name="review_open_cell">Zelle öffnen</string>
+    <string name="review_copy_errors">Fehlerliste kopieren</string>
+    <string name="review_open_failed">Google Sheets konnte nicht geöffnet werden.</string>
+    <string name="review_ignore">Ignorieren</string>
+    <string name="review_restore">Wieder anzeigen</string>
 </resources>

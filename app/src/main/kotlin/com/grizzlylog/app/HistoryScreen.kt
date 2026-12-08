@@ -79,7 +79,7 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
                             val complete=remember(entry.value) { entry.value.count { it.actual!=null } }
                             Text(stringResource(R.string.history_set_count,complete),style=MaterialTheme.typography.bodySmall)
                             if(entry.value.size>complete) Text(stringResource(R.string.history_partial_count,entry.value.size-complete),style=MaterialTheme.typography.bodySmall)
-                            val best=remember(entry.value) { entry.value.mapNotNull { if(it.measurement?.recordEligible!=false) it.actual?.kg else null }.maxOrNull()?.stripTrailingZeros()?.toPlainString() }
+                            val best=remember(entry.value) { entry.value.mapNotNull { if(it.measurement?.recordEligible!=false && (it.actual?.reps ?: 0)>0) it.actual?.kg else null }.maxOrNull()?.stripTrailingZeros()?.toPlainString() }
                             if(best!=null) Text(stringResource(R.string.history_heaviest,best),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
                         }
                     }
