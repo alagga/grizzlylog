@@ -92,7 +92,9 @@ fun ImportReviewDialog(state:ArchiveState,onClose:()->Unit) {
                         val reason=stringResource(f.kind.label())
                         val hint=stringResource(f.hint())
                         val setText=f.set?.let { stringResource(R.string.set_number,it) }.orEmpty()
-                        val countText=if(f.expectedCount!=null && f.actualCount!=null) stringResource(R.string.count_mismatch,f.expectedCount,f.actualCount) else ""
+                        val expectedCount=f.expectedCount
+                        val actualCount=f.actualCount
+                        val countText=if(expectedCount!=null && actualCount!=null) stringResource(R.string.count_mismatch,expectedCount,actualCount) else ""
                         val original=stringResource(R.string.review_original)
                         val expected=stringResource(R.string.review_expected)
                         val source=f.cellValue ?: f.raw
