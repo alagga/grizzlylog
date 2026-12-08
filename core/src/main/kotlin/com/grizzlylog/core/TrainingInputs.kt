@@ -10,17 +10,19 @@ object TrainingInputs {
         if(actual!=null) actual.rpe else target.rpe
     fun stepRpe(raw:String,direction:Int,target:BigDecimal?):String {
         require(direction==1 || direction==-1)
-        val current=numeric(raw)?.takeIf { it>=BigDecimal.ONE && it<=BigDecimal.TEN }
+        val current=numeric(raw)?.takeIf { it>=BigDecimal.ZERO && it<=BigDecimal.TEN }
         val value=if(current==null) target ?: BigDecimal("8")
             else current.add(BigDecimal("0.5").multiply(BigDecimal(direction)))
-        return value.coerceIn(BigDecimal.ONE,BigDecimal.TEN).stripTrailingZeros().toPlainString().replace('.',',')
+        return value.coerceIn(BigDecimal.ZERO,BigDecimal.TEN).stripTrailingZeros().toPlainString().replace('.',',')
     }
     fun actual(reps:String,kg:String,rpe:String):Actual? {
-        val n=reps.toIntOrNull()?.takeIf { it in 1..1000 } ?: return null
+        val n=reps.toIntOrNull()?.takeIf { it in 0..1000 } ?: return null
         val weight=numeric(kg)?.takeIf { it>=BigDecimal.ZERO && it<=BigDecimal("2000") } ?: return null
         val intensity=if(rpe.isBlank()) null else (numeric(rpe) ?: return null)
         return runCatching { Actual(n,weight,intensity) }.getOrNull()
     }
+    val rpeChoices:List<String> = (0..20).map { if(it%2==0) (it/2).toString() else (it/2).toString()+",5" }
+    fun repsChoices(current:String):List<String> = (0..maxOf(50,current.toIntOrNull()?.coerceIn(0,1000) ?: 0)).map(Int::toString)
     fun notes(current:List<String>,previous:List<String>,sameExercise:Boolean):Pair<List<String>,List<String>> {
         fun key(v:String)=v.trim().replace(Regex("\\s+")," ")
         val now=current.filter { it.isNotBlank() }.distinctBy(::key)

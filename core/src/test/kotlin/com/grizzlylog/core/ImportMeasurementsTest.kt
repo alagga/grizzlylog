@@ -10,7 +10,7 @@ class ImportMeasurementsTest {
         val b=ImportMeasurements.grouped("10x-36@10 7~@10","8-12",2)!!
         assertEquals("-36",b[0]?.kg?.toPlainString())
         assertNull(b[0]?.actual)
-        assertNull(b[1]?.reps)
+        assertEquals("7",b[1]?.reps?.toPlainString())
         assertEquals("-36",b[1]?.kg?.toPlainString())
         val c=ImportMeasurements.legacy("12","","")!!
         assertEquals("12",c.reps?.toPlainString());assertNull(c.kg);assertNull(c.actual)
@@ -93,5 +93,19 @@ class ImportMeasurementsTest {
         assertFalse(b[0]!!.recordEligible);assertFalse(b[1]!!.recordEligible)
         assertEquals("- usual setup",b[1]?.annotation)
         assertTrue(ImportMeasurements.legacy("","Done","")!!.completionMarker)
+    }
+    @Test fun uncertaintyAndSidesDoNotInventValues() {
+        val a=ImportMeasurements.individual("180@7?",5)!!
+        assertEquals("180",a.kg?.toPlainString());assertNull(a.rpe);assertTrue(a.recognizedNotation)
+        assertNull(ImportMeasurements.individual("180?@7",5)?.kg)
+        val sides=ImportMeasurements.individual("130@8/9",5)!!
+        assertEquals("8",sides.rpeSides?.first?.toPlainString())
+        assertEquals("9",sides.rpeSides?.last?.toPlainString())
+        assertNull(sides.rpe);assertNull(sides.rpeRange)
+        assertEquals(7,ImportMeasurements.grouped("7~x50@8","8",1)?.single()?.actual?.reps)
+        assertNull(ImportMeasurements.individual("@8",5)?.kg)
+        assertNull(ImportMeasurements.grouped("12@8 10@9","8-12",2)?.first()?.kg)
+        assertNull(ImportMeasurements.legacy("12","","8")?.kg)
+        assertFalse(ImportMeasurements.individual("0x180@10",5)!!.recordEligible)
     }
 }

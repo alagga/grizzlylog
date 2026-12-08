@@ -20,7 +20,7 @@ data class PlanSet(
     val target:Prescription get() = Prescription(
         reps.takeUnless { ambiguousReps }?.let(PlanParser::positiveInt),
         kg.takeUnless { ambiguousKg }?.let(PlanParser::decimal)?.takeIf { it.signum()>=0 },
-        rpe.takeUnless { ambiguousRpe }?.let(PlanParser::decimal)?.takeIf { it>=BigDecimal.ONE && it<=BigDecimal.TEN })
+        rpe.takeUnless { ambiguousRpe }?.let(PlanParser::decimal)?.takeIf { it>=BigDecimal.ZERO && it<=BigDecimal.TEN })
 }
 data class PlanExercise(
     val name:String,val row:Int,val count:Int,val layout:Layout,val sets:List<PlanSet>,
