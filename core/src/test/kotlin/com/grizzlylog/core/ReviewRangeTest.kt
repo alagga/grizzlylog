@@ -38,7 +38,7 @@ class ReviewRangeTest {
         val old=fixture()
         val f=findings(old).single { it.kind==ReviewKind.UNKNOWN_PATTERN }
         for(g in listOf(old,fixture("11x140@9",hidden=setOf(2)),fixture("11x140@9",name="Kniebeuge"),
-                fixture("garbage@140@9"),fixture("11x140@9").copy(rows=fixture("11x140@9").rows.mapIndexed { i,r->if(i==2) r.toMutableList().apply { set(5,"") } else r }))) {
+                fixture("garbage@140@9"),fixture("?"),fixture("11x140@9").copy(rows=fixture("11x140@9").rows.mapIndexed { i,r->if(i==2) r.toMutableList().apply { set(5,"") } else r }))) {
             assertNull(ReviewRange.correctedValue(g,plans(g),findings(g),f))
         }
     }

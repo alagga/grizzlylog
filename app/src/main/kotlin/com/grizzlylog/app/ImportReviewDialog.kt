@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -130,12 +131,20 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
     val checking=result?.running==true
     val fixed=result?.takeIf { it.corrected!=null && it.target!=null && (block==null || it.tab==block) }
     var showFixed by remember(fixed) { mutableStateOf(fixed!=null && System.currentTimeMillis()-fixed.completedAt<5000L) }
-    LaunchedEffect(fixed) { if(fixed!=null && showFixed) { delay(3200);showFixed=false } }
+    val listState=rememberLazyListState()
+    LaunchedEffect(fixed) {
+        if(fixed!=null && showFixed) {
+            // Bring the temporary confirmation into view even after a deep scroll.
+            listState.scrollToItem(1)
+            delay(3200)
+            showFixed=false
+        }
+    }
     Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 GrizzlyTopBar(stringResource(R.string.review_title),onUp=onClose,branded=true,blockName=stringResource(R.string.review_title))
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=10.dp)) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=10.dp)) {
                     item(key="review_controls") {
                         Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             if(state.syncing || state.failed.isNotEmpty() || state.blocks.size<state.total)

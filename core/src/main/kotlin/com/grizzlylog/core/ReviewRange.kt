@@ -74,8 +74,9 @@ object ReviewRange {
                 it.week==f.week && it.day==f.day && it.exercise==f.exercise && it.detail==f.detail &&
                 it.set==f.set && it.row==row }) return null
         val measured=e.sets.filter { (f.set==null || it.index==f.set) && it.row==row }.mapNotNull { it.measurement }
-        if(measured.none { it.recognizedNotation && it.hasKnownValues && !it.completionMarker &&
-                !it.repsDate && !it.weightDate && !it.rpeDate }) return null
+        if(measured.isEmpty() || (f.set==null && measured.size!=e.sets.size) || measured.any {
+                !it.recognizedNotation || it.reps==null || it.kg==null || it.completionMarker ||
+                it.repsDate || it.weightDate || it.rpeDate }) return null
         return text
     }
 }

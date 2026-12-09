@@ -317,8 +317,11 @@ class MainActivity : ComponentActivity() {
                     val window=if(old!=null && finding!=null && oldBlock!=null) ReviewRange.window(old.data.grid,oldBlock.projection.days.map { it.second },finding) else null
                     // If the exercise was renamed after recording, prefer the existing full read path.
                     val partial=if(old!=null && window!=null && row!=null && col!=null && finding!=null) {
-                        val fresh=reader.grid(sheet,tab,reviewWindow=window)
-                        val candidate=ReviewRange.patch(old.data.grid,fresh.grid,window,row,col)
+                        val fresh=try { reader.grid(sheet,tab,reviewWindow=window) }
+                            catch(_:IllegalStateException) { null }
+                            catch(_:IllegalArgumentException) { null }
+                            catch(e:SheetsFailure) { if(e.status==400) null else throw e }
+                        val candidate=fresh?.let { ReviewRange.patch(old.data.grid,it.grid,window,row,col) }
                         val identityMatches=oldBlock?.projection?.days.orEmpty().map { it.second }.filter { p->
                             p.day.title==finding.day && p.week.label==finding.week
                         }.flatMap { p->p.exercises.filter { e->e.label.title==finding.exercise && e.label.detail==finding.detail &&
@@ -326,7 +329,7 @@ class MainActivity : ComponentActivity() {
                                 val anchor=(0 until old.data.grid.width).firstOrNull { old.data.grid.cell(p.day.headerRow,it).equals("Order",true) }
                                 anchor!=null && old.data.grid.cell(e.row,anchor+1)==e.name
                             }==true
-                        val formatSame=old.data.redCells.filter { ReviewRange.inside(window,it) }.toSet()==fresh.redCells.filter { ReviewRange.inside(window,it) }.toSet() &&
+                        val formatSame=fresh!=null && old.data.redCells.filter { ReviewRange.inside(window,it) }.toSet()==fresh.redCells.filter { ReviewRange.inside(window,it) }.toSet() &&
                             old.data.links.filterKeys { ReviewRange.inside(window,it) }==fresh.links.filterKeys { ReviewRange.inside(window,it) }
                         if(candidate!=null && formatSame && identityMatches) old.data.copy(grid=candidate) else null
                     } else null
