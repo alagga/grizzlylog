@@ -56,4 +56,19 @@ class ImportReviewTest {
         assertNotEquals(f.acknowledgementKey("sheet",1),f.acknowledgementKey("sheet",2))
         assertNotEquals(f.acknowledgementKey("sheet",1),f.acknowledgementKey("other",1))
     }
+    @Test fun importPriorityDoesNotConflateMovementAndIdentity() {
+        fun finding(k:ReviewKind,name:String)=ImportFinding(k,"Woche 1","Tag 1",3,2,exercise=name)
+        for(n in listOf("Kniebeuge 3-0-3","High Bar Squat","Low Bar Kniebeuge","Safety Bar","Spoto Press 0-2-0","Close Grip Bench Press","Larsen Press","Sumo Kreuzheben","Romanian Deadlift")) {
+            assertNotNull(ImportPolicy.family(n),n)
+            assertEquals(ReviewPriority.MAIN_LIFTS,finding(ReviewKind.UNKNOWN_PATTERN,n).priority(false))
+            assertEquals(ReviewPriority.WARNING,finding(ReviewKind.MISSING_WEIGHT,n).priority(true))
+        }
+        for(n in listOf("Latziehen breit zur Brust","Incline DB Side Raises","Beinpresse","Katana Extensions","Hack Squat")) assertNull(ImportPolicy.family(n),n)
+        assertEquals(ReviewPriority.OTHER,finding(ReviewKind.UNKNOWN_PATTERN,"Row").priority(false))
+        assertEquals(ReviewPriority.PLAN,finding(ReviewKind.MISSING_ANCHOR,"Row").priority(false))
+        assertEquals(ReviewPriority.PLAN,finding(ReviewKind.COUNT_MISMATCH,"Row").priority(true))
+        assertEquals(ReviewPriority.WARNING,finding(ReviewKind.COUNT_MISMATCH,"Row").priority(false))
+        assertEquals(ReviewPriority.PLAN,finding(ReviewKind.DATE_VALUE,"Row").copy(prescriptionIssue=true).priority(true))
+        assertNotEquals(ExerciseNames.historyKey("Low Bar Kniebeuge"),ExerciseNames.historyKey("High Bar Kniebeuge"))
+    }
 }
