@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.grizzlylog.core.*
 
 @Composable
-fun ArchiveSummary(state:ArchiveState,selected:Int?) {
+fun ArchiveSummary(state:ArchiveState,selected:Int?,recheck:ReviewRecheck?,onRecheck:(Int)->Unit,onExternal:(Int)->Unit) {
     if(state.total==0) return
     var reviewOpen by remember(state.sheet) { mutableStateOf(false) }
     val prefs=LocalContext.current.getSharedPreferences("import-review",android.content.Context.MODE_PRIVATE)
@@ -25,7 +25,7 @@ fun ArchiveSummary(state:ArchiveState,selected:Int?) {
         } }
         result
     }
-    if(reviewOpen) ImportReviewDialog(state) { reviewOpen=false }
+    if(reviewOpen) ImportReviewDialog(state,recheck,onRecheck,onExternal) { reviewOpen=false }
     val count=state.blocks.size.coerceAtMost(state.total)
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {
         TextButton(onClick={reviewOpen=true},contentPadding=PaddingValues(horizontal=0.dp,vertical=4.dp)) {

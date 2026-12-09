@@ -52,15 +52,30 @@ private fun ImportFinding.hint()=when(kind) {
     ReviewKind.MISSING_REPS->R.string.review_hint_reps
     ReviewKind.AMBIGUOUS_VALUE->R.string.review_hint_ambiguous
 }
-private data class ReviewRow(val block:String,val tab:Int,val finding:ImportFinding,val key:String,val priority:ReviewPriority)
-private fun ReviewPriority.title()=when(this) {
-    ReviewPriority.PLAN->R.string.review_priority_plan
-    ReviewPriority.MAIN_LIFTS->R.string.review_priority_main
-    ReviewPriority.OTHER->R.string.review_priority_other
-    ReviewPriority.WARNING->R.string.review_priority_warning
+data class ReviewRecheck(val sheet:String,val tab:Int,val running:Boolean=false,val message:Int?=null,val before:Int?=null,val after:Int?=null)
+private data class ReviewRow(val block:String,val tab:Int,val finding:ImportFinding,val key:String,val priority:ReviewPriority,val section:ReviewSection)
+private fun ReviewSection.title()=when(this) {
+    ReviewSection.PLAN->R.string.review_priority_plan
+    ReviewSection.MAIN_LIFTS->R.string.review_priority_main
+    ReviewSection.OTHER->R.string.review_priority_other
+    ReviewSection.MAIN_WARNING->R.string.review_main_warning
+    ReviewSection.STRUCTURE_WARNING->R.string.review_structure_warning
+    ReviewSection.MISSING_VALUES->R.string.review_missing_values
+    ReviewSection.UNCERTAIN_VALUES->R.string.review_uncertain_values
+    ReviewSection.IGNORED->R.string.review_ignored
+}
+private fun ReviewSection.explanation()=when(this) {
+    ReviewSection.PLAN->R.string.review_explain_plan
+    ReviewSection.MAIN_LIFTS->R.string.review_explain_main
+    ReviewSection.OTHER->R.string.review_explain_other
+    ReviewSection.MAIN_WARNING->R.string.review_explain_main_warning
+    ReviewSection.STRUCTURE_WARNING->R.string.review_explain_structure_warning
+    ReviewSection.MISSING_VALUES->R.string.review_explain_missing
+    ReviewSection.UNCERTAIN_VALUES->R.string.review_explain_uncertain
+    ReviewSection.IGNORED->R.string.review_explain_ignored
 }
 @Composable
-fun ImportReviewDialog(state:ArchiveState,onClose:()->Unit) {
+fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Int)->Unit,onExternal:(Int)->Unit,onClose:()->Unit) {
     val prefs=LocalContext.current.getSharedPreferences("import-review",android.content.Context.MODE_PRIVATE)
     val scope=remember(state.sheet) { PlanParser.digest(state.sheet) }
     var ignored by remember(scope) { mutableStateOf(prefs.getStringSet(scope,emptySet()).orEmpty().toSet()) }
@@ -76,18 +91,22 @@ fun ImportReviewDialog(state:ArchiveState,onClose:()->Unit) {
     val current=remember(blocks) { blocks.firstOrNull { PlanSelection.number(it.tab.name)!=null }?.tab?.id }
     val rows=remember(blocks,state.sheet,current) {
         blocks.flatMap { b->b.projection.review.sortedWith(compareBy<ImportFinding>{ it.row ?: -1 }.thenBy { it.column ?: -1 }.thenBy { it.set ?: -1 }).map {
-            ReviewRow(b.tab.name,b.tab.id,it,it.acknowledgementKey(state.sheet,b.tab.id),it.priority(b.tab.id==current))
+            ReviewRow(b.tab.name,b.tab.id,it,it.acknowledgementKey(state.sheet,b.tab.id),it.priority(b.tab.id==current),it.section(b.tab.id==current))
         } }.distinctBy { it.key }
     }
     val scoped=remember(rows,block) { rows.filter { block==null || it.tab==block } }
     val buckets=remember(scoped,ignored) {
-        ReviewPriority.entries.map { p->scoped.filter { it.priority==p && (p==ReviewPriority.PLAN || it.key !in ignored) } }
+        ReviewSection.entries.map { section->
+            scoped.filter { row->
+                if(section==ReviewSection.IGNORED) row.priority!=ReviewPriority.PLAN && row.key in ignored
+                else row.section==section && (row.priority==ReviewPriority.PLAN || row.key !in ignored)
+            }
+        }
     }
-    val dismissed=remember(scoped,ignored) { scoped.filter { it.priority!=ReviewPriority.PLAN && it.key in ignored } }
-    val activeMode=if(mode<0) (0..2).firstOrNull { buckets[it].isNotEmpty() } ?: 0 else mode
-    val visible=remember(buckets,dismissed,activeMode,query) {
+    val activeMode=if(mode !in ReviewSection.entries.indices) (0..2).firstOrNull { buckets[it].isNotEmpty() } ?: 0 else mode
+    val visible=remember(buckets,activeMode,query) {
         val terms=query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-        (if(activeMode==4) dismissed else buckets[activeMode]).filter { x->
+        buckets[activeMode].filter { x->
             terms.all { term->listOf(x.block,x.finding.week,x.finding.day,x.finding.exercise,x.finding.detail,x.finding.cell,x.finding.raw,x.finding.cellValue.orEmpty()).any { it.contains(term,true) } }
         }
     }
@@ -96,7 +115,9 @@ fun ImportReviewDialog(state:ArchiveState,onClose:()->Unit) {
     val uriHandler=LocalUriHandler.current
     fun link(tab:Int,cell:String="")="https://docs.google.com/spreadsheets/d/"+state.sheet+"/edit#gid="+tab+(if(cell.isNotBlank()) "&range="+cell else "")
     var openFailed by remember { mutableStateOf(false) }
-    fun open(url:String) { runCatching { uriHandler.openUri(url) }.onFailure { openFailed=true } }
+    fun open(tab:Int,cell:String="") { openFailed=false;runCatching { uriHandler.openUri(link(tab,cell)) }.onSuccess { onExternal(tab) }.onFailure { openFailed=true } }
+    val result=recheck?.takeIf { it.sheet==state.sheet }
+    val checking=result?.running==true
     Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -119,22 +140,37 @@ fun ImportReviewDialog(state:ArchiveState,onClose:()->Unit) {
                         }
                     }
                 }
-                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                    (ReviewPriority.entries.mapIndexed { i,p->p.title() to buckets[i].size }+ (R.string.review_ignored to dismissed.size)).forEachIndexed { index,(label,n)->
-                        FilterChip(activeMode==index,{mode=index},{Text(stringResource(label,n))})
+                for(range in listOf(0..2,3..7)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        range.forEach { index->
+                            val section=ReviewSection.entries[index]
+                            FilterChip(activeMode==index,{mode=index},{Text(stringResource(section.title(),buckets[index].size))})
+                        }
                     }
                 }
-                Text(stringResource(when(activeMode) { 0->R.string.review_explain_plan;1->R.string.review_explain_main;2->R.string.review_explain_other;3->R.string.review_explain_warning;else->R.string.review_explain_ignored }),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(ReviewSection.entries[activeMode].explanation()),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text(stringResource(R.string.review_search))})
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     val tab=block
-                    if(tab!=null) TextButton(onClick={open(link(tab))}) { Text(stringResource(R.string.review_open_block)) }
+                    if(tab!=null) {
+                        TextButton(onClick={open(tab)},enabled=!checking) { Text(stringResource(R.string.review_open_block)) }
+                        TextButton(onClick={onRecheck(tab)},enabled=!checking && !state.syncing) { Text(stringResource(R.string.review_recheck)) }
+                    }
                     TextButton(enabled=errors.isNotEmpty(),onClick={
                         clipboard.setText(AnnotatedString(errors.joinToString("\n") { x->
                             listOf(x.block,x.finding.week,x.finding.day,x.finding.exercise,x.finding.cell,
                                 x.finding.cellValue ?: x.finding.raw,link(x.tab,x.finding.cell)).joinToString(" · ")
                         }))
                     }) { Text(stringResource(R.string.review_copy_errors)) }
+                }
+                if(result!=null && (block==null || result.tab==block)) {
+                    val label=blocks.firstOrNull { it.tab.id==result.tab }?.tab?.name.orEmpty()
+                    val message=result.message
+                    val after=result.after
+                    val before=result.before
+                    if(result.running) { LinearProgressIndicator(Modifier.fillMaxWidth());Text(stringResource(R.string.review_recheck_running,label),style=MaterialTheme.typography.bodySmall) }
+                    else if(message!=null) Text(label+": "+stringResource(message),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+                    else if(after!=null && before!=null) Text(stringResource(R.string.review_recheck_result,label,after,before),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
                 }
                 if(openFailed) Text(stringResource(R.string.review_open_failed),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.review_visible,visible.size),style=MaterialTheme.typography.labelMedium)
@@ -178,7 +214,8 @@ fun ImportReviewDialog(state:ArchiveState,onClose:()->Unit) {
                                     SelectionContainer { Text(proposed,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary) }
                                 }
                                 Row(Modifier.horizontalScroll(rememberScrollState())) {
-                                if(f.cell.isNotBlank()) TextButton(onClick={open(link(row.tab,f.cell))}) { Text(stringResource(R.string.review_open_cell)) }
+                                if(f.cell.isNotBlank()) TextButton(onClick={open(row.tab,f.cell)},enabled=!checking) { Text(stringResource(R.string.review_open_cell)) }
+                                TextButton(onClick={onRecheck(row.tab)},enabled=!checking && !state.syncing) { Text(stringResource(R.string.review_recheck)) }
                                 if(row.priority!=ReviewPriority.PLAN) TextButton(onClick={acknowledge(row.key,row.key !in ignored)}) { Text(stringResource(if(row.key in ignored) R.string.review_restore else R.string.review_ignore)) }
                                 TextButton(onClick={
                                     clipboard.setText(AnnotatedString(listOf(location,f.exercise,f.detail,setText,reason,countText,

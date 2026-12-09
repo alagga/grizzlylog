@@ -273,6 +273,64 @@ class MainActivity : ComponentActivity() {
     private var archiveJobNetwork=false
     private var archiveJobTabs:List<SheetTab> = emptyList()
     private var selectedFetchedAt=0L
+    private var reviewRecheck by mutableStateOf<ReviewRecheck?>(null)
+    private var pendingReviewLink:Pair<String,Int>?=null
+
+    private fun reviewLinkOpened(tab:Int) { sheetId?.let { pendingReviewLink=it to tab } }
+
+    /** Fresh targeted read; never switches the selected plan or mutates a source cell. */
+    private fun recheckReview(tabId:Int) {
+        val sheet=sheetId ?: return
+        val tab=catalog(tabs).firstOrNull { it.id==tabId } ?: return
+        if(pendingReviewLink==(sheet to tabId)) pendingReviewLink=null
+        if(busy || saving || archiveState.syncing || workoutOpen || sessions.any { it.timing.running }) {
+            reviewRecheck=ReviewRecheck(sheet,tabId,message=R.string.review_recheck_busy);return
+        }
+        if(!online()) { reviewRecheck=ReviewRecheck(sheet,tabId,message=R.string.review_recheck_failed);return }
+        val before=archiveState.blocks[tabId]?.projection?.review?.size ?: 0
+        val available=tabs
+        val selected=chosen?.id==tabId
+        busy=true
+        reviewRecheck=ReviewRecheck(sheet,tabId,running=true)
+        fun failed(message:Int) {
+            if(isDestroyed) return
+            busy=false
+            reviewRecheck=ReviewRecheck(sheet,tabId,message=message)
+            diagnostics.event("review_recheck_failed")
+        }
+        val req=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets.readonly"))).build()
+        Identity.getAuthorizationClient(this).authorize(req).addOnSuccessListener(this) { result ->
+            val access=result.accessToken
+            if(result.hasResolution() || access.isNullOrBlank()) { failed(R.string.reconnect_needed);return@addOnSuccessListener }
+            archiveExecutor.execute {
+                try {
+                    val fetched=System.currentTimeMillis()
+                    val reader=SheetsReader(access)
+                    // Refresh metadata, too: a removed or renamed tab must not be reported as fixed.
+                    val freshTabs=reader.tabs(sheet)
+                    if(freshTabs.none { it==tab }) throw java.io.IOException("Block changed")
+                    val grid=reader.grid(sheet,tab,compact=!selected)
+                    val names=history.capture(sheet,tab.id,grid)
+                    val parsed=PlanProjection.build(grid,names)
+                    val cached=CachedPlan(sheet,tab,available,grid,names,fetched)
+                    archive.save(cached)
+                    if(selected) cache.save(cached)
+                    runOnUiThread {
+                        if(isDestroyed) return@runOnUiThread
+                        busy=false
+                        if(sheetId!=sheet) { reviewRecheck=null;return@runOnUiThread }
+                        if(selected && chosen?.id==tabId) {
+                            imported=grid;historicalNames=names;projection=parsed;selectedFetchedAt=fetched
+                        }
+                        archiveState=archiveState.copy(blocks=archiveState.blocks+(tabId to ArchivedBlock(tab,parsed,fetched)),failed=archiveState.failed-tabId)
+                        reviewRecheck=ReviewRecheck(sheet,tabId,before=before,after=parsed.review.size)
+                        diagnostics.event("review_recheck_completed",parsed.review.size)
+                    }
+                } catch(e:OutOfMemoryError) { runOnUiThread { failed(R.string.review_recheck_failed) } }
+                  catch(e:Exception) { runOnUiThread { failed(R.string.review_recheck_failed) } }
+            }
+        }.addOnFailureListener(this) { failed(R.string.review_recheck_failed) }
+    }
 
     private fun loadArchive(sheet:String,available:List<SheetTab>,accessToken:String?,force:Boolean=false) {
         if(isDestroyed) return
@@ -496,7 +554,9 @@ class MainActivity : ComponentActivity() {
         resumed=true
         refreshHandler.removeCallbacks(refreshTick)
         if(cacheReady) WorkoutNotification.sync(this)
-        refresh()
+        val pending=pendingReviewLink
+        pendingReviewLink=null
+        if(pending!=null && pending.first==sheetId) recheckReview(pending.second) else refresh()
         refreshHandler.postDelayed(refreshTick,refreshIntervalMs)
     }
     override fun onPause() {
@@ -867,7 +927,7 @@ class MainActivity : ComponentActivity() {
                             {s,rpe->saveTimingSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) {diagnostics.event("session_finished");refreshAfterWorkout()} }},
                             {s->abortTarget=s},Modifier.fillMaxSize(),weekStatuses)
                         screen==2 -> FeedbackScreen(feedbackSessions,saving,{ s,done->saveSession(s,done) },::selectVideo,::shareFeedback,::copyText,Modifier.fillMaxSize().padding(horizontal=12.dp))
-                        screen==3 -> HistoryScreen(sessions,sheetId,chosen,projection,archiveState,Modifier.fillMaxSize().padding(horizontal=12.dp))
+                        screen==3 -> HistoryScreen(sessions,sheetId,chosen,projection,archiveState,Modifier.fillMaxSize().padding(horizontal=12.dp),reviewRecheck,::recheckReview,::reviewLinkOpened)
                         else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
                             if(data==null && tabs.isEmpty()) item {
                                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -904,7 +964,7 @@ class MainActivity : ComponentActivity() {
                                     Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
                                         Text(chosen?.name.orEmpty(),style=MaterialTheme.typography.headlineSmall)
                                         if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
-                                        if(archiveState.sheet==sheetId) ArchiveSummary(archiveState,chosen?.id)
+                                        if(archiveState.sheet==sheetId) ArchiveSummary(archiveState,chosen?.id,reviewRecheck,::recheckReview,::reviewLinkOpened)
                                         Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.titleMedium)
                                     }
                                 }

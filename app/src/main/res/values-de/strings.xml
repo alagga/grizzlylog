@@ -314,4 +314,17 @@
     <string name="review_explain_warning">Fehlende oder unsichere Werte werden nicht erfunden. Nur bekannte Felder nutzen; Hinweise bei Bedarf ignorieren.</string>
     <string name="review_explain_ignored">Zurückgestellte Hinweise. Geänderte Quellenangaben erscheinen erneut; Hinweise lassen sich wiederherstellen.</string>
     <string name="review_proposed_correction">Korrekturvorschlag für die Quelle (vor Änderung prüfen)</string>
+    <string name="review_main_warning">Mainlift-Warnungen (%1$d)</string>
+    <string name="review_structure_warning">Alte Struktur (%1$d)</string>
+    <string name="review_missing_values">Fehlende Werte (%1$d)</string>
+    <string name="review_uncertain_values">Unsichere Werte (%1$d)</string>
+    <string name="review_explain_main_warning">Fehlende oder unsichere Mainlift-Messwerte. Optional; keine Werte schätzen.</string>
+    <string name="review_explain_structure_warning">Historische Abweichungen zwischen Soll-Satzanzahl und Satzzeilen. Keine automatische Änderung.</string>
+    <string name="review_explain_missing">Fehlende Gewichte oder Wiederholungen bei sonstigen Übungen. Bekannte Werte bleiben erhalten.</string>
+    <string name="review_explain_uncertain">Unsichere historische Werte bei sonstigen Übungen; keine Schätzung.</string>
+    <string name="review_recheck">Block erneut prüfen</string>
+    <string name="review_recheck_running">%1$s wird erneut geprüft…</string>
+    <string name="review_recheck_result">%1$s erneut geprüft: jetzt %2$d Hinweise, vorher %3$d.</string>
+    <string name="review_recheck_failed">Nachprüfung fehlgeschlagen. Bisherige Hinweise bleiben erhalten.</string>
+    <string name="review_recheck_busy">Laufendes Training oder Synchronisation beenden und erneut prüfen.</string>
 </resources>

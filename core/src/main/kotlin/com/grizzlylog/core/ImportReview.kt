@@ -3,6 +3,8 @@ package com.grizzlylog.core
 enum class ReviewCategory { PATTERN, STRUCTURE, SOURCE }
 enum class ReviewSeverity { ERROR, WARNING }
 enum class ReviewPriority { PLAN, MAIN_LIFTS, OTHER, WARNING }
+/** UI sections only: warnings do not become errors because of exercise relevance. */
+enum class ReviewSection { PLAN, MAIN_LIFTS, OTHER, MAIN_WARNING, STRUCTURE_WARNING, MISSING_VALUES, UNCERTAIN_VALUES, IGNORED }
 enum class ReviewKind(val category:ReviewCategory,val severity:ReviewSeverity=ReviewSeverity.WARNING) {
     UNKNOWN_PATTERN(ReviewCategory.PATTERN,ReviewSeverity.ERROR), ORPHAN_QUALIFIER(ReviewCategory.PATTERN,ReviewSeverity.ERROR),
     MISSING_ANCHOR(ReviewCategory.STRUCTURE,ReviewSeverity.ERROR), COUNT_MISMATCH(ReviewCategory.STRUCTURE),
@@ -25,6 +27,17 @@ data class ImportFinding(
         kind.severity==ReviewSeverity.WARNING -> ReviewPriority.WARNING
         family!=null -> ReviewPriority.MAIN_LIFTS
         else -> ReviewPriority.OTHER
+    }
+    fun section(currentBlock:Boolean):ReviewSection = when(priority(currentBlock)) {
+        ReviewPriority.PLAN -> ReviewSection.PLAN
+        ReviewPriority.MAIN_LIFTS -> ReviewSection.MAIN_LIFTS
+        ReviewPriority.OTHER -> ReviewSection.OTHER
+        ReviewPriority.WARNING -> when {
+            kind==ReviewKind.COUNT_MISMATCH -> ReviewSection.STRUCTURE_WARNING
+            family!=null -> ReviewSection.MAIN_WARNING
+            kind==ReviewKind.MISSING_WEIGHT || kind==ReviewKind.MISSING_REPS -> ReviewSection.MISSING_VALUES
+            else -> ReviewSection.UNCERTAIN_VALUES
+        }
     }
     val proposedCorrection:String? get()=if(kind==ReviewKind.UNKNOWN_PATTERN) ImportMeasurements.correctionHint(raw) else null
     /** A changed value or location invalidates a prior acknowledgement. */

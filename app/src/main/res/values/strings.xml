@@ -314,4 +314,17 @@
     <string name="review_explain_warning">Missing or uncertain values are not invented. Use known fields only; ignore or restore findings as needed.</string>
     <string name="review_explain_ignored">Deferred findings. Changed source values reappear; restore any finding here.</string>
     <string name="review_proposed_correction">Suggested source correction (verify before editing)</string>
+    <string name="review_main_warning">Main-lift warnings (%1$d)</string>
+    <string name="review_structure_warning">Historical structure (%1$d)</string>
+    <string name="review_missing_values">Missing values (%1$d)</string>
+    <string name="review_uncertain_values">Uncertain values (%1$d)</string>
+    <string name="review_explain_main_warning">Known missing or uncertain main-lift measurements. Optional; never infer missing values.</string>
+    <string name="review_explain_structure_warning">Historical prescribed/physical set count differences. No automatic changes.</string>
+    <string name="review_explain_missing">Missing weight or reps in other exercises. Keep known fields.</string>
+    <string name="review_explain_uncertain">Uncertain historical values in other exercises; do not guess.</string>
+    <string name="review_recheck">Recheck block</string>
+    <string name="review_recheck_running">Rechecking %1$s…</string>
+    <string name="review_recheck_result">%1$s rechecked: %2$d findings now, %3$d before.</string>
+    <string name="review_recheck_failed">Recheck failed. Existing findings are retained.</string>
+    <string name="review_recheck_busy">Finish the current workout or synchronization, then recheck.</string>
 </resources>
