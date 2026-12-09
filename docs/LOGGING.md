@@ -26,3 +26,5 @@ Build 25: review_pattern/review_structure/review_source aggregate numeric counts
 Build 28: review_plan_structure, review_main_lift_findings, review_other_findings, review_historical_warnings are aggregate counts under historical priority semantics (current block UI reclassifies prescription/count). No source data logged.
 
 Build 30: review_range_read or review_full_read after successful revalidation, no private cell content in diagnostics. review_recheck_completed count remains aggregate.
+
+Build 31: review_recheck_started, review_recheck_ms (elapsed ms including auth), review_fix_confirmed 0/1; review_range_fallback 1 block request, 2 cache unavailable/stamp mismatch, 3 unsupported/oversized range, 4 validation fallback. Only numeric aggregate evidence; no cell contents or identifiers.

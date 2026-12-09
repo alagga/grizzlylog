@@ -292,6 +292,9 @@ class MainActivity : ComponentActivity() {
         val before=oldBlock?.projection?.review?.size ?: 0
         val available=tabs
         val selected=chosen?.id==tabId
+        val selectedCache=if(selected) imported?.let { CachedPlan(sheet,tab,available,it,historicalNames,selectedFetchedAt) } else null
+        val start=SystemClock.elapsedRealtime()
+        diagnostics.event("review_recheck_started")
         busy=true
         reviewRecheck=ReviewRecheck(sheet,tabId,running=true,target=target.finding)
         fun failed(message:Int) {
@@ -308,11 +311,9 @@ class MainActivity : ComponentActivity() {
                 try {
                     val fetched=System.currentTimeMillis()
                     val reader=SheetsReader(access)
-                    // Refresh metadata, too: a removed or renamed tab must not be reported as fixed.
-                    val freshTabs=reader.tabs(sheet)
-                    if(freshTabs.none { it==tab }) throw java.io.IOException("Block changed")
+                    // grid() validates the tab's id, name, visibility and GRID type with its metadata read.
                     val finding=target.finding
-                    val old=if(!selected && finding!=null && oldBlock!=null) archive.read(sheet,tab)?.takeIf { it.fetchedAt==oldBlock.fetchedAt } else null
+                    val old=if(finding!=null && oldBlock!=null) (selectedCache ?: archive.read(sheet,tab))?.takeIf { it.fetchedAt==oldBlock.fetchedAt } else null
                     val row=finding?.row;val col=finding?.column
                     val window=if(old!=null && finding!=null && oldBlock!=null) ReviewRange.window(old.data.grid,oldBlock.projection.days.map { it.second },finding) else null
                     // If the exercise was renamed after recording, prefer the existing full read path.
@@ -333,6 +334,7 @@ class MainActivity : ComponentActivity() {
                             old.data.links.filterKeys { ReviewRange.inside(window,it) }==fresh.links.filterKeys { ReviewRange.inside(window,it) }
                         if(candidate!=null && formatSame && identityMatches) old.data.copy(grid=candidate) else null
                     } else null
+                    if(partial==null) diagnostics.event("review_range_fallback",when { finding==null->1;old==null->2;window==null->3;else->4 })
                     val grid=partial ?: reader.grid(sheet,tab,compact=!selected)
                     val names=if(partial!=null && old!=null) old.names else history.capture(sheet,tab.id,grid)
                     val parsed=PlanProjection.build(grid,names)
@@ -347,12 +349,14 @@ class MainActivity : ComponentActivity() {
                         busy=false
                         if(sheetId!=sheet) { reviewRecheck=null;return@runOnUiThread }
                         if(selected && chosen?.id==tabId) {
-                            imported=grid;historicalNames=names;projection=parsed;selectedFetchedAt=fetched
+                            imported=grid;historicalNames=names;projection=parsed;selectedFetchedAt=stamp
                         }
                         archiveState=archiveState.copy(blocks=archiveState.blocks+(tabId to ArchivedBlock(tab,parsed,stamp)),failed=if(partial==null) archiveState.failed-tabId else archiveState.failed)
                         reviewRecheck=ReviewRecheck(sheet,tabId,before=before,after=parsed.review.size,target=finding,corrected=corrected,partial=partial!=null)
                         diagnostics.event(if(partial!=null) "review_range_read" else "review_full_read")
                         diagnostics.event("review_recheck_completed",parsed.review.size)
+                        diagnostics.event("review_recheck_ms",(SystemClock.elapsedRealtime()-start).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                        diagnostics.event("review_fix_confirmed",if(corrected!=null) 1 else 0)
                     }
                 } catch(e:OutOfMemoryError) { runOnUiThread { failed(R.string.review_recheck_failed) } }
                   catch(e:Exception) { runOnUiThread { failed(R.string.review_recheck_failed) } }
