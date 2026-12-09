@@ -5,8 +5,8 @@ import java.math.BigDecimal
 data class Prescription(val reps: Int?, val kg: BigDecimal?, val rpe: BigDecimal?)
 data class Actual(val reps: Int, val kg: BigDecimal, val rpe: BigDecimal?) {
     init {
-        require(reps > 0 && kg.signum() >= 0)
-        require(rpe == null || rpe >= BigDecimal.ONE && rpe <= BigDecimal.TEN)
+        require(reps in 0..1000 && kg.signum() >= 0)
+        require(rpe == null || rpe >= BigDecimal.ZERO && rpe <= BigDecimal.TEN)
     }
 }
 enum class Layout { INDIVIDUAL, GROUPED }
@@ -25,7 +25,7 @@ data class SetSnapshot(
 data class SessionDraft(val localId: String, val day: Int, val generalFeedback: String = "",
     val sessionRpe: BigDecimal? = null) {
     init { require(day > 0 && localId.isNotBlank()) }
-    fun canFinish(): Boolean = sessionRpe?.let { it >= BigDecimal.ONE && it <= BigDecimal.TEN } ?: false
+    fun canFinish(): Boolean = sessionRpe?.let { it >= BigDecimal.ZERO && it <= BigDecimal.TEN } ?: false
     fun heading(): String = "Tag $day Training:" + if (generalFeedback.isBlank()) "" else "\n$generalFeedback"
 }
 private fun BigDecimal.de(): String = stripTrailingZeros().toPlainString().replace('.', ',')

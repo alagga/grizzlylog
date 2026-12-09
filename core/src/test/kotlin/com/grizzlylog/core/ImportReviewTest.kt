@@ -47,4 +47,13 @@ class ImportReviewTest {
         assertEquals("Row",issue.exercise);assertEquals(1,issue.set)
         assertEquals("",issue.cellValue);assertTrue(issue.raw.contains("7,5"))
     }
+    @Test fun reviewSeverityAndAcknowledgement() {
+        assertEquals(ReviewSeverity.ERROR,ReviewKind.UNKNOWN_PATTERN.severity)
+        assertEquals(ReviewSeverity.WARNING,ReviewKind.COUNT_MISMATCH.severity)
+        assertEquals(ReviewSeverity.WARNING,ReviewKind.MISSING_WEIGHT.severity)
+        val f=ImportFinding(ReviewKind.MISSING_WEIGHT,"Woche 1","Tag 1",3,2,raw="12@8")
+        assertNotEquals(f.acknowledgementKey("sheet",1),f.copy(raw="12@9").acknowledgementKey("sheet",1))
+        assertNotEquals(f.acknowledgementKey("sheet",1),f.acknowledgementKey("sheet",2))
+        assertNotEquals(f.acknowledgementKey("sheet",1),f.acknowledgementKey("other",1))
+    }
 }

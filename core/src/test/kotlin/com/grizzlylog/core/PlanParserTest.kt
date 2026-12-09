@@ -51,7 +51,7 @@ class PlanParserTest {
     @Test fun uncertainAndFractionalGroupsPreserveFollowingSet() {
         val a=PlanParser.groupedSlots("12x50@9/8 10@8","8-12",2)!!
         assertEquals(12,a[0]?.reps)
-        assertNull(a[0]?.rpe)
+        assertEquals("8.5",a[0]?.rpe?.toPlainString())
         assertEquals(10,a[1]?.reps)
         assertEquals("50",a[1]?.kg?.toPlainString())
         val b=PlanParser.groupedSlots("10,5x40@9 9@8","8-12",2)!!
@@ -59,7 +59,7 @@ class PlanParserTest {
         assertEquals(9,b[1]?.reps)
         assertEquals("40",b[1]?.kg?.toPlainString())
         val c=PlanParser.groupedSlots("40","12@8/7 10@8",2)!!
-        assertNull(c[0]?.rpe)
+        assertEquals("7.5",c[0]?.rpe?.toPlainString())
         assertEquals(10,c[1]?.reps)
         assertNull(PlanParser.groupedSlots("10@8 9@8","8-12",2))
         val d=PlanParser.groupedSlots("12x50@8;bad;9@8","8-12",3)!!

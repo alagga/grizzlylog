@@ -289,4 +289,17 @@
     <string name="review_hint_ambiguous">Check the original notation. Preserve known parts; do not guess an exact value from an ambiguous one.</string>
     <string name="review_blank">(empty cell)</string>
     <string name="review_context">Affected set / source context</string>
+    <string name="review_summary">Import: %1$d/%2$d blocks · %3$d errors</string>
+    <string name="review_all_blocks">All blocks</string>
+    <string name="review_errors">Errors (%1$d)</string>
+    <string name="review_warnings">Warnings (%1$d)</string>
+    <string name="review_ignored">Ignored (%1$d)</string>
+    <string name="review_open_block">Open block</string>
+    <string name="review_open_cell">Open cell</string>
+    <string name="review_copy_errors">Copy error list</string>
+    <string name="review_open_failed">Could not open Google Sheets.</string>
+    <string name="review_ignore">Ignore warning</string>
+    <string name="review_restore">Restore warning</string>
+    <string name="picker_select">Select %1$s</string>
+    <string name="picker_clear">Not entered</string>
 </resources>

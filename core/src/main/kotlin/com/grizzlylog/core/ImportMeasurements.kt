@@ -8,18 +8,19 @@ data class ImportedMeasurement(
     val reps:BigDecimal?=null,val kg:BigDecimal?=null,val rpe:BigDecimal?=null,
     val rpeRange:NumericInterval?=null,val annotation:String="",val repsFromPrescription:Boolean=false,
     val repsDate:Boolean=false,val weightDate:Boolean=false,val rpeDate:Boolean=false,
-    val durationLoad:Boolean=false
+    val durationLoad:Boolean=false,val rpeSides:NumericInterval?=null
 ) {
     val actual:Actual? get() {
         val n=reps?.let { runCatching { it.intValueExact() }.getOrNull() }
         val w=kg
-        return if(n!=null && n in 1..1000 && w!=null && w.signum()>=0) Actual(n,w,rpe) else null
+        return if(n!=null && n in 0..1000 && w!=null && w.signum()>=0) Actual(n,w,rpe) else null
     }
-    val hasKnownValues:Boolean get()=reps!=null || kg!=null || rpe!=null || rpeRange!=null
-    val recordEligible:Boolean get()=actual!=null && annotation.isBlank()
+    val hasKnownValues:Boolean get()=reps!=null || kg!=null || rpe!=null || rpeRange!=null || rpeSides!=null
+    val recordEligible:Boolean get()=actual?.let { it.reps>0 }==true && annotation.isBlank()
     val completionMarker:Boolean get()=repsText.isBlank() && rpeText.isBlank() && weightText.trim().lowercase(java.util.Locale.ROOT) in setOf("done","erledigt")
     val fractional:Boolean get()=reps?.stripTrailingZeros()?.scale()?.let { it>0 }==true
-    val isStrict:Boolean get()=actual!=null && annotation.isBlank() && (rpe!=null || rpeText=="?")
+    val recognizedNotation:Boolean get()=hasKnownValues || listOf(repsText,weightText,rpeText).any { it.contains('?') } || raw.trim()=="?"
+    val isStrict:Boolean get()=actual!=null && annotation.isBlank() && rpeSides==null && (rpe!=null || rpeText=="?")
     fun display():String {
         if(completionMarker) return weightText
         if(durationLoad) return weightText.ifBlank { "?" }+" kg"+(if(rpeText.isNotBlank()) " @ "+rpeText else "")
@@ -47,7 +48,7 @@ object ImportMeasurements {
     private val n="[0-9]+(?:[.,][0-9]+)?"
     private val repToken="(?:$n(?:\\s*[-–/]\\s*$n|\\([.,]5\\)|[~?])?|\\?)"
     private val weightToken="(?:[-+]?$n\\?*|\\?)"
-    private val rpeToken="(?:$n(?:\\s*[-–/]\\s*$n|\\?)?|\\?)"
+    private val rpeToken="(?:$n(?:\\s*[-–/]\\s*$n)?\\?*|\\?)"
     private val explicit=Regex("^($repToken)?\\s*[x×]\\s*($weightToken)\\s*@\\s*($rpeToken)$")
     private val short=Regex("^($repToken)\\s*@\\s*($rpeToken)$")
     private val individual=Regex("^($weightToken)?\\s*@\\s*($rpeToken)$")
@@ -62,23 +63,28 @@ object ImportMeasurements {
                          repDate:Boolean=false,kgDate:Boolean=false,rpeDate:Boolean=false,
                          note:String="",inferred:Boolean=false):ImportedMeasurement =
         ImportedMeasurement(raw,reps,weight,rpe,
-            reps.takeUnless { repDate }?.let(PlanParser::decimal)?.takeIf { it>BigDecimal.ZERO && it<=BigDecimal("1000") },
+            reps.takeUnless { repDate }?.trim()?.removeSuffix("~")?.trim()?.let(PlanParser::decimal)?.takeIf { it>=BigDecimal.ZERO && it<=BigDecimal("1000") },
             weight.takeUnless { kgDate }?.let(PlanParser::decimal),
-            rpe.takeUnless { rpeDate }?.let(PlanParser::decimal)?.takeIf { it in BigDecimal.ONE..BigDecimal.TEN },
-            rpe.takeUnless { rpeDate }?.let { NumericInterval.parse(it,BigDecimal.ONE,BigDecimal.TEN) },note,inferred,repDate,kgDate,rpeDate)
+            rpe.takeUnless { rpeDate }?.let { text->
+                PlanParser.decimal(text)?.takeIf { it in BigDecimal.ZERO..BigDecimal.TEN }
+                    ?: text.takeIf { it.contains('/') }?.let { NumericInterval.parse(it,BigDecimal.ZERO,BigDecimal.TEN) }
+                        ?.let { (it.first+it.last).divide(BigDecimal("2")) }
+            },
+            rpe.takeUnless { rpeDate || it.contains('/') }?.let { NumericInterval.parse(it,BigDecimal.ZERO,BigDecimal.TEN) },note,inferred,repDate,kgDate,rpeDate,
+            rpeSides=rpe.takeUnless { rpeDate || !it.contains('/') }?.let { NumericInterval.parse(it,BigDecimal.ZERO,BigDecimal.TEN) })
     fun legacy(reps:String,kg:String,rpe:String,repDate:Boolean=false,kgDate:Boolean=false,rpeDate:Boolean=false):ImportedMeasurement? {
         if(listOf(reps,kg,rpe).none(::meaningful)) return null
         return measured(listOf(reps,kg,rpe).joinToString(" | "),reps,kg,rpe,repDate,kgDate,rpeDate)
     }
     fun individual(raw:String,prescribed:Int?):ImportedMeasurement? {
-        val t=raw.trim()
+        val t=raw.trim().replace(Regex("(?<=\\d)\\s+\\?$"),"?")
         if(!meaningful(t)) return null
-        explicit.matchEntire(t)?.let { m->return measured(t,m.groupValues[1],m.groupValues[2],m.groupValues[3]) }
+        explicit.matchEntire(t)?.let { m->return measured(raw.trim(),m.groupValues[1],m.groupValues[2],m.groupValues[3]) }
         individual.matchEntire(t)?.let { m->
-            return measured(t,prescribed?.toString().orEmpty(),m.groupValues[1],m.groupValues[2],inferred=prescribed!=null)
+            return measured(raw.trim(),prescribed?.toString().orEmpty(),m.groupValues[1],m.groupValues[2],inferred=prescribed!=null)
         }
         if(PlanParser.decimal(t)!=null) return measured(t,prescribed?.toString().orEmpty(),t,"",inferred=prescribed!=null)
-        return ImportedMeasurement(t)
+        return ImportedMeasurement(raw.trim())
     }
     private data class Part(val raw:String,val body:String,val note:String="")
     /** Explicit empty slots keep positions; unknown slots reset shared load.

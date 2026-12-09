@@ -1,10 +1,11 @@
 package com.grizzlylog.core
 
 enum class ReviewCategory { PATTERN, STRUCTURE, SOURCE }
-enum class ReviewKind(val category:ReviewCategory) {
-    UNKNOWN_PATTERN(ReviewCategory.PATTERN), ORPHAN_QUALIFIER(ReviewCategory.PATTERN),
-    MISSING_ANCHOR(ReviewCategory.STRUCTURE), COUNT_MISMATCH(ReviewCategory.STRUCTURE),
-    LAYOUT(ReviewCategory.STRUCTURE), DATE_VALUE(ReviewCategory.SOURCE),
+enum class ReviewSeverity { ERROR, WARNING }
+enum class ReviewKind(val category:ReviewCategory,val severity:ReviewSeverity=ReviewSeverity.WARNING) {
+    UNKNOWN_PATTERN(ReviewCategory.PATTERN,ReviewSeverity.ERROR), ORPHAN_QUALIFIER(ReviewCategory.PATTERN,ReviewSeverity.ERROR),
+    MISSING_ANCHOR(ReviewCategory.STRUCTURE,ReviewSeverity.ERROR), COUNT_MISMATCH(ReviewCategory.STRUCTURE),
+    LAYOUT(ReviewCategory.STRUCTURE,ReviewSeverity.ERROR), DATE_VALUE(ReviewCategory.SOURCE,ReviewSeverity.ERROR),
     MISSING_WEIGHT(ReviewCategory.SOURCE), MISSING_REPS(ReviewCategory.SOURCE),
     AMBIGUOUS_VALUE(ReviewCategory.SOURCE)
 }
@@ -15,6 +16,8 @@ data class ImportFinding(
     val legacy:Boolean=false,val grouped:Boolean=false,val timed:Boolean=false,
     val expectedCount:Int?=null,val actualCount:Int?=null,val cellValue:String?=null
 ) {
+    /** A changed value or location invalidates a prior acknowledgement. */
+    fun acknowledgementKey(sheet:String,tab:Int):String=PlanParser.digest(listOf(sheet,tab.toString(),kind.name,week,day,row.toString(),column.toString(),exercise,detail,set.toString(),raw,cellValue.orEmpty(),expectedCount.toString(),actualCount.toString()).joinToString("") { it.length.toString()+":"+it })
     val cell:String get()=if(row!=null && column!=null) SheetWritePreview.a1(row,column) else ""
 }
 
@@ -63,13 +66,13 @@ object ImportReview {
                     }
                     if(m.rpeDate) add(ReviewKind.DATE_VALUE,r,c+(if(w.legacy)5 else 2),e,s,raw=m.rpeText.ifBlank { m.raw })
                     if(m.repsDate || m.weightDate || m.rpeDate) continue
-                    if(!m.hasKnownValues) {
+                    if(!m.recognizedNotation) {
                         add(ReviewKind.UNKNOWN_PATTERN,r,ac,e,s,raw=m.raw)
                         continue
                     }
                     if(m.kg==null) add(if(m.weightText.isBlank()) ReviewKind.MISSING_WEIGHT else ReviewKind.AMBIGUOUS_VALUE,r,ac,e,s,raw=m.raw)
                     if(m.reps==null && !m.durationLoad) add(if(m.repsText.isBlank()) ReviewKind.MISSING_REPS else ReviewKind.AMBIGUOUS_VALUE,r,c+(if(w.legacy)4 else 2),e,s,raw=m.raw)
-                    if(m.rpe==null && m.rpeRange==null && m.rpeText.isNotBlank() && m.rpeText!="?")
+                    if(m.rpe==null && m.rpeRange==null && m.rpeSides==null && m.rpeText.isNotBlank() && m.rpeText!="?")
                         add(ReviewKind.AMBIGUOUS_VALUE,r,c+(if(w.legacy)5 else 2),e,s,raw=m.raw)
                 }
             }
