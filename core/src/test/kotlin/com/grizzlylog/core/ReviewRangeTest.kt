@@ -16,7 +16,7 @@ class ReviewRangeTest {
     @Test fun patchOnlyTargetAndVerifyCorrectedMeasurement() {
         val old=fixture()
         val f=findings(old).single { it.kind==ReviewKind.UNKNOWN_PATTERN }
-        val w=ReviewRange.window(old,plans(old),f)!!
+        val w=ReviewRange.windows(old,plans(old),f)!!
         val fresh=fixture("11x140@9")
         val patched=ReviewRange.patch(old,fresh,w,f.row!!,f.column!!)!!
         assertEquals(fresh,patched)
@@ -27,12 +27,12 @@ class ReviewRangeTest {
     @Test fun changedContextAndHiddenRowsAreNotFastPatches() {
         val old=fixture()
         val f=findings(old).single { it.kind==ReviewKind.UNKNOWN_PATTERN }
-        val w=ReviewRange.window(old,plans(old),f)!!
+        val w=ReviewRange.windows(old,plans(old),f)!!
         assertNull(ReviewRange.patch(old,fixture("11x140@9",name="Kniebeuge"),w,2,5))
         assertNull(ReviewRange.patch(old,fixture("11x140@9",hidden=setOf(2)),w,2,5))
         assertNull(ReviewRange.patch(old,fixture("11x140@9").copy(merges=listOf(MergeRegion(2,4,2,3))),w,2,5))
-        assertNull(ReviewRange.window(old,plans(old),f.copy(legacy=true)))
-        assertNull(ReviewRange.window(old,plans(old),f.copy(prescriptionIssue=true)))
+        assertNull(ReviewRange.windows(old,plans(old),f.copy(legacy=true)))
+        assertNull(ReviewRange.windows(old,plans(old),f.copy(prescriptionIssue=true)))
     }
     @Test fun disappearedFindingDoesNotProveRepair() {
         val old=fixture()
@@ -51,8 +51,9 @@ class ReviewRangeTest {
         rows[2][4]="8";rows[2][5]="140@9"
         val old=Grid(rows,merges=listOf(MergeRegion(2,4,2,3),MergeRegion(2,4,3,4)))
         val f=findings(old).single { it.kind==ReviewKind.COUNT_MISMATCH }
-        val w=ReviewRange.window(old,plans(old),f)!!
-        assertTrue(w.lastRow<20);assertTrue(w.lastColumn<50)
+        val w=ReviewRange.windows(old,plans(old),f)!!
+        assertTrue(w.maxOf { it.lastRow }<20);assertTrue(w.maxOf { it.lastColumn }<50)
+        assertTrue(w.sumOf { (it.lastRow-it.firstRow)*(it.lastColumn-it.firstColumn) }<=64)
         val newRows=rows.map { it.toMutableList() };newRows[2][3]="2"
         val fresh=old.copy(rows=newRows)
         val patched=ReviewRange.patch(old,fresh,w,2,3)!!
@@ -60,5 +61,17 @@ class ReviewRangeTest {
         assertNull(ReviewRange.correctedValue(old,plans(old),findings(old),f))
         val hidden=fresh.copy(hiddenRows=setOf(2))
         assertNull(ReviewRange.correctedValue(hidden,plans(hidden),findings(hidden),f))
+    }
+    @Test fun onlyExerciseAndHeaderGuardsNotWholeDay() {
+        val old=fixture().copy(rows=fixture().rows.map { it+List(120){""} })
+        val f=findings(old).single { it.kind==ReviewKind.UNKNOWN_PATTERN }
+        val windows=ReviewRange.windows(old,plans(old),f)!!
+        assertEquals(4,windows.size)
+        assertTrue(windows.sumOf { (it.lastRow-it.firstRow)*(it.lastColumn-it.firstColumn) }<=48)
+        assertTrue(windows.none { ReviewRange.inside(it,2 to 100) })
+        val fresh=fixture("11x140@9").copy(rows=old.rows.mapIndexed { i,r->if(i==2) r.toMutableList().apply { set(5,"11x140@9 7x140@9");set(100,"unrelated") } else r })
+        val patched=ReviewRange.patch(old,fresh,windows,2,5)!!
+        assertEquals("",patched.cell(2,100))
+        assertEquals("11x140@9 7x140@9",patched.cell(2,5))
     }
 }

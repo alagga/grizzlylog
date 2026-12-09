@@ -315,14 +315,15 @@ class MainActivity : ComponentActivity() {
                     val finding=target.finding
                     val old=if(finding!=null && oldBlock!=null) (selectedCache ?: archive.read(sheet,tab))?.takeIf { it.fetchedAt==oldBlock.fetchedAt } else null
                     val row=finding?.row;val col=finding?.column
-                    val window=if(old!=null && finding!=null && oldBlock!=null) ReviewRange.window(old.data.grid,oldBlock.projection.days.map { it.second },finding) else null
+                    val windows=if(old!=null && finding!=null && oldBlock!=null) ReviewRange.windows(old.data.grid,oldBlock.projection.days.map { it.second },finding) else null
                     // If the exercise was renamed after recording, prefer the existing full read path.
-                    val partial=if(old!=null && window!=null && row!=null && col!=null && finding!=null) {
-                        val fresh=try { reader.grid(sheet,tab,reviewWindow=window) }
+                    val partial=if(old!=null && windows!=null && row!=null && col!=null && finding!=null) {
+                        diagnostics.event("review_requested_cells",windows.sumOf { (it.lastRow-it.firstRow)*(it.lastColumn-it.firstColumn) })
+                        val fresh=try { reader.grid(sheet,tab,reviewWindows=windows) }
                             catch(_:IllegalStateException) { null }
                             catch(_:IllegalArgumentException) { null }
                             catch(e:SheetsFailure) { if(e.status==400) null else throw e }
-                        val candidate=fresh?.let { ReviewRange.patch(old.data.grid,it.grid,window,row,col) }
+                        val candidate=fresh?.let { ReviewRange.patch(old.data.grid,it.grid,windows,row,col) }
                         val identityMatches=oldBlock?.projection?.days.orEmpty().map { it.second }.filter { p->
                             p.day.title==finding.day && p.week.label==finding.week
                         }.flatMap { p->p.exercises.filter { e->e.label.title==finding.exercise && e.label.detail==finding.detail &&
@@ -330,11 +331,11 @@ class MainActivity : ComponentActivity() {
                                 val anchor=(0 until old.data.grid.width).firstOrNull { old.data.grid.cell(p.day.headerRow,it).equals("Order",true) }
                                 anchor!=null && old.data.grid.cell(e.row,anchor+1)==e.name
                             }==true
-                        val formatSame=fresh!=null && old.data.redCells.filter { ReviewRange.inside(window,it) }.toSet()==fresh.redCells.filter { ReviewRange.inside(window,it) }.toSet() &&
-                            old.data.links.filterKeys { ReviewRange.inside(window,it) }==fresh.links.filterKeys { ReviewRange.inside(window,it) }
+                        val formatSame=fresh!=null && old.data.redCells.filter { windows.any { w->ReviewRange.inside(w,it) } }.toSet()==fresh.redCells.filter { windows.any { w->ReviewRange.inside(w,it) } }.toSet() &&
+                            old.data.links.filterKeys { windows.any { w->ReviewRange.inside(w,it) } }==fresh.links.filterKeys { windows.any { w->ReviewRange.inside(w,it) } }
                         if(candidate!=null && formatSame && identityMatches) old.data.copy(grid=candidate) else null
                     } else null
-                    if(partial==null) diagnostics.event("review_range_fallback",when { finding==null->1;old==null->2;window==null->3;else->4 })
+                    if(partial==null) diagnostics.event("review_range_fallback",when { finding==null->1;old==null->2;windows==null->3;else->4 })
                     val grid=partial ?: reader.grid(sheet,tab,compact=!selected)
                     val names=if(partial!=null && old!=null) old.names else history.capture(sheet,tab.id,grid)
                     val parsed=PlanProjection.build(grid,names)

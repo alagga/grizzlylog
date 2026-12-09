@@ -24,12 +24,12 @@ class SheetsReader(private val token: String) {
         // Shared by active-plan, archive and write-preflight read adapters.
         private val quota=ReadQuotaGate()
     }
-    private fun get(id:String,params:Map<String,String>,suffix:String=""):JSONObject {
+    private fun get(id:String,params:Map<String,String>,suffix:String="",ranges:List<String> = emptyList()):JSONObject {
         for(attempt in 0..3) {
             if(Thread.currentThread().isInterrupted) throw InterruptedException()
             try {
                 quota.acquire(SystemClock::elapsedRealtime,Thread::sleep)
-                return getOnce(id,params,suffix)
+                return getOnce(id,params,suffix,ranges)
             }
             catch(e:Exception) {
                 val status=(e as? SheetsFailure)?.status
@@ -45,8 +45,8 @@ class SheetsReader(private val token: String) {
         }
         error("Unreachable")
     }
-    private fun getOnce(id:String,params:Map<String,String>,suffix:String):JSONObject {
-        val query=params.entries.joinToString("&") { (k,v) -> k+"="+URLEncoder.encode(v,"UTF-8") }
+    private fun getOnce(id:String,params:Map<String,String>,suffix:String,ranges:List<String>):JSONObject {
+        val query=(params.toList()+ranges.map { "ranges" to it }).joinToString("&") { (k,v) -> k+"="+URLEncoder.encode(v,"UTF-8") }
         val url=URL("https://sheets.googleapis.com/v4/spreadsheets/$id$suffix?$query")
         val conn=url.openConnection() as HttpURLConnection
         conn.requestMethod="GET"
@@ -76,7 +76,7 @@ class SheetsReader(private val token: String) {
     private fun hidden(meta: JSONArray?, offset: Int): Set<Int> = (0 until (meta?.length() ?: 0)).filter { i ->
         meta?.optJSONObject(i)?.let { it.optBoolean("hiddenByUser") || it.optBoolean("hiddenByFilter") }==true
     }.map { it+offset }.toSet()
-    fun grid(id:String,tab:SheetTab,compact:Boolean=false,reviewWindow:GridReadWindow?=null,
+    fun grid(id:String,tab:SheetTab,compact:Boolean=false,reviewWindows:List<GridReadWindow>?=null,
              onProgress:(Int,Int)->Unit={_,_->}):ImportedGrid {
         val range="'"+tab.name.replace("'","''")+"'"
         val meta=get(id,mapOf("ranges" to range,"fields" to "sheets(properties(sheetId,title,sheetType,hidden,gridProperties(rowCount,columnCount)),merges(startRowIndex,endRowIndex,startColumnIndex,endColumnIndex))"))
@@ -98,13 +98,13 @@ class SheetsReader(private val token: String) {
             return get(id,mapOf("valueRenderOption" to "FORMATTED_VALUE","majorDimension" to "ROWS"),"/values/$encoded")
                 .optJSONArray("values")?.length() ?: 0
         }
-        val used=if(compact && reviewWindow==null) extent() else rowCount
+        val used=if(compact && reviewWindows==null) extent() else rowCount
         check(used in 0..rowCount)
         val limit=GridReadWindow.extent(rowCount,used,merges)
-        val windows=if(reviewWindow==null) GridReadWindow.partition(limit,columnCount) else {
-            check(reviewWindow.firstRow>=0 && reviewWindow.lastRow<=rowCount && reviewWindow.firstColumn>=0 && reviewWindow.lastColumn<=columnCount)
-            check((reviewWindow.lastRow-reviewWindow.firstRow).toLong()*(reviewWindow.lastColumn-reviewWindow.firstColumn)<=GridReadWindow.MAX_CELLS)
-            listOf(reviewWindow)
+        val windows=if(reviewWindows==null) GridReadWindow.partition(limit,columnCount) else {
+            check(reviewWindows.isNotEmpty() && reviewWindows.all { it.firstRow>=0 && it.lastRow<=rowCount && it.firstColumn>=0 && it.lastColumn<=columnCount && it.lastRow>it.firstRow && it.lastColumn>it.firstColumn })
+            check(reviewWindows.sumOf { (it.lastRow-it.firstRow).toLong()*(it.lastColumn-it.firstColumn) }<=GridReadWindow.MAX_CELLS)
+            reviewWindows
         }
         val fields="sheets(properties(sheetId),data(startRow,startColumn,rowData(values(formattedValue,effectiveValue(numberValue,stringValue),hyperlink,textFormatRuns(format(link)),effectiveFormat(numberFormat(type),textFormat(foregroundColor,foregroundColorStyle,link)),userEnteredFormat(textFormat(foregroundColor,foregroundColorStyle,link)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
         val rows=mutableListOf<MutableList<String>>()
@@ -113,8 +113,8 @@ class SheetsReader(private val token: String) {
         val red=mutableSetOf<Pair<Int,Int>>()
         val links=mutableMapOf<Pair<Int,Int>,List<String>>()
         val hiddenRows=mutableSetOf<Int>(); val hiddenCols=mutableSetOf<Int>()
-        fun consume(window:GridReadWindow) {
-            val sheet=get(id,mapOf("ranges" to (range+"!"+window.a1()),"fields" to fields)).getJSONArray("sheets").getJSONObject(0)
+        fun consume(batch:List<GridReadWindow>) {
+            val sheet=get(id,mapOf("fields" to fields),ranges=batch.map { range+"!"+it.a1() }).getJSONArray("sheets").getJSONObject(0)
             check(sheet.getJSONObject("properties").getInt("sheetId")==tab.id)
             val data=sheet.optJSONArray("data") ?: return
             for(i in 0 until data.length()) {
@@ -151,14 +151,17 @@ class SheetsReader(private val token: String) {
                 }
             }
         }
-        for((index,window) in windows.withIndex()) {
+        if(reviewWindows!=null) {
+            // All disjoint guards arrive in one rich data request.
+            consume(windows);onProgress(1,1)
+        } else for((index,window) in windows.withIndex()) {
             if(Thread.currentThread().isInterrupted) throw InterruptedException()
-            consume(window)
+            consume(listOf(window))
             onProgress(index+1,windows.size)
         }
         // Detect a growing occupied extent during the compact read; don't publish a
         // partial historical snapshot when new rows appeared beyond the read window.
-        if(compact && reviewWindow==null && extent()>limit) throw IOException("Sheet extent changed during read")
+        if(compact && reviewWindows==null && extent()>limit) throw IOException("Sheet extent changed during read")
         return ImportedGrid(Grid(rows,hiddenRows,hiddenCols,merges,dates,confirmedNonDates),red,links)
     }
 }

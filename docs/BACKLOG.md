@@ -50,3 +50,5 @@ GL-007 refinement (build 30 candidate): guarded partial modern historical actual
 GL-007 bugfix build 31 candidate: targeted modern active/count correction, more robust confirmation, sync icons and card gestures; no expansion of historical repair scope. Device acceptance: correct a count in selected block, confirm range read and timing, see animated confirmation, verify long press copy and tap direct cell; fallback only when required. Legacy remains full read.
 
 GL-007 UI refinement: color-coded short severity chips and swipe to ignore/restore with undo; preserve acknowledgement keys and Plan protection. Device verification includes tap, long press, horizontal swipe, vertical scroll and undo without modifying source.
+
+GL-007 refinement build 32 candidate: replace day-sized fetch with sparse identity/header/exercise ranges batched in one rich read. Verify unrelated cells outside guards do not trigger fallback, preserve cached data and freshness; unsafe context and legacy remain full fallback. No new historical parsing rules. Device acceptance pending.
