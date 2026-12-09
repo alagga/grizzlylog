@@ -28,3 +28,5 @@ Build 28: review_plan_structure, review_main_lift_findings, review_other_finding
 Build 30: review_range_read or review_full_read after successful revalidation, no private cell content in diagnostics. review_recheck_completed count remains aggregate.
 
 Build 31: review_recheck_started, review_recheck_ms (elapsed ms including auth), review_fix_confirmed 0/1; review_range_fallback 1 block request, 2 cache unavailable/stamp mismatch, 3 unsupported/oversized range, 4 validation fallback. Only numeric aggregate evidence; no cell contents or identifiers.
+
+Build 32: review_requested_cells is total cells requested in the sparse guarded ranges, before fallback; review_range_read/full_read and duration indicate actual path. No names, values, sheet IDs or coordinates added to diagnostics.
