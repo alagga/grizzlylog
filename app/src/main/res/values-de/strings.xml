@@ -273,20 +273,7 @@
     <string name="review_reps">Ausgeführte Wiederholungen fehlen</string>
     <string name="review_ambiguous">Uneindeutige Quellenangabe</string>
     <string name="review_original">Originaleintrag</string>
-    <string name="review_expected">Erwartetes Muster / Korrekturhinweis</string>
     <string name="review_copy">Hinweis kopieren</string>
-    <string name="review_hint_legacy">Altes Layout: getrennte Felder für Ist-Gewicht, ausgeführte Wiederholungen und Ist-RPE. Originalfelder und Zellverbünde prüfen; fehlende Werte nicht schätzen.</string>
-    <string name="review_hint_timed">Zeitvorgabe: einzelne Gewichte oder kg@RPE, getrennt durch Leerzeichen oder Semikolon. Ausgeführte Dauer nicht ableiten.</string>
-    <string name="review_hint_grouped">Nur Beispiel: 12x50@8; 10x50@9 (je Satz Wdh × kg @ RPE). Bei einer anderen konsistenten Schreibweise Parser-Regel ergänzen und testen.</string>
-    <string name="review_hint_individual">Nur Beispiel: 100@8 bei bekannter Soll-Wiederholungszahl oder 5x100@8 bei expliziten Ist-Wiederholungen. Prüfen, ob ein neues Muster nötig ist.</string>
-    <string name="review_hint_orphan">Prüfen, ob der Zusatz zur benachbarten Übung ohne eigene Vorgabe gehört. Eigenständige Übungen nicht automatisch verbinden.</string>
-    <string name="review_hint_anchor">Übungsname, Vorgabe und sichtbare Zeilen- bzw. Zellverbundgrenzen prüfen.</string>
-    <string name="review_hint_count">Soll-Satzanzahl mit vorhandenen Satzzeilen und Zellverbünden vergleichen. Keine erfassten Sätze stillschweigend hinzufügen oder entfernen.</string>
-    <string name="review_hint_layout">Tages- und Wochenüberschriften sowie erwartete Spaltenfolge im Tabellenadapter prüfen.</string>
-    <string name="review_hint_date">Originalwert und Zahlenformat der Zelle prüfen. Eine Datumsseriennummer ist kein Trainingswert.</string>
-    <string name="review_hint_weight">Originalgewicht prüfen. Ein leeres, nicht verbundenes Gewichtsfeld wird nicht automatisch vom vorigen Satz übernommen.</string>
-    <string name="review_hint_reps">Ausgeführte Wiederholungen prüfen. Fehlende Werte nicht aus einem anderen Satz oder einer Zeitvorgabe ableiten.</string>
-    <string name="review_hint_ambiguous">Originalschreibweise prüfen. Bekannte Teile erhalten; aus mehrdeutigen Angaben keinen exakten Wert erraten.</string>
     <string name="review_blank">(leere Zelle)</string>
     <string name="review_context">Betroffener Satz / Quellenkontext</string>
     <string name="review_summary">Import: %1$d/%2$d Blöcke · %3$d Fehler</string>
@@ -345,4 +332,8 @@
     <string name="review_ignored_feedback">Hinweis ignoriert</string>
     <string name="review_restored_feedback">Hinweis wiederhergestellt</string>
     <string name="review_undo">Rückgängig</string>
+    <string name="help_review_categories">Öffne die Import-Prüfung im Plan oder Verlauf. Rote Filter zeigen Fehler, Gelb zeigt Mainlift-Warnungen, Grau weniger wichtige und ignorierte Hinweise. Wähle einen Block, um die Liste einzugrenzen. Historische Warnungen sind optional; die aktuelle Planzuordnung hat Vorrang.</string>
+    <string name="help_review_actions">Tippe auf eine Karte, um die Zelle in Google Sheets zu öffnen. Halte sie gedrückt, um den Hinweis zu kopieren. Wische von rechts nach links, um einen optionalen Hinweis zu ignorieren. Mit Rückgängig oder erneutem Wischen unter Ignoriert stellst du ihn wieder her. Kritische Planfehler lassen sich nicht ignorieren.</string>
+    <string name="help_review_recheck">Kehre nach einer Zellkorrektur zu GrizzlyLog zurück. Der betroffene Bereich wird erneut geprüft. Mit dem Synchronisierungssymbol auf einer Karte prüfst du diesen Hinweis; oben prüfst du den zuletzt relevanten Hinweis oder einen Block. Eine bestätigte Korrektur erscheint kurz grün. Bei fehlgeschlagener Prüfung bleibt der Hinweis erhalten.</string>
+    <string name="help_review_support">Wenn eine gültige, wiederkehrende Schreibweise nicht erkannt wird, wende dich mit einem kopierten Hinweis und einem anonymisierten Beispiel an den Entwickler. Du musst dafür nicht deine gesamte Trainingshistorie umschreiben.</string>
 </resources>

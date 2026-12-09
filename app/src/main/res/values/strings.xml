@@ -273,20 +273,7 @@
     <string name="review_reps">Performed repetitions missing</string>
     <string name="review_ambiguous">Uncertain source value</string>
     <string name="review_original">Source entry</string>
-    <string name="review_expected">Expected pattern / suggested check</string>
     <string name="review_copy">Copy finding</string>
-    <string name="review_hint_legacy">Historical layout: separate actual weight, performed repetitions and actual RPE. Check the original fields and merged cells; do not infer missing values.</string>
-    <string name="review_hint_timed">Timed target: individual loads or kg@RPE separated by spaces or semicolons. Do not infer performed duration.</string>
-    <string name="review_hint_grouped">Example only: 12x50@8; 10x50@9 (one reps × kg @ RPE entry per set). If the source uses another consistent notation, extend the parser and test it.</string>
-    <string name="review_hint_individual">Example only: 100@8 with a known prescribed rep count, or 5x100@8 for explicit performed reps. Check whether a new pattern is needed.</string>
-    <string name="review_hint_orphan">Check whether this is a continuation of the adjacent exercise without its own prescription. Never join separate exercises automatically.</string>
-    <string name="review_hint_anchor">Check the exercise label, prescription and visible row/merge boundaries.</string>
-    <string name="review_hint_count">Compare the prescribed count with the physical set rows and merged cells. Do not silently add or remove recorded sets.</string>
-    <string name="review_hint_layout">Check day/week headers and expected consecutive columns in the sheet adapter.</string>
-    <string name="review_hint_date">Check the original value and cell number format; a date serial is not a training number.</string>
-    <string name="review_hint_weight">Check the original actual weight. A blank unmerged weight is not automatically inherited from the preceding set.</string>
-    <string name="review_hint_reps">Check performed reps. Do not fill missing values from an unrelated set or timed prescription.</string>
-    <string name="review_hint_ambiguous">Check the original notation. Preserve known parts; do not guess an exact value from an ambiguous one.</string>
     <string name="review_blank">(empty cell)</string>
     <string name="review_context">Affected set / source context</string>
     <string name="review_summary">Import: %1$d/%2$d blocks · %3$d errors</string>
@@ -345,4 +332,8 @@
     <string name="review_ignored_feedback">Finding ignored</string>
     <string name="review_restored_feedback">Finding restored</string>
     <string name="review_undo">Undo</string>
+    <string name="help_review_categories">Open Import review from Plan or History. Red filters show errors, yellow shows main-lift warnings, and grey shows lower-priority notes and ignored findings. Choose a block to narrow the list. Historical warnings are optional; prioritize plan mapping.</string>
+    <string name="help_review_actions">Tap a card to open its cell in Google Sheets. Long-press to copy the finding. Swipe from right to left to ignore an optional finding; Undo restores it. In Ignored, swipe again to restore. Critical plan findings cannot be ignored.</string>
+    <string name="help_review_recheck">After correcting a cell, return to GrizzlyLog. It checks the affected area again. Use the sync icon on a card to retry that finding, or the top sync icon for the last relevant finding or a block. A confirmed correction is shown briefly in green. If a check fails, the finding remains.</string>
+    <string name="help_review_support">If a valid, recurring way of recording sets is not recognized, contact the developer with a copied finding and an anonymized example. You do not need to rewrite your entire training history.</string>
 </resources>

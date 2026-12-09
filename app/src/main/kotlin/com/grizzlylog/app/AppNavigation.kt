@@ -2,6 +2,13 @@ package com.grizzlylog.app
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.annotation.StringRes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -51,4 +58,36 @@ fun SettingsDestination(title:String,description:String,icon:Int,onOpen:()->Unit
         modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick=onOpen),
         colors=ListItemDefaults.colors(containerColor=MaterialTheme.colorScheme.background)
     )
+}
+
+// Canonical full-width strip: only the scroll content has start/end gutters.
+// Do not place this inside an already horizontally padded parent.
+object GrizzlyLayout {
+    val pageInset=12.dp
+    val chipGap=8.dp
+}
+@Composable
+fun GrizzlyChipStrip(state:LazyListState=rememberLazyListState(),content:LazyListScope.()->Unit) {
+    LazyRow(Modifier.fillMaxWidth(),state=state,
+        contentPadding=PaddingValues(horizontal=GrizzlyLayout.pageInset),
+        horizontalArrangement=Arrangement.spacedBy(GrizzlyLayout.chipGap),content=content)
+}
+
+@Composable
+fun GrizzlyHelpDialog(@StringRes overview:Int?=null,includeReview:Boolean=false,onClose:()->Unit) {
+    AlertDialog(onDismissRequest=onClose,title={Text(stringResource(R.string.help_title))},
+        text={
+            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                if(overview!=null) Text(stringResource(overview))
+                if(includeReview) {
+                    if(overview!=null) HorizontalDivider()
+                    Text(stringResource(R.string.review_title),style=MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.help_review_categories))
+                    Text(stringResource(R.string.help_review_actions))
+                    Text(stringResource(R.string.help_review_recheck))
+                    Text(stringResource(R.string.help_review_support),style=MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton={TextButton(onClick=onClose) {Text(stringResource(android.R.string.ok))}})
 }

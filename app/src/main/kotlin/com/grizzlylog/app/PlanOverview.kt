@@ -46,7 +46,7 @@ fun WeekStrip(weeks:List<WeekPreview>,selected:Int?,statuses:Map<Int,WeekStatus>
         val index=ordered.indexOfFirst { it.startColumn==selected }
         if(index>=0 && state.layoutInfo.visibleItemsInfo.none { it.index==index }) state.scrollToItem(index)
     }
-    LazyRow(Modifier.fillMaxWidth(),state=state,contentPadding=PaddingValues(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    GrizzlyChipStrip(state=state) {
         items(ordered,key={it.startColumn}) { w->
             val status=statuses[w.startColumn] ?: WeekStatus.UPCOMING
             val color=weekStatusColor(status)
