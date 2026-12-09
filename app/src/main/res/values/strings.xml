@@ -327,4 +327,12 @@
     <string name="review_recheck_result">%1$s rechecked: %2$d findings now, %3$d before.</string>
     <string name="review_recheck_failed">Recheck failed. Existing findings are retained.</string>
     <string name="review_recheck_busy">Finish the current workout or synchronization, then recheck.</string>
+    <string name="review_import_count">Import: %1$d/%2$d blocks</string>
+    <string name="review_filter_main">Main lifts (%1$d)</string>
+    <string name="review_filter_other">Other errors (%1$d)</string>
+    <string name="review_filter_main_warning">Main warnings (%1$d)</string>
+    <string name="review_filter_warning">Warnings (%1$d)</string>
+    <string name="review_recheck_cell">Recheck</string>
+    <string name="review_fixed">Fixed</string>
+    <string name="review_checked_not_confirmed">Rechecked. No verified correction; see current findings.</string>
 </resources>
