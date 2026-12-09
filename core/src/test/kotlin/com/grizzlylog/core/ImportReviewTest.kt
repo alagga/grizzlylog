@@ -71,4 +71,14 @@ class ImportReviewTest {
         assertEquals(ReviewPriority.PLAN,finding(ReviewKind.DATE_VALUE,"Row").copy(prescriptionIssue=true).priority(true))
         assertNotEquals(ExerciseNames.historyKey("Low Bar Kniebeuge"),ExerciseNames.historyKey("High Bar Kniebeuge"))
     }
+    @Test fun warningSectionsAreIndependentOfSeverity() {
+        fun f(kind:ReviewKind,name:String)=ImportFinding(kind,"Woche 1","Tag 1",3,2,exercise=name)
+        assertEquals(ReviewSection.MAIN_WARNING,f(ReviewKind.MISSING_WEIGHT,"Bankdrücken 3-0-0").section(true))
+        assertEquals(ReviewSection.MISSING_VALUES,f(ReviewKind.MISSING_WEIGHT,"Row").section(false))
+        assertEquals(ReviewSection.UNCERTAIN_VALUES,f(ReviewKind.AMBIGUOUS_VALUE,"Row").section(false))
+        assertEquals(ReviewSection.STRUCTURE_WARNING,f(ReviewKind.COUNT_MISMATCH,"Kniebeuge").section(false))
+        assertEquals(ReviewSection.PLAN,f(ReviewKind.COUNT_MISMATCH,"Kniebeuge").section(true))
+        assertEquals(ReviewSection.MAIN_LIFTS,f(ReviewKind.UNKNOWN_PATTERN,"Spoto Press").section(false))
+        assertEquals(ReviewSection.OTHER,f(ReviewKind.UNKNOWN_PATTERN,"Row").section(false))
+    }
 }
