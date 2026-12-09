@@ -52,7 +52,13 @@ private fun ImportFinding.hint()=when(kind) {
     ReviewKind.MISSING_REPS->R.string.review_hint_reps
     ReviewKind.AMBIGUOUS_VALUE->R.string.review_hint_ambiguous
 }
-private data class ReviewRow(val block:String,val tab:Int,val finding:ImportFinding,val key:String)
+private data class ReviewRow(val block:String,val tab:Int,val finding:ImportFinding,val key:String,val priority:ReviewPriority)
+private fun ReviewPriority.title()=when(this) {
+    ReviewPriority.PLAN->R.string.review_priority_plan
+    ReviewPriority.MAIN_LIFTS->R.string.review_priority_main
+    ReviewPriority.OTHER->R.string.review_priority_other
+    ReviewPriority.WARNING->R.string.review_priority_warning
+}
 @Composable
 fun ImportReviewDialog(state:ArchiveState,onClose:()->Unit) {
     val prefs=LocalContext.current.getSharedPreferences("import-review",android.content.Context.MODE_PRIVATE)
@@ -62,26 +68,30 @@ fun ImportReviewDialog(state:ArchiveState,onClose:()->Unit) {
         ignored=if(value) ignored+key else ignored-key
         prefs.edit().putStringSet(scope,ignored).apply()
     }
-    var mode by rememberSaveable { mutableIntStateOf(0) }
+    var mode by rememberSaveable { mutableIntStateOf(-1) }
     var block by rememberSaveable { mutableStateOf<Int?>(null) }
     var blockMenu by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val blocks=remember(state.blocks) { state.blocks.values.sortedByDescending { PlanSelection.number(it.tab.name) ?: -1 } }
-    val rows=remember(blocks,state.sheet) {
+    val current=remember(blocks) { blocks.firstOrNull { PlanSelection.number(it.tab.name)!=null }?.tab?.id }
+    val rows=remember(blocks,state.sheet,current) {
         blocks.flatMap { b->b.projection.review.sortedWith(compareBy<ImportFinding>{ it.row ?: -1 }.thenBy { it.column ?: -1 }.thenBy { it.set ?: -1 }).map {
-            ReviewRow(b.tab.name,b.tab.id,it,it.acknowledgementKey(state.sheet,b.tab.id))
+            ReviewRow(b.tab.name,b.tab.id,it,it.acknowledgementKey(state.sheet,b.tab.id),it.priority(b.tab.id==current))
         } }.distinctBy { it.key }
     }
     val scoped=remember(rows,block) { rows.filter { block==null || it.tab==block } }
-    val errors=remember(scoped) { scoped.filter { it.finding.kind.severity==ReviewSeverity.ERROR } }
-    val warnings=remember(scoped,ignored) { scoped.filter { it.finding.kind.severity==ReviewSeverity.WARNING && it.key !in ignored } }
-    val dismissed=remember(scoped,ignored) { scoped.filter { it.finding.kind.severity==ReviewSeverity.WARNING && it.key in ignored } }
-    val visible=remember(errors,warnings,dismissed,mode,query) {
+    val buckets=remember(scoped,ignored) {
+        ReviewPriority.entries.map { p->scoped.filter { it.priority==p && (p==ReviewPriority.PLAN || it.key !in ignored) } }
+    }
+    val dismissed=remember(scoped,ignored) { scoped.filter { it.priority!=ReviewPriority.PLAN && it.key in ignored } }
+    val activeMode=if(mode<0) (0..2).firstOrNull { buckets[it].isNotEmpty() } ?: 0 else mode
+    val visible=remember(buckets,dismissed,activeMode,query) {
         val terms=query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-        (when(mode) { 0->errors;1->warnings;else->dismissed }).filter { x->
+        (if(activeMode==4) dismissed else buckets[activeMode]).filter { x->
             terms.all { term->listOf(x.block,x.finding.week,x.finding.day,x.finding.exercise,x.finding.detail,x.finding.cell,x.finding.raw,x.finding.cellValue.orEmpty()).any { it.contains(term,true) } }
         }
     }
+    val errors=remember(buckets) { buckets.take(3).flatten() }
     val clipboard=LocalClipboardManager.current
     val uriHandler=LocalUriHandler.current
     fun link(tab:Int,cell:String="")="https://docs.google.com/spreadsheets/d/"+state.sheet+"/edit#gid="+tab+(if(cell.isNotBlank()) "&range="+cell else "")
@@ -102,18 +112,19 @@ fun ImportReviewDialog(state:ArchiveState,onClose:()->Unit) {
                         Text((blocks.firstOrNull { it.tab.id==block }?.tab?.name ?: stringResource(R.string.review_all_blocks))+"  ▾")
                     }
                     DropdownMenu(expanded=blockMenu,onDismissRequest={blockMenu=false}) {
-                        DropdownMenuItem(text={Text(stringResource(R.string.review_all_blocks))},onClick={block=null;blockMenu=false})
+                        DropdownMenuItem(text={Text(stringResource(R.string.review_all_blocks))},onClick={block=null;blockMenu=false;mode=-1})
                         blocks.forEach { b->
-                            val n=b.projection.review.count { it.kind.severity==ReviewSeverity.ERROR }
-                            DropdownMenuItem(text={Text(b.tab.name+" · "+stringResource(R.string.review_errors,n))},onClick={block=b.tab.id;blockMenu=false})
+                            val n=rows.count { it.tab==b.tab.id && it.priority!=ReviewPriority.WARNING && (it.priority==ReviewPriority.PLAN || it.key !in ignored) }
+                            DropdownMenuItem(text={Text(b.tab.name+" · "+stringResource(R.string.review_open_findings,n))},onClick={block=b.tab.id;blockMenu=false;mode=-1})
                         }
                     }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                    listOf(R.string.review_errors to errors.size,R.string.review_warnings to warnings.size,R.string.review_ignored to dismissed.size).forEachIndexed { index,(label,n)->
-                        FilterChip(mode==index,{mode=index},{Text(stringResource(label,n))})
+                    (ReviewPriority.entries.mapIndexed { i,p->p.title() to buckets[i].size }+ (R.string.review_ignored to dismissed.size)).forEachIndexed { index,(label,n)->
+                        FilterChip(activeMode==index,{mode=index},{Text(stringResource(label,n))})
                     }
                 }
+                Text(stringResource(when(activeMode) { 0->R.string.review_explain_plan;1->R.string.review_explain_main;2->R.string.review_explain_other;3->R.string.review_explain_warning;else->R.string.review_explain_ignored }),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text(stringResource(R.string.review_search))})
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     val tab=block
@@ -150,7 +161,7 @@ fun ImportReviewDialog(state:ArchiveState,onClose:()->Unit) {
                                 if(f.exercise.isNotBlank()) Text(f.exercise,style=MaterialTheme.typography.titleMedium)
                                 if(f.detail.isNotBlank()) Text(f.detail,style=MaterialTheme.typography.bodySmall)
                                 if(setText.isNotBlank()) Text(setText,style=MaterialTheme.typography.labelSmall)
-                                Text(reason,color=if(f.kind.severity==ReviewSeverity.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,style=MaterialTheme.typography.titleSmall)
+                                Text(reason,color=if(row.priority==ReviewPriority.PLAN) MaterialTheme.colorScheme.error else if(row.priority==ReviewPriority.MAIN_LIFTS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.titleSmall)
                                 if(countText.isNotBlank()) Text(countText,style=MaterialTheme.typography.bodySmall)
                                 if(f.cellValue!=null || f.raw.isNotBlank()) {
                                     Text(original,style=MaterialTheme.typography.labelMedium)
@@ -162,12 +173,16 @@ fun ImportReviewDialog(state:ArchiveState,onClose:()->Unit) {
                                 }
                                 Text(expected,style=MaterialTheme.typography.labelMedium)
                                 Text(hint,style=MaterialTheme.typography.bodySmall)
+                                f.proposedCorrection?.let { proposed->
+                                    Text(stringResource(R.string.review_proposed_correction),style=MaterialTheme.typography.labelMedium)
+                                    SelectionContainer { Text(proposed,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary) }
+                                }
                                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                                 if(f.cell.isNotBlank()) TextButton(onClick={open(link(row.tab,f.cell))}) { Text(stringResource(R.string.review_open_cell)) }
-                                if(f.kind.severity==ReviewSeverity.WARNING) TextButton(onClick={acknowledge(row.key,row.key !in ignored)}) { Text(stringResource(if(row.key in ignored) R.string.review_restore else R.string.review_ignore)) }
+                                if(row.priority!=ReviewPriority.PLAN) TextButton(onClick={acknowledge(row.key,row.key !in ignored)}) { Text(stringResource(if(row.key in ignored) R.string.review_restore else R.string.review_ignore)) }
                                 TextButton(onClick={
                                     clipboard.setText(AnnotatedString(listOf(location,f.exercise,f.detail,setText,reason,countText,
-                                        original+": "+shownSource,if(context.isNotBlank()) contextLabel+": "+context else "",expected+": "+hint).filter { it.isNotBlank() }.joinToString("\n")))
+                                        original+": "+shownSource,if(context.isNotBlank()) contextLabel+": "+context else "",expected+": "+hint,f.proposedCorrection.orEmpty()).filter { it.isNotBlank() }.joinToString("\n")))
                                 }) { Text(stringResource(R.string.review_copy)) }
                                 }
                             }
