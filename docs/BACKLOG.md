@@ -52,3 +52,5 @@ GL-007 bugfix build 31 candidate: targeted modern active/count correction, more 
 GL-007 UI refinement: color-coded short severity chips and swipe to ignore/restore with undo; preserve acknowledgement keys and Plan protection. Device verification includes tap, long press, horizontal swipe, vertical scroll and undo without modifying source.
 
 GL-007 refinement build 32 candidate: replace day-sized fetch with sparse identity/header/exercise ranges batched in one rich read. Verify unrelated cells outside guards do not trigger fallback, preserve cached data and freshness; unsafe context and legacy remain full fallback. No new historical parsing rules. Device acceptance pending.
+
+GL-007 / design consistency: build 33 candidate moves operating instructions and recurring-notation reporting to contextual Help; removes technical parser guidance from cards; unifies full-width chip strip and codifies layout rules. Acceptance: compare WeekStrip and review filter edge behavior, fully reveal first/last chip, check Help in both entry points, preserve gestures and concrete correction, test compact width and both themes. No new historical data cleanup.
