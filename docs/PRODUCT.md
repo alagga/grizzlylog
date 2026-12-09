@@ -84,3 +84,5 @@ Build 26: user-defined comparison semantics supersede blanket separation of all 
 Build 26 refinement: the verified redundant bench press pause description (e.g. 0-3-0 + 3 Sek pausiert) also becomes info and shares history only when the explicit middle duration exactly matches. Location-specific or conflicting pauses remain distinct.
 
 Build 28: [Import and statistics concept](IMPORT_AND_STATISTICS.md) is the authoritative prioritization policy. Reliable current workouts precede perfect historical parsing; historical main-lift families are prioritized but optional, other issues may be deferred, known missing data are warnings. Metric-specific missingness and exact variant identity are mandatory for future charts. No source mutations.
+
+Product quality requirements (2026-12-09): [Help and onboarding](HELP_AND_ONBOARDING.md) and [Audit playbook](AUDIT_PLAYBOOK.md) define continuous context-specific DE/EN help for every destination, polished optional first-use tours and mandatory evidence-based foundation/release audits. GL-008/009 tracked; implementation/audit pending. No change to current feature order or write-safety requirements.

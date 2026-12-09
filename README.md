@@ -11,3 +11,5 @@ Dein Powerlifting-Trainingsplan als native Android-App. Dein Coach arbeitet weit
 - Deine Eingaben synchronisieren, ohne Coach-Vorgaben zu verändern.
 
 Testversionen werden erst nach erfolgreichem Build bereitgestellt. [Einrichtung der Importvorschau](docs/GOOGLE_SETUP.md). Fortschritt: [Roadmap](docs/ROADMAP.md). Technische Details: [Entwicklungsdokumentation](docs/ARCHITECTURE.md).
+
+Entwicklungsstandards: [Design-System](docs/DESIGN_SYSTEM.md), [Hilfe und Einführung](docs/HELP_AND_ONBOARDING.md), [Qualitäts- und Release-Audit](docs/AUDIT_PLAYBOOK.md). Diese Dokumente definieren die Anforderungen; geplante Funktionen und Audits sind nicht automatisch umgesetzt.
