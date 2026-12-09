@@ -274,24 +274,26 @@ class MainActivity : ComponentActivity() {
     private var archiveJobTabs:List<SheetTab> = emptyList()
     private var selectedFetchedAt=0L
     private var reviewRecheck by mutableStateOf<ReviewRecheck?>(null)
-    private var pendingReviewLink:Pair<String,Int>?=null
+    private var pendingReviewLink:Pair<String,ReviewTarget>?=null
 
-    private fun reviewLinkOpened(tab:Int) { sheetId?.let { pendingReviewLink=it to tab } }
+    private fun reviewLinkOpened(target:ReviewTarget) { sheetId?.let { pendingReviewLink=it to target } }
 
     /** Fresh targeted read; never switches the selected plan or mutates a source cell. */
-    private fun recheckReview(tabId:Int) {
+    private fun recheckReview(target:ReviewTarget) {
+        val tabId=target.tab
         val sheet=sheetId ?: return
         val tab=catalog(tabs).firstOrNull { it.id==tabId } ?: return
-        if(pendingReviewLink==(sheet to tabId)) pendingReviewLink=null
+        if(pendingReviewLink==(sheet to target)) pendingReviewLink=null
         if(busy || saving || archiveState.syncing || workoutOpen || sessions.any { it.timing.running }) {
             reviewRecheck=ReviewRecheck(sheet,tabId,message=R.string.review_recheck_busy);return
         }
         if(!online()) { reviewRecheck=ReviewRecheck(sheet,tabId,message=R.string.review_recheck_failed);return }
-        val before=archiveState.blocks[tabId]?.projection?.review?.size ?: 0
+        val oldBlock=archiveState.blocks[tabId]
+        val before=oldBlock?.projection?.review?.size ?: 0
         val available=tabs
         val selected=chosen?.id==tabId
         busy=true
-        reviewRecheck=ReviewRecheck(sheet,tabId,running=true)
+        reviewRecheck=ReviewRecheck(sheet,tabId,running=true,target=target.finding)
         fun failed(message:Int) {
             if(isDestroyed) return
             busy=false
@@ -309,10 +311,25 @@ class MainActivity : ComponentActivity() {
                     // Refresh metadata, too: a removed or renamed tab must not be reported as fixed.
                     val freshTabs=reader.tabs(sheet)
                     if(freshTabs.none { it==tab }) throw java.io.IOException("Block changed")
-                    val grid=reader.grid(sheet,tab,compact=!selected)
-                    val names=history.capture(sheet,tab.id,grid)
+                    val finding=target.finding
+                    val old=if(!selected && finding!=null && oldBlock!=null) archive.read(sheet,tab)?.takeIf { it.fetchedAt==oldBlock.fetchedAt } else null
+                    val row=finding?.row;val col=finding?.column
+                    val window=if(old!=null && finding!=null && oldBlock!=null) ReviewRange.window(old.data.grid,oldBlock.projection.days.map { it.second },finding) else null
+                    // If the exercise was renamed after recording, prefer the existing full read path.
+                    val partial=if(old!=null && window!=null && row!=null && col!=null && finding!=null) {
+                        val fresh=reader.grid(sheet,tab,reviewWindow=window)
+                        val candidate=ReviewRange.patch(old.data.grid,fresh.grid,window,row,col)
+                        val formatSame=old.data.redCells.filter { ReviewRange.inside(window,it) }.toSet()==fresh.redCells.filter { ReviewRange.inside(window,it) }.toSet() &&
+                            old.data.links.filterKeys { ReviewRange.inside(window,it) }==fresh.links.filterKeys { ReviewRange.inside(window,it) }
+                        if(candidate!=null && formatSame) old.data.copy(grid=candidate) else null
+                    } else null
+                    val grid=partial ?: reader.grid(sheet,tab,compact=!selected)
+                    val names=if(partial!=null && old!=null) old.names else history.capture(sheet,tab.id,grid)
                     val parsed=PlanProjection.build(grid,names)
-                    val cached=CachedPlan(sheet,tab,available,grid,names,fetched)
+                    // A partial refresh cannot make other cached rows current.
+                    val stamp=if(partial!=null && old!=null) old.fetchedAt else fetched
+                    val cached=CachedPlan(sheet,tab,available,grid,names,stamp)
+                    val corrected=finding?.let { ReviewRange.correctedValue(grid.grid,parsed.days.map { p->p.second },parsed.review,it) }
                     archive.save(cached)
                     if(selected) cache.save(cached)
                     runOnUiThread {
@@ -322,8 +339,9 @@ class MainActivity : ComponentActivity() {
                         if(selected && chosen?.id==tabId) {
                             imported=grid;historicalNames=names;projection=parsed;selectedFetchedAt=fetched
                         }
-                        archiveState=archiveState.copy(blocks=archiveState.blocks+(tabId to ArchivedBlock(tab,parsed,fetched)),failed=archiveState.failed-tabId)
-                        reviewRecheck=ReviewRecheck(sheet,tabId,before=before,after=parsed.review.size)
+                        archiveState=archiveState.copy(blocks=archiveState.blocks+(tabId to ArchivedBlock(tab,parsed,stamp)),failed=if(partial==null) archiveState.failed-tabId else archiveState.failed)
+                        reviewRecheck=ReviewRecheck(sheet,tabId,before=before,after=parsed.review.size,target=finding,corrected=corrected,partial=partial!=null)
+                        diagnostics.event(if(partial!=null) "review_range_read" else "review_full_read")
                         diagnostics.event("review_recheck_completed",parsed.review.size)
                     }
                 } catch(e:OutOfMemoryError) { runOnUiThread { failed(R.string.review_recheck_failed) } }
