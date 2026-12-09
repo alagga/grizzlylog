@@ -42,4 +42,23 @@ class ReviewRangeTest {
             assertNull(ReviewRange.correctedValue(g,plans(g),findings(g),f))
         }
     }
+    @Test fun activeModernCountCorrectionAndFormattingTail() {
+        val base=fixture("11x140@9")
+        val rows=(base.rows+List(920){List(50){""}}).map { it.toMutableList() }
+        rows[2][3]="3"
+        rows[3][4]="8";rows[3][5]="140@9"
+        // Individual layout: two physical rows, declared three.
+        rows[2][4]="8";rows[2][5]="140@9"
+        val old=Grid(rows,merges=listOf(MergeRegion(2,4,2,3),MergeRegion(2,4,3,4)))
+        val f=findings(old).single { it.kind==ReviewKind.COUNT_MISMATCH }
+        val w=ReviewRange.window(old,plans(old),f)!!
+        assertTrue(w.lastRow<20);assertTrue(w.lastColumn<50)
+        val newRows=rows.map { it.toMutableList() };newRows[2][3]="2"
+        val fresh=old.copy(rows=newRows)
+        val patched=ReviewRange.patch(old,fresh,w,2,3)!!
+        assertEquals("2",ReviewRange.correctedValue(patched,plans(patched),findings(patched),f))
+        assertNull(ReviewRange.correctedValue(old,plans(old),findings(old),f))
+        val hidden=fresh.copy(hiddenRows=setOf(2))
+        assertNull(ReviewRange.correctedValue(hidden,plans(hidden),findings(hidden),f))
+    }
 }

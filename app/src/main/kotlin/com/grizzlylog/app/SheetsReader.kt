@@ -79,10 +79,11 @@ class SheetsReader(private val token: String) {
     fun grid(id:String,tab:SheetTab,compact:Boolean=false,reviewWindow:GridReadWindow?=null,
              onProgress:(Int,Int)->Unit={_,_->}):ImportedGrid {
         val range="'"+tab.name.replace("'","''")+"'"
-        val meta=get(id,mapOf("ranges" to range,"fields" to "sheets(properties(sheetId,gridProperties(rowCount,columnCount)),merges(startRowIndex,endRowIndex,startColumnIndex,endColumnIndex))"))
+        val meta=get(id,mapOf("ranges" to range,"fields" to "sheets(properties(sheetId,title,sheetType,hidden,gridProperties(rowCount,columnCount)),merges(startRowIndex,endRowIndex,startColumnIndex,endColumnIndex))"))
             .getJSONArray("sheets").getJSONObject(0)
         val properties=meta.getJSONObject("properties")
-        check(properties.getInt("sheetId")==tab.id)
+        check(properties.getInt("sheetId")==tab.id && properties.optString("title")==tab.name &&
+            properties.optString("sheetType")=="GRID" && !properties.optBoolean("hidden"))
         val size=properties.getJSONObject("gridProperties")
         val rowCount=size.getInt("rowCount")
         val columnCount=size.getInt("columnCount")
