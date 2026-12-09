@@ -63,7 +63,7 @@ class ImportReviewTest {
             assertEquals(ReviewPriority.MAIN_LIFTS,finding(ReviewKind.UNKNOWN_PATTERN,n).priority(false))
             assertEquals(ReviewPriority.WARNING,finding(ReviewKind.MISSING_WEIGHT,n).priority(true))
         }
-        for(n in listOf("Latziehen breit zur Brust","Incline DB Side Raises","Beinpresse","Katana Extensions","Hack Squat","Belt Squat 3-0-3","Barbell Wallsit")) assertNull(ImportPolicy.family(n),n)
+        for(n in listOf("Latziehen breit zur Brust","Incline DB Side Raises","Beinpresse","Katana Extensions","Hack Squat","Belt Squat 3-0-3","Barbell Wallsit","SSB Good Mornings")) assertNull(ImportPolicy.family(n),n)
         assertEquals(ReviewPriority.OTHER,finding(ReviewKind.UNKNOWN_PATTERN,"Row").priority(false))
         assertEquals(ReviewPriority.PLAN,finding(ReviewKind.MISSING_ANCHOR,"Row").priority(false))
         assertEquals(ReviewPriority.PLAN,finding(ReviewKind.COUNT_MISMATCH,"Row").priority(true))
