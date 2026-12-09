@@ -41,3 +41,5 @@ Build 25: exercise name header with secondary technique detail, history variant 
 Build 26: numeric tempo and defining variants are visible in title; redundant technique explanation/competition label below. History groups show common subtitle only and keep original details on each observation.
 
 Build 28: one import review with block scope, ordered Plan/Mainlifts/Other/Warnings/Ignored categories, priority summary rather than alarming all missing values; only Plan cannot be dismissed. Explicit source correction hint and cell link. Training editor unchanged from build 27.
+
+Build 30: review has fixed branded top bar, controls and cards in one scrolling list, single horizontally scrollable six-filter row. Search and explanatory paragraph removed. Plain import count and explicit review navigation affordance. Verified fix card shows original and corrected cell value, green confirmation and short collapse/fade animation.

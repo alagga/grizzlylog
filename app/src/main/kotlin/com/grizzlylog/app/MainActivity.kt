@@ -319,9 +319,16 @@ class MainActivity : ComponentActivity() {
                     val partial=if(old!=null && window!=null && row!=null && col!=null && finding!=null) {
                         val fresh=reader.grid(sheet,tab,reviewWindow=window)
                         val candidate=ReviewRange.patch(old.data.grid,fresh.grid,window,row,col)
+                        val identityMatches=oldBlock?.projection?.days.orEmpty().map { it.second }.filter { p->
+                            p.day.title==finding.day && p.week.label==finding.week
+                        }.flatMap { p->p.exercises.filter { e->e.label.title==finding.exercise && e.label.detail==finding.detail &&
+                            (e.row==row || e.sets.any { it.row==row }) }.map { p to it } }.singleOrNull()?.let { (p,e)->
+                                val anchor=(0 until old.data.grid.width).firstOrNull { old.data.grid.cell(p.day.headerRow,it).equals("Order",true) }
+                                anchor!=null && old.data.grid.cell(e.row,anchor+1)==e.name
+                            }==true
                         val formatSame=old.data.redCells.filter { ReviewRange.inside(window,it) }.toSet()==fresh.redCells.filter { ReviewRange.inside(window,it) }.toSet() &&
                             old.data.links.filterKeys { ReviewRange.inside(window,it) }==fresh.links.filterKeys { ReviewRange.inside(window,it) }
-                        if(candidate!=null && formatSame) old.data.copy(grid=candidate) else null
+                        if(candidate!=null && formatSame && identityMatches) old.data.copy(grid=candidate) else null
                     } else null
                     val grid=partial ?: reader.grid(sheet,tab,compact=!selected)
                     val names=if(partial!=null && old!=null) old.names else history.capture(sheet,tab.id,grid)

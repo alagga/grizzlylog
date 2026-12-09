@@ -24,3 +24,5 @@ Build 24 name audit: archive_qualifier_labels reports remaining standalone recog
 Build 25: review_pattern/review_structure/review_source aggregate numeric counts only. Raw finding text and location context shown in local review UI; explicit copy only, no automatic export to diagnostic logs.
 
 Build 28: review_plan_structure, review_main_lift_findings, review_other_findings, review_historical_warnings are aggregate counts under historical priority semantics (current block UI reclassifies prescription/count). No source data logged.
+
+Build 30: review_range_read or review_full_read after successful revalidation, no private cell content in diagnostics. review_recheck_completed count remains aggregate.

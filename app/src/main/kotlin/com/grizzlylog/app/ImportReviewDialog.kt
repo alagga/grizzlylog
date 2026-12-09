@@ -186,12 +186,12 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                     if(fixed!=null) item(key="review_fixed") {
                         AnimatedVisibility(visible=showFixed,exit=shrinkVertically(animationSpec=tween(300))+fadeOut(animationSpec=tween(250))) {
                             val f=fixed.target!!
-                            val green=Color(0xFF2E7D32)
+                            val green=if(androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF81C784) else Color(0xFF2E7D32)
                             OutlinedCard(Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=green.copy(alpha=.10f))) {
                                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                        Icon(painterResource(R.drawable.ic_done),null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(20.dp))
-                                        Text(stringResource(R.string.review_fixed),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.titleMedium)
+                                        Icon(painterResource(R.drawable.ic_done),null,tint=green,modifier=Modifier.size(20.dp))
+                                        Text(stringResource(R.string.review_fixed),color=green,style=MaterialTheme.typography.titleMedium)
                                     }
                                     Text(listOf(f.exercise,f.week,f.cell).filter { it.isNotBlank() }.joinToString(" · "),style=MaterialTheme.typography.bodySmall)
                                     Text((f.cellValue ?: f.raw)+" → "+fixed.corrected,style=MaterialTheme.typography.bodyMedium)
