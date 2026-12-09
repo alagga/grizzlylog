@@ -13,7 +13,7 @@ object ReviewRange {
         }.singleOrNull()
     }
 
-    fun window(grid:Grid,plans:List<PlannedDay>,f:ImportFinding):GridReadWindow? {
+    fun windows(grid:Grid,plans:List<PlannedDay>,f:ImportFinding):List<GridReadWindow>? {
         if(f.legacy || f.prescriptionIssue || f.kind !in setOf(ReviewKind.UNKNOWN_PATTERN,ReviewKind.DATE_VALUE,
             ReviewKind.MISSING_WEIGHT,ReviewKind.MISSING_REPS,ReviewKind.AMBIGUOUS_VALUE,ReviewKind.COUNT_MISMATCH)) return null
         val (p,e)=exercise(plans,f) ?: return null
@@ -24,17 +24,25 @@ object ReviewRange {
             col in grid.hiddenColumns || grid.cell(r,col)!=f.cellValue || (e.countMismatch && !countIssue)) return null
         if(countIssue && (r!=e.row || !e.countMismatch)) return null
         val header=p.day.headerRow
-        val next=GridDiscovery.discover(grid).days.firstOrNull { it.headerRow>header }?.headerRow
-        // Include all week/exercise headers, set/merge context and the next day boundary.
-        val occupied=grid.rows.indexOfLast { line->line.any { it.isNotBlank() } }+1
-        val last=GridReadWindow.extent(grid.rows.size,occupied,grid.merges)
-        val end=minOf(grid.rows.size,(next?.plus(2) ?: (last+2).coerceAtMost(grid.rows.size)))
-        // Ignore formatting-only tail columns; keep all occupied columns and merge extents.
-        val width=maxOf(grid.rows.maxOfOrNull { line->line.indexOfLast { it.isNotBlank() }+1 } ?: 0,
-            grid.merges.maxOfOrNull { it.lastColumn } ?: 0).coerceAtMost(grid.width)
-        if(header<0 || r !in header until end || col !in 0 until width ||
-            (end-header).toLong()*width>GridReadWindow.MAX_CELLS) return null
-        return GridReadWindow(header,end,0,width)
+        val anchor=(0 until grid.width).firstOrNull { grid.cell(header,it).equals("Order",true) } ?: return null
+        val week=p.week.startColumn
+        if(week<anchor+2 || week+6>grid.width || header+2>e.row) return null
+        // Sparse guards: day/week headings, exercise identity and its own physical set rows.
+        // Include neighboring name boundaries, not all other exercises or weeks.
+        val next=GridDiscovery.discover(grid).days.firstOrNull { it.headerRow>header }?.headerRow ?: grid.rows.size
+        val physicalEnd=maxOf(e.row+1,e.sets.maxOfOrNull { it.row+1 } ?: e.row+1,
+            grid.merges.filter { it.firstRow==e.row &&
+                (it.firstColumn==anchor+1 || it.firstColumn==week) }.maxOfOrNull { it.lastRow } ?: e.row+1)
+        val start=maxOf(header+2,e.row-1)
+        val end=minOf(next,grid.rows.size,physicalEnd+1)
+        if(r !in start until end || e.row !in start until end || physicalEnd>end) return null
+        val ranges=listOf(
+            GridReadWindow(header,header+2,anchor,anchor+2),
+            GridReadWindow(header,header+2,week,week+6),
+            GridReadWindow(start,end,anchor,anchor+2),
+            GridReadWindow(start,end,week,week+6)
+        )
+        return ranges.takeIf { it.sumOf { w->(w.lastRow-w.firstRow).toLong()*(w.lastColumn-w.firstColumn) }<=GridReadWindow.MAX_CELLS }
     }
 
     fun inside(window:GridReadWindow,pos:Pair<Int,Int>)=pos.first in window.firstRow until window.lastRow &&
@@ -42,15 +50,15 @@ object ReviewRange {
 
     /** All other returned values and structural metadata must match the cached context.
      * Blank/removed/hidden cells are not evidence of repair. Unverified regions remain cached. */
-    fun patch(old:Grid,fresh:Grid,window:GridReadWindow,row:Int,column:Int):Grid? {
+    fun patch(old:Grid,fresh:Grid,windows:List<GridReadWindow>,row:Int,column:Int):Grid? {
         val target=row to column
-        if(!inside(window,target) || row !in old.rows.indices || column !in 0 until old.width ||
+        if(windows.none { inside(it,target) } || row !in old.rows.indices || column !in 0 until old.width ||
             fresh.cell(row,column).isBlank() || fresh.cell(row,column) in setOf("?","/","-","–","x") ||
             old.merges.toSet()!=fresh.merges.toSet()) return null
-        if(old.hiddenRows.filter { it in window.firstRow until window.lastRow }.toSet()!=fresh.hiddenRows.filter { it in window.firstRow until window.lastRow }.toSet() ||
+        for(window in windows) if(old.hiddenRows.filter { it in window.firstRow until window.lastRow }.toSet()!=fresh.hiddenRows.filter { it in window.firstRow until window.lastRow }.toSet() ||
             old.hiddenColumns.filter { it in window.firstColumn until window.lastColumn }.toSet()!=fresh.hiddenColumns.filter { it in window.firstColumn until window.lastColumn }.toSet()) return null
         fun raw(g:Grid,r:Int,c:Int)=g.rows.getOrNull(r)?.getOrNull(c).orEmpty()
-        for(r in window.firstRow until window.lastRow) for(c in window.firstColumn until window.lastColumn) {
+        for(window in windows) for(r in window.firstRow until window.lastRow) for(c in window.firstColumn until window.lastColumn) {
             val pos=r to c
             if(pos!=target && (raw(old,r,c)!=raw(fresh,r,c) ||
                 (pos in old.dateCells)!=(pos in fresh.dateCells) ||
