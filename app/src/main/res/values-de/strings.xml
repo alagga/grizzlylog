@@ -327,4 +327,12 @@
     <string name="review_recheck_result">%1$s erneut geprüft: jetzt %2$d Hinweise, vorher %3$d.</string>
     <string name="review_recheck_failed">Nachprüfung fehlgeschlagen. Bisherige Hinweise bleiben erhalten.</string>
     <string name="review_recheck_busy">Laufendes Training oder Synchronisation beenden und erneut prüfen.</string>
+    <string name="review_import_count">Import: %1$d/%2$d Blöcke</string>
+    <string name="review_filter_main">Mainlifts (%1$d)</string>
+    <string name="review_filter_other">Sonstige Fehler (%1$d)</string>
+    <string name="review_filter_main_warning">Mainlift-Warn. (%1$d)</string>
+    <string name="review_filter_warning">Warnungen (%1$d)</string>
+    <string name="review_recheck_cell">Erneut prüfen</string>
+    <string name="review_fixed">Behoben</string>
+    <string name="review_checked_not_confirmed">Erneut geprüft. Keine bestätigte Korrektur; siehe aktuelle Hinweise.</string>
 </resources>

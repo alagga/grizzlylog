@@ -76,7 +76,7 @@ class SheetsReader(private val token: String) {
     private fun hidden(meta: JSONArray?, offset: Int): Set<Int> = (0 until (meta?.length() ?: 0)).filter { i ->
         meta?.optJSONObject(i)?.let { it.optBoolean("hiddenByUser") || it.optBoolean("hiddenByFilter") }==true
     }.map { it+offset }.toSet()
-    fun grid(id:String,tab:SheetTab,compact:Boolean=false,
+    fun grid(id:String,tab:SheetTab,compact:Boolean=false,reviewWindow:GridReadWindow?=null,
              onProgress:(Int,Int)->Unit={_,_->}):ImportedGrid {
         val range="'"+tab.name.replace("'","''")+"'"
         val meta=get(id,mapOf("ranges" to range,"fields" to "sheets(properties(sheetId,gridProperties(rowCount,columnCount)),merges(startRowIndex,endRowIndex,startColumnIndex,endColumnIndex))"))
@@ -97,10 +97,14 @@ class SheetsReader(private val token: String) {
             return get(id,mapOf("valueRenderOption" to "FORMATTED_VALUE","majorDimension" to "ROWS"),"/values/$encoded")
                 .optJSONArray("values")?.length() ?: 0
         }
-        val used=if(compact) extent() else rowCount
+        val used=if(compact && reviewWindow==null) extent() else rowCount
         check(used in 0..rowCount)
         val limit=GridReadWindow.extent(rowCount,used,merges)
-        val windows=GridReadWindow.partition(limit,columnCount)
+        val windows=if(reviewWindow==null) GridReadWindow.partition(limit,columnCount) else {
+            check(reviewWindow.firstRow>=0 && reviewWindow.lastRow<=rowCount && reviewWindow.firstColumn>=0 && reviewWindow.lastColumn<=columnCount)
+            check((reviewWindow.lastRow-reviewWindow.firstRow).toLong()*(reviewWindow.lastColumn-reviewWindow.firstColumn)<=GridReadWindow.MAX_CELLS)
+            listOf(reviewWindow)
+        }
         val fields="sheets(properties(sheetId),data(startRow,startColumn,rowData(values(formattedValue,effectiveValue(numberValue,stringValue),hyperlink,textFormatRuns(format(link)),effectiveFormat(numberFormat(type),textFormat(foregroundColor,foregroundColorStyle,link)),userEnteredFormat(textFormat(foregroundColor,foregroundColorStyle,link)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
         val rows=mutableListOf<MutableList<String>>()
         val dates=mutableSetOf<Pair<Int,Int>>()
@@ -153,7 +157,7 @@ class SheetsReader(private val token: String) {
         }
         // Detect a growing occupied extent during the compact read; don't publish a
         // partial historical snapshot when new rows appeared beyond the read window.
-        if(compact && extent()>limit) throw IOException("Sheet extent changed during read")
+        if(compact && reviewWindow==null && extent()>limit) throw IOException("Sheet extent changed during read")
         return ImportedGrid(Grid(rows,hiddenRows,hiddenCols,merges,dates,confirmedNonDates),red,links)
     }
 }
