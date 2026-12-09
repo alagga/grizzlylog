@@ -335,4 +335,6 @@
     <string name="review_recheck_cell">Erneut prüfen</string>
     <string name="review_fixed">Behoben</string>
     <string name="review_checked_not_confirmed">Erneut geprüft. Keine bestätigte Korrektur; siehe aktuelle Hinweise.</string>
+    <string name="review_sync">Import-Prüfung synchronisieren</string>
+    <string name="review_copied">Hinweis kopiert</string>
 </resources>

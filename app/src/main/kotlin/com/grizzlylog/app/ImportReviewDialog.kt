@@ -4,13 +4,16 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -18,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -83,6 +87,7 @@ private fun ReviewRow.filter():ReviewFilter=when(section) {
     ReviewSection.MISSING_VALUES,ReviewSection.UNCERTAIN_VALUES->ReviewFilter.WARNING
     ReviewSection.IGNORED->ReviewFilter.IGNORED
 }
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,onClose:()->Unit) {
     val prefs=LocalContext.current.getSharedPreferences("import-review",android.content.Context.MODE_PRIVATE)
@@ -121,29 +126,49 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
     }
     val activeMode=if(mode !in ReviewFilter.entries.indices) (0..4).firstOrNull { buckets[it].isNotEmpty() } ?: 0 else mode
     val visible=buckets[activeMode]
-    val errors=remember(buckets) { buckets.take(3).flatten() }
     val clipboard=LocalClipboardManager.current
     val uriHandler=LocalUriHandler.current
     fun link(tab:Int,cell:String="")="https://docs.google.com/spreadsheets/d/"+state.sheet+"/edit#gid="+tab+(if(cell.isNotBlank()) "&range="+cell else "")
     var openFailed by remember { mutableStateOf(false) }
-    fun open(target:ReviewTarget) { openFailed=false;runCatching { uriHandler.openUri(link(target.tab,target.finding?.cell.orEmpty())) }.onSuccess { onExternal(target) }.onFailure { openFailed=true } }
+    var lastTarget by remember(state.sheet) { mutableStateOf<ReviewTarget?>(null) }
+    var syncMenu by remember { mutableStateOf(false) }
+    val snackbar=remember { SnackbarHostState() }
+    val coroutineScope=rememberCoroutineScope()
+    fun open(target:ReviewTarget) { openFailed=false;runCatching { uriHandler.openUri(link(target.tab,target.finding?.cell.orEmpty())) }.onSuccess { lastTarget=target;onExternal(target) }.onFailure { openFailed=true } }
+    fun check(target:ReviewTarget) { lastTarget=target;onRecheck(target) }
     val result=recheck?.takeIf { it.sheet==state.sheet }
     val checking=result?.running==true
     val fixed=result?.takeIf { it.corrected!=null && it.target!=null && (block==null || it.tab==block) }
-    var showFixed by remember(fixed) { mutableStateOf(fixed!=null && System.currentTimeMillis()-fixed.completedAt<5000L) }
+    var showFixed by remember(fixed) { mutableStateOf(fixed!=null) }
     val listState=rememberLazyListState()
     LaunchedEffect(fixed) {
         if(fixed!=null && showFixed) {
             // Bring the temporary confirmation into view even after a deep scroll.
             listState.scrollToItem(1)
-            delay(3200)
+            delay(5500)
             showFixed=false
         }
     }
     Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                GrizzlyTopBar(stringResource(R.string.review_title),onUp=onClose,branded=true,blockName=stringResource(R.string.review_title))
+                GrizzlyTopBar(stringResource(R.string.review_title),onUp=onClose,branded=true,blockName=stringResource(R.string.review_title)) {
+                    Box {
+                        IconButton(enabled=!checking && !state.syncing,onClick={
+                            val retry=lastTarget?.takeIf { block==null || it.tab==block }
+                            val selected=block
+                            when {
+                                retry!=null -> check(retry)
+                                selected!=null -> check(ReviewTarget(selected))
+                                else -> syncMenu=true
+                            }
+                        }) { Icon(painterResource(R.drawable.ic_review_sync),stringResource(R.string.review_sync)) }
+                        DropdownMenu(expanded=syncMenu,onDismissRequest={syncMenu=false}) {
+                            blocks.forEach { b->DropdownMenuItem(text={Text(b.tab.name)},onClick={syncMenu=false;check(ReviewTarget(b.tab.id))}) }
+                        }
+                    }
+                }
+                if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=10.dp)) {
                     item(key="review_controls") {
                         Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -166,25 +191,12 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                                     FilterChip(activeMode==index,{mode=index},{Text(stringResource(filter.title(),buckets[index].size))})
                                 }
                             }
-                            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                                val tab=block
-                                if(tab!=null) {
-                                    TextButton(onClick={open(ReviewTarget(tab))},enabled=!checking) { Text(stringResource(R.string.review_open_block)) }
-                                    TextButton(onClick={onRecheck(ReviewTarget(tab))},enabled=!checking && !state.syncing) { Text(stringResource(R.string.review_recheck)) }
-                                }
-                                TextButton(enabled=errors.isNotEmpty(),onClick={
-                                    clipboard.setText(AnnotatedString(errors.joinToString("\n") { x->
-                                        listOf(x.block,x.finding.week,x.finding.day,x.finding.exercise,x.finding.cell,
-                                            x.finding.cellValue ?: x.finding.raw,link(x.tab,x.finding.cell)).joinToString(" · ")
-                                    }))
-                                }) { Text(stringResource(R.string.review_copy_errors)) }
-                            }
                             if(result!=null && (block==null || result.tab==block)) {
                                 val label=blocks.firstOrNull { it.tab.id==result.tab }?.tab?.name.orEmpty()
                                 val message=result.message
                                 val after=result.after
                                 val before=result.before
-                                if(result.running) { LinearProgressIndicator(Modifier.fillMaxWidth());Text(stringResource(R.string.review_recheck_running,label),style=MaterialTheme.typography.bodySmall) }
+                                if(result.running) Text(stringResource(R.string.review_recheck_running,label),style=MaterialTheme.typography.bodySmall)
                                 else if(message!=null) Text(label+": "+stringResource(message),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                                 else if(result.target!=null && result.corrected==null) Text(stringResource(R.string.review_checked_not_confirmed),style=MaterialTheme.typography.bodySmall)
                                 else if(result.target==null && after!=null && before!=null) Text(stringResource(R.string.review_recheck_result,label,after,before),style=MaterialTheme.typography.bodySmall)
@@ -203,7 +215,8 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                                         Text(stringResource(R.string.review_fixed),color=green,style=MaterialTheme.typography.titleMedium)
                                     }
                                     Text(listOf(f.exercise,f.week,f.cell).filter { it.isNotBlank() }.joinToString(" · "),style=MaterialTheme.typography.bodySmall)
-                                    Text((f.cellValue ?: f.raw)+" → "+fixed.corrected,style=MaterialTheme.typography.bodyMedium)
+                                    val previous=f.cellValue ?: f.raw
+                                    Text(if(previous==fixed.corrected) previous else previous+" → "+fixed.corrected,style=MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         }
@@ -224,9 +237,17 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                         val shownSource=source.ifBlank { stringResource(R.string.review_blank) }
                         val context=f.raw.takeIf { it.isNotBlank() && it!=source }.orEmpty()
                         val contextLabel=stringResource(R.string.review_context)
-                        OutlinedCard(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                                Text(location,style=MaterialTheme.typography.labelMedium)
+                        val copied=stringResource(R.string.review_copied)
+                        val target=ReviewTarget(row.tab,f)
+                        val copyText=listOf(location,f.exercise,f.detail,setText,reason,countText,original+": "+shownSource,if(context.isNotBlank()) contextLabel+": "+context else "",expected+": "+hint,f.proposedCorrection.orEmpty()).filter { it.isNotBlank() }.joinToString("\n")
+                        OutlinedCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(
+                            enabled=!checking,onClickLabel=stringResource(R.string.review_open_cell),onLongClickLabel=stringResource(R.string.review_copy),
+                            onClick={open(target)},onLongClick={clipboard.setText(AnnotatedString(copyText));coroutineScope.launch { snackbar.showSnackbar(copied,duration=SnackbarDuration.Short) }})) {
+                            Column(Modifier.padding(start=12.dp,end=8.dp,top=6.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Text(location,style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f))
+                                    IconButton(onClick={check(target)},enabled=!checking && !state.syncing) { Icon(painterResource(R.drawable.ic_review_sync),stringResource(R.string.review_recheck_cell),modifier=Modifier.size(20.dp)) }
+                                }
                                 if(f.exercise.isNotBlank()) Text(f.exercise,style=MaterialTheme.typography.titleMedium)
                                 if(f.detail.isNotBlank()) Text(f.detail,style=MaterialTheme.typography.bodySmall)
                                 if(setText.isNotBlank()) Text(setText,style=MaterialTheme.typography.labelSmall)
@@ -234,31 +255,26 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                                 if(countText.isNotBlank()) Text(countText,style=MaterialTheme.typography.bodySmall)
                                 if(f.cellValue!=null || f.raw.isNotBlank()) {
                                     Text(original,style=MaterialTheme.typography.labelMedium)
-                                    SelectionContainer { Text(shownSource,style=MaterialTheme.typography.bodyMedium) }
+                                    Text(shownSource,style=MaterialTheme.typography.bodyMedium)
                                 }
                                 if(context.isNotBlank()) {
                                     Text(contextLabel,style=MaterialTheme.typography.labelMedium)
-                                    SelectionContainer { Text(context,style=MaterialTheme.typography.bodySmall) }
+                                    Text(context,style=MaterialTheme.typography.bodySmall)
                                 }
                                 Text(expected,style=MaterialTheme.typography.labelMedium)
                                 Text(hint,style=MaterialTheme.typography.bodySmall)
                                 f.proposedCorrection?.let { proposed->
                                     Text(stringResource(R.string.review_proposed_correction),style=MaterialTheme.typography.labelMedium)
-                                    SelectionContainer { Text(proposed,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary) }
+                                    Text(proposed,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
                                 }
-                                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                                if(f.cell.isNotBlank()) TextButton(onClick={open(ReviewTarget(row.tab,f))},enabled=!checking) { Text(stringResource(R.string.review_open_cell)) }
-                                TextButton(onClick={onRecheck(ReviewTarget(row.tab,f))},enabled=!checking && !state.syncing) { Text(stringResource(R.string.review_recheck_cell)) }
-                                if(row.priority!=ReviewPriority.PLAN) TextButton(onClick={acknowledge(row.key,row.key !in ignored)}) { Text(stringResource(if(row.key in ignored) R.string.review_restore else R.string.review_ignore)) }
-                                TextButton(onClick={
-                                    clipboard.setText(AnnotatedString(listOf(location,f.exercise,f.detail,setText,reason,countText,
-                                        original+": "+shownSource,if(context.isNotBlank()) contextLabel+": "+context else "",expected+": "+hint,f.proposedCorrection.orEmpty()).filter { it.isNotBlank() }.joinToString("\n")))
-                                }) { Text(stringResource(R.string.review_copy)) }
+                                if(row.priority!=ReviewPriority.PLAN) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
+                                    TextButton(onClick={acknowledge(row.key,row.key !in ignored)}) { Text(stringResource(if(row.key in ignored) R.string.review_restore else R.string.review_ignore)) }
                                 }
                             }
                         }
                     }
                 }
+                SnackbarHost(snackbar)
             }
         }
     }
