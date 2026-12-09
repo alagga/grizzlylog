@@ -48,3 +48,5 @@ Requested 2026-12-09. After external edit from review link, recheck affected blo
 GL-007 refinement (build 30 candidate): guarded partial modern historical actual-cell recheck with full-block fallback, no fresh timestamp for unverified rows, transient confirmation only for verified correction; six compact filters and explicit review entry. Acceptance: compare before/after source, unrelated changed context triggers full read, hide/delete never reports fixed, network failure retains old evidence. Device acceptance pending.
 
 GL-007 bugfix build 31 candidate: targeted modern active/count correction, more robust confirmation, sync icons and card gestures; no expansion of historical repair scope. Device acceptance: correct a count in selected block, confirm range read and timing, see animated confirmation, verify long press copy and tap direct cell; fallback only when required. Legacy remains full read.
+
+GL-007 UI refinement: color-coded short severity chips and swipe to ignore/restore with undo; preserve acknowledgement keys and Plan protection. Device verification includes tap, long press, horizontal swipe, vertical scroll and undo without modifying source.

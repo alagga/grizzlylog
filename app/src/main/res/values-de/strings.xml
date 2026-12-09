@@ -337,4 +337,12 @@
     <string name="review_checked_not_confirmed">Erneut geprüft. Keine bestätigte Korrektur; siehe aktuelle Hinweise.</string>
     <string name="review_sync">Import-Prüfung synchronisieren</string>
     <string name="review_copied">Hinweis kopiert</string>
+    <string name="review_filter_other_short">Sonstige (%1$d)</string>
+    <string name="review_filter_notes">Hinweise (%1$d)</string>
+    <string name="review_severity_error">Fehler</string>
+    <string name="review_severity_warning">Warnung</string>
+    <string name="review_severity_note">Hinweis mit niedriger Priorität</string>
+    <string name="review_ignored_feedback">Hinweis ignoriert</string>
+    <string name="review_restored_feedback">Hinweis wiederhergestellt</string>
+    <string name="review_undo">Rückgängig</string>
 </resources>

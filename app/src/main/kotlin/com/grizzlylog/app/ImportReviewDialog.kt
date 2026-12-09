@@ -6,6 +6,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -19,6 +20,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -68,15 +73,35 @@ private fun ImportFinding.hint()=when(kind) {
 data class ReviewTarget(val tab:Int,val finding:ImportFinding?=null)
 data class ReviewRecheck(val sheet:String,val tab:Int,val running:Boolean=false,val message:Int?=null,val before:Int?=null,val after:Int?=null,
     val target:ImportFinding?=null,val corrected:String?=null,val partial:Boolean=false,val completedAt:Long=System.currentTimeMillis())
+private fun checkingReview(recheck:ReviewRecheck?,sheet:String)=recheck?.let { it.sheet==sheet && it.running }==true
 private data class ReviewRow(val block:String,val tab:Int,val finding:ImportFinding,val key:String,val priority:ReviewPriority,val section:ReviewSection)
 private enum class ReviewFilter { PLAN, MAIN, OTHER, MAIN_WARNING, WARNING, IGNORED }
 private fun ReviewFilter.title()=when(this) {
     ReviewFilter.PLAN->R.string.review_priority_plan
     ReviewFilter.MAIN->R.string.review_filter_main
-    ReviewFilter.OTHER->R.string.review_filter_other
-    ReviewFilter.MAIN_WARNING->R.string.review_filter_main_warning
-    ReviewFilter.WARNING->R.string.review_filter_warning
+    ReviewFilter.OTHER->R.string.review_filter_other_short
+    ReviewFilter.MAIN_WARNING->R.string.review_filter_main
+    ReviewFilter.WARNING->R.string.review_filter_notes
     ReviewFilter.IGNORED->R.string.review_ignored
+}
+@Composable
+private fun ReviewFilter.accent():Color {
+    val dark=MaterialTheme.colorScheme.surface.luminance()<.5f
+    return when(this) {
+        ReviewFilter.PLAN,ReviewFilter.MAIN,ReviewFilter.OTHER->if(dark) Color(0xFFFFB4AB) else Color(0xFFB3261E)
+        ReviewFilter.MAIN_WARNING->if(dark) Color(0xFFFFD166) else Color(0xFF795600)
+        else->MaterialTheme.colorScheme.onSurfaceVariant
+    }
+}
+private fun ReviewFilter.severityLabel()=when(this) {
+    ReviewFilter.PLAN,ReviewFilter.MAIN,ReviewFilter.OTHER->R.string.review_severity_error
+    ReviewFilter.MAIN_WARNING->R.string.review_severity_warning
+    else->R.string.review_severity_note
+}
+private fun ReviewFilter.severityIcon()=when(this) {
+    ReviewFilter.PLAN,ReviewFilter.MAIN,ReviewFilter.OTHER->R.drawable.ic_review_error
+    ReviewFilter.MAIN_WARNING->R.drawable.ic_review_warning
+    else->null
 }
 private fun ReviewRow.filter():ReviewFilter=when(section) {
     ReviewSection.PLAN->ReviewFilter.PLAN
@@ -134,6 +159,19 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
     var syncMenu by remember { mutableStateOf(false) }
     val snackbar=remember { SnackbarHostState() }
     val coroutineScope=rememberCoroutineScope()
+    val ignoredMessage=stringResource(R.string.review_ignored_feedback)
+    val restoredMessage=stringResource(R.string.review_restored_feedback)
+    val undoLabel=stringResource(R.string.review_undo)
+    fun toggleIgnored(row:ReviewRow) {
+        if(row.priority==ReviewPriority.PLAN || checkingReview(recheck,state.sheet)) return
+        val next=row.key !in ignored
+        acknowledge(row.key,next)
+        snackbar.currentSnackbarData?.dismiss()
+        coroutineScope.launch {
+            val action=snackbar.showSnackbar(if(next) ignoredMessage else restoredMessage,actionLabel=undoLabel,withDismissAction=true,duration=SnackbarDuration.Long)
+            if(action==SnackbarResult.ActionPerformed) acknowledge(row.key,!next)
+        }
+    }
     fun open(target:ReviewTarget) { openFailed=false;runCatching { uriHandler.openUri(link(target.tab,target.finding?.cell.orEmpty())) }.onSuccess { lastTarget=target;onExternal(target) }.onFailure { openFailed=true } }
     fun check(target:ReviewTarget) { lastTarget=target;onRecheck(target) }
     val result=recheck?.takeIf { it.sheet==state.sheet }
@@ -188,7 +226,17 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                             }
                             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                                 ReviewFilter.entries.forEachIndexed { index,filter->
-                                    FilterChip(activeMode==index,{mode=index},{Text(stringResource(filter.title(),buckets[index].size))})
+                                    val accent=filter.accent()
+                                    val severity=stringResource(filter.severityLabel())
+                                    val name=stringResource(filter.title(),buckets[index].size)
+                                    val severityIcon=filter.severityIcon()
+                                    FilterChip(selected=activeMode==index,onClick={mode=index},
+                                        label={Text(name)},leadingIcon=if(severityIcon!=null) {
+                                            { Icon(painterResource(severityIcon),severity,Modifier.size(15.dp),tint=accent) }
+                                        } else null,
+                                        colors=FilterChipDefaults.filterChipColors(containerColor=accent.copy(alpha=.07f),
+                                            labelColor=accent,selectedContainerColor=accent.copy(alpha=.20f),selectedLabelColor=accent,
+                                            selectedLeadingIconColor=accent,iconColor=accent))
                                 }
                             }
                             if(result!=null && (block==null || result.tab==block)) {
@@ -240,7 +288,12 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                         val copied=stringResource(R.string.review_copied)
                         val target=ReviewTarget(row.tab,f)
                         val copyText=listOf(location,f.exercise,f.detail,setText,reason,countText,original+": "+shownSource,if(context.isNotBlank()) contextLabel+": "+context else "",expected+": "+hint,f.proposedCorrection.orEmpty()).filter { it.isNotBlank() }.joinToString("\n")
-                        OutlinedCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(
+                        val canIgnore=row.priority!=ReviewPriority.PLAN && !checking
+                        val ignoreAction=stringResource(if(row.key in ignored) R.string.review_restore else R.string.review_ignore)
+                        ReviewSwipeCard(enabled=canIgnore,label=ignoreAction,onSwipe={toggleIgnored(row)}) {
+                        OutlinedCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).semantics {
+                            if(canIgnore) customActions=listOf(CustomAccessibilityAction(ignoreAction) { toggleIgnored(row);true })
+                        }.combinedClickable(
                             enabled=!checking,onClickLabel=stringResource(R.string.review_open_cell),onLongClickLabel=stringResource(R.string.review_copy),
                             onClick={open(target)},onLongClick={clipboard.setText(AnnotatedString(copyText));coroutineScope.launch { snackbar.showSnackbar(copied,duration=SnackbarDuration.Short) }})) {
                             Column(Modifier.padding(start=12.dp,end=8.dp,top=6.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -267,10 +320,8 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                                     Text(stringResource(R.string.review_proposed_correction),style=MaterialTheme.typography.labelMedium)
                                     Text(proposed,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
                                 }
-                                if(row.priority!=ReviewPriority.PLAN) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
-                                    TextButton(onClick={acknowledge(row.key,row.key !in ignored)}) { Text(stringResource(if(row.key in ignored) R.string.review_restore else R.string.review_ignore)) }
-                                }
                             }
+                        }
                         }
                     }
                 }
@@ -278,4 +329,27 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
             }
         }
     }
+}
+
+// One deliberate horizontal swipe, never a tap/vertical scroll, acknowledges optional evidence.
+// Returning false keeps the state settled if the keyed row is immediately restored by Undo.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReviewSwipeCard(enabled:Boolean,label:String,onSwipe:()->Unit,content:@Composable ()->Unit) {
+    if(!enabled) { content();return }
+    val action by rememberUpdatedState(onSwipe)
+    val state=rememberSwipeToDismissBoxState(confirmValueChange={ value->
+        if(value==SwipeToDismissBoxValue.EndToStart) action()
+        value==SwipeToDismissBoxValue.Settled
+    })
+    SwipeToDismissBox(state=state,enableDismissFromStartToEnd=false,enableDismissFromEndToStart=true,
+        backgroundContent={
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal=20.dp),contentAlignment=Alignment.CenterEnd) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Icon(painterResource(R.drawable.ic_review_archive),null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(label,color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelLarge)
+                }
+            }
+        }) { content() }
 }

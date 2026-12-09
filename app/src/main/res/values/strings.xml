@@ -337,4 +337,12 @@
     <string name="review_checked_not_confirmed">Rechecked. No verified correction; see current findings.</string>
     <string name="review_sync">Sync review</string>
     <string name="review_copied">Finding copied</string>
+    <string name="review_filter_other_short">Other (%1$d)</string>
+    <string name="review_filter_notes">Notes (%1$d)</string>
+    <string name="review_severity_error">Error</string>
+    <string name="review_severity_warning">Warning</string>
+    <string name="review_severity_note">Low-priority note</string>
+    <string name="review_ignored_feedback">Finding ignored</string>
+    <string name="review_restored_feedback">Finding restored</string>
+    <string name="review_undo">Undo</string>
 </resources>

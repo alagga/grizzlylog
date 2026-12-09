@@ -45,3 +45,5 @@ Build 28: one import review with block scope, ordered Plan/Mainlifts/Other/Warni
 Build 30: review has fixed branded top bar, controls and cards in one scrolling list, single horizontally scrollable six-filter row. Search and explanatory paragraph removed. Plain import count and explicit review navigation affordance. Verified fix card shows original and corrected cell value, green confirmation and short collapse/fade animation.
 
 Build 31: review cards are tap-to-open and long-press-to-copy with accessible gesture labels; remove duplicate text actions. Per-card and top-bar refresh icon; top-bar uses last applicable target, selected block or explicit block menu. Show visible progress; confirmed correction card remains 5.5s, then collapses. Optional ignore retained.
+
+Build 31 refinement: red error filters, amber main-lift warnings and neutral low-priority notes/ignored. Same short Mainlifts title in both, distinct severity icons/accessibility labels; selected tint follows category, not app accent. Optional cards swipe end-to-start to ignore or restore, with Undo snackbar and accessible action; Plan cannot be dismissed. No permanent ignore button.
