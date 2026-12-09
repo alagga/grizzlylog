@@ -302,4 +302,16 @@
     <string name="review_restore">Restore warning</string>
     <string name="picker_select">Select %1$s</string>
     <string name="picker_clear">Not entered</string>
+    <string name="review_priority_summary">Import: %1$d/%2$d blocks · %3$d priority · %4$d other</string>
+    <string name="review_priority_plan">Plan (%1$d)</string>
+    <string name="review_priority_main">Main lifts (%1$d)</string>
+    <string name="review_priority_other">Other (%1$d)</string>
+    <string name="review_priority_warning">Warnings (%1$d)</string>
+    <string name="review_open_findings">%1$d open findings</string>
+    <string name="review_explain_plan">Check exercise mapping and plan structure first. Current block prescriptions and set count differences have priority.</string>
+    <string name="review_explain_main">Optional historical repairs for squat, bench press, deadlift and variations. Incomplete data never blocks training.</string>
+    <string name="review_explain_other">Optional repairs for other exercises. Missing observations do not block training or statistics.</string>
+    <string name="review_explain_warning">Missing or uncertain values are not invented. Use known fields only; ignore or restore findings as needed.</string>
+    <string name="review_explain_ignored">Deferred findings. Changed source values reappear; restore any finding here.</string>
+    <string name="review_proposed_correction">Suggested source correction (verify before editing)</string>
 </resources>

@@ -43,6 +43,10 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
         fun count(code:String,n:Int) { if(ordinal==null) diagnostics.event(code,n) else diagnostics.event("archive_"+code,n,ordinal) }
         val plans=days.map { it.second }
         count("review_errors",review.count { it.kind.severity==ReviewSeverity.ERROR })
+        count("review_plan_structure",review.count { it.priority(false)==ReviewPriority.PLAN })
+        count("review_main_lift_findings",review.count { it.priority(false)==ReviewPriority.MAIN_LIFTS })
+        count("review_other_findings",review.count { it.priority(false)==ReviewPriority.OTHER })
+        count("review_historical_warnings",review.count { it.priority(false)==ReviewPriority.WARNING })
         count("review_warnings",review.count { it.kind.severity==ReviewSeverity.WARNING })
         count("review_pattern",review.count { it.kind.category==ReviewCategory.PATTERN })
         count("review_structure",review.count { it.kind.category==ReviewCategory.STRUCTURE })

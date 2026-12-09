@@ -46,15 +46,35 @@ data class NumericInterval(val first:BigDecimal,val last:BigDecimal) {
 
 object ImportMeasurements {
     private val n="[0-9]+(?:[.,][0-9]+)?"
-    private val repToken="(?:$n(?:\\s*[-–/]\\s*$n|\\([.,]5\\)|[~?])?|\\?)"
-    private val weightToken="(?:[-+]?$n\\?*|\\?)"
+    private val repToken="(?:[0-9]+(?:,5){2}|$n(?:\\s*[-–/]\\s*$n|\\([.,]5\\)|[~?])?|\\?)"
+    private val weightToken="(?:[-+]?(?:[0-9]+[.,](?![0-9])|$n)\\?*|\\?)"
     private val rpeToken="(?:$n(?:\\s*[-–/]\\s*$n)?\\?*|\\?)"
     private val explicit=Regex("^($repToken)?\\s*[x×]\\s*($weightToken)\\s*@\\s*($rpeToken)$")
     private val short=Regex("^($repToken)\\s*@\\s*($rpeToken)$")
     private val individual=Regex("^($weightToken)?\\s*@\\s*($rpeToken)$")
-    private val token=Regex("(?:(?:$repToken\\s*)?[x×]\\s*$weightToken\\s*@\\s*$rpeToken|$repToken\\s*@\\s*$rpeToken|\\?)(?=\\s|$|\\()")
+    private val token=Regex("(?:(?:$repToken\\s*)?[x×]\\s*$weightToken\\s*@\\s*$rpeToken|$repToken\\s*@\\s*$rpeToken|@\\s*$rpeToken|\\?)(?=\\s|$|\\()")
     private val annotation=Regex("\\s*\\([^()]*\\)")
     private val unknownToken=Regex("\\S+")
+    private val repeatedHalf=Regex("^([0-9]+),5,5$")
+    private val danglingDecimal=Regex("^([-+]?[0-9]+)[.,]$")
+    private fun performedReps(raw:String):BigDecimal? {
+        val text=raw.trim().removeSuffix("~").trim()
+        return PlanParser.decimal(repeatedHalf.matchEntire(text)?.let { it.groupValues[1]+",5" } ?: text)
+    }
+    private fun performedWeight(raw:String):BigDecimal? {
+        val text=raw.trim()
+        return PlanParser.decimal(danglingDecimal.matchEntire(text)?.groupValues?.get(1) ?: text)
+    }
+    private val doubleAt=Regex("^([0-9]{1,3})\\s*@\\s*([0-9]+(?:[.,][0-9]+)?)\\s*@\\s*([0-9]+(?:[.,][0-9]+)?)$")
+    /** A suggestion, never a silently accepted measurement. Only a complete, plausible triple. */
+    fun correctionHint(raw:String):String? {
+        val m=doubleAt.matchEntire(raw.trim()) ?: return null
+        val reps=m.groupValues[1].toIntOrNull() ?: return null
+        val weight=PlanParser.decimal(m.groupValues[2]) ?: return null
+        val rpe=PlanParser.decimal(m.groupValues[3]) ?: return null
+        if(reps !in 0..1000 || weight !in BigDecimal.ZERO..BigDecimal("2000") || rpe !in BigDecimal.ZERO..BigDecimal.TEN) return null
+        return m.groupValues[1]+"x"+m.groupValues[2]+"@"+m.groupValues[3]
+    }
     private val excluded=setOf("","/","-","–","x","off","entfällt")
     private val duration=Regex("^($n)\\s*(?:sek\\.?|sekunden|s|sec(?:onds?)?)$",RegexOption.IGNORE_CASE)
     fun durationSeconds(text:String):BigDecimal?=duration.matchEntire(text.trim())?.groupValues?.get(1)?.let(PlanParser::decimal)?.takeIf { it>BigDecimal.ZERO && it<=BigDecimal("3600") }
@@ -63,8 +83,8 @@ object ImportMeasurements {
                          repDate:Boolean=false,kgDate:Boolean=false,rpeDate:Boolean=false,
                          note:String="",inferred:Boolean=false):ImportedMeasurement =
         ImportedMeasurement(raw,reps,weight,rpe,
-            reps.takeUnless { repDate }?.trim()?.removeSuffix("~")?.trim()?.let(PlanParser::decimal)?.takeIf { it>=BigDecimal.ZERO && it<=BigDecimal("1000") },
-            weight.takeUnless { kgDate }?.let(PlanParser::decimal),
+            reps.takeUnless { repDate }?.let(::performedReps)?.takeIf { it>=BigDecimal.ZERO && it<=BigDecimal("1000") },
+            weight.takeUnless { kgDate }?.let(::performedWeight),
             rpe.takeUnless { rpeDate }?.let { text->
                 PlanParser.decimal(text)?.takeIf { it in BigDecimal.ZERO..BigDecimal.TEN }
                     ?: text.takeIf { it.contains('/') }?.let { NumericInterval.parse(it,BigDecimal.ZERO,BigDecimal.TEN) }
@@ -158,10 +178,14 @@ object ImportMeasurements {
             val s=short.matchEntire(p.body)
             when {
                 e!=null && scalar==null -> {
-                    context=e.groupValues[2].takeIf { PlanParser.decimal(it)!=null }.orEmpty()
+                    context=e.groupValues[2].takeIf { performedWeight(it)!=null }.orEmpty()
                     measured(p.raw,e.groupValues[1],e.groupValues[2],e.groupValues[3],note=p.note)
                 }
                 s!=null -> measured(p.raw,s.groupValues[1],context,s.groupValues[2],note=p.note)
+                p.body.startsWith("@") && individual.matches(p.body) -> {
+                    context="" // No known reps or load; do not borrow from preceding slots.
+                    measured(p.raw,"","",individual.matchEntire(p.body)!!.groupValues[2],note=p.note)
+                }
                 else -> { context="";p.raw.takeIf(::meaningful)?.let { ImportedMeasurement(it) } }
             }
         }

@@ -108,4 +108,21 @@ class ImportMeasurementsTest {
         assertNull(ImportMeasurements.legacy("12","","8")?.kg)
         assertFalse(ImportMeasurements.individual("0x180@10",5)!!.recordEligible)
     }
+    @Test fun conservativeNotationRepairsAndPartialData() {
+        val sets=ImportMeasurements.grouped("10,5x100@10 8,5,5@10","8-12",2)!!
+        assertEquals("8.5",sets[1]?.reps?.toPlainString())
+        assertEquals("8,5,5@10",sets[1]?.raw)
+        assertNull(sets[1]?.actual)
+        assertEquals("100",sets[1]?.kg?.toPlainString())
+        val a=ImportMeasurements.individual("140,@4,5",5)!!
+        assertEquals("140",a.kg?.toPlainString());assertEquals("140,@4,5",a.raw)
+        val r=ImportMeasurements.grouped("@8 @9","8-12",2)!!
+        assertEquals("8",r[0]?.rpe?.toPlainString());assertNull(r[0]?.kg);assertNull(r[0]?.reps)
+        val b=ImportMeasurements.grouped("11@140@9 7x140@9","8-12",2)!!
+        assertNull(b[0]?.actual);assertEquals("11x140@9",ImportMeasurements.correctionHint(b[0]!!.raw))
+        assertEquals(7,b[1]?.actual?.reps)
+        assertNull(ImportMeasurements.correctionHint("11@140@99"))
+        assertNull(ImportMeasurements.individual("140,5,5@8",5)?.actual)
+        assertNull(ImportMeasurements.grouped("13,5 11,5 11","8-12",3))
+    }
 }

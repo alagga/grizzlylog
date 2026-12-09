@@ -30,3 +30,5 @@ Build 25: ImportFinding is read-only projection evidence, not a write candidate.
 Build 26: preserve source names and original exact session/write key. The history comparison key applies narrow, explicit equivalences only; tempo never removed, Spoto explanation requires matching explicit middle pause duration, WK-style removal only for bare standard lift aliases. Do not use comparison key for write matching or automatic weight suggestions.
 
 Build 26 matching middle-duration redundancy applies to plain bench press plus generic pause explanation as well as exact Spoto explanation. No other movement or pause location inferred.
+
+Build 28: read-only conservative notation normalization and advisory correction, independent optional measured fields, no missing cross-week/cross-row loads. See [Import and statistics](IMPORT_AND_STATISTICS.md). Double-@ is a suggested correction only, not accepted as actual. All original source evidence retained, exact session/write identities unchanged.

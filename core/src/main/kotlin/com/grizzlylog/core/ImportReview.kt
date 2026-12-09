@@ -2,6 +2,7 @@ package com.grizzlylog.core
 
 enum class ReviewCategory { PATTERN, STRUCTURE, SOURCE }
 enum class ReviewSeverity { ERROR, WARNING }
+enum class ReviewPriority { PLAN, MAIN_LIFTS, OTHER, WARNING }
 enum class ReviewKind(val category:ReviewCategory,val severity:ReviewSeverity=ReviewSeverity.WARNING) {
     UNKNOWN_PATTERN(ReviewCategory.PATTERN,ReviewSeverity.ERROR), ORPHAN_QUALIFIER(ReviewCategory.PATTERN,ReviewSeverity.ERROR),
     MISSING_ANCHOR(ReviewCategory.STRUCTURE,ReviewSeverity.ERROR), COUNT_MISMATCH(ReviewCategory.STRUCTURE),
@@ -14,8 +15,18 @@ data class ImportFinding(
     val kind:ReviewKind,val week:String,val day:String,val row:Int?,val column:Int?,
     val exercise:String="",val detail:String="",val set:Int?=null,val raw:String="",
     val legacy:Boolean=false,val grouped:Boolean=false,val timed:Boolean=false,
-    val expectedCount:Int?=null,val actualCount:Int?=null,val cellValue:String?=null
+    val expectedCount:Int?=null,val actualCount:Int?=null,val cellValue:String?=null,
+    val prescriptionIssue:Boolean=false
 ) {
+    val family:LiftFamily? get()=ImportPolicy.family(listOf(exercise,detail).joinToString(" "))
+    fun priority(currentBlock:Boolean):ReviewPriority = when {
+        kind in setOf(ReviewKind.LAYOUT,ReviewKind.MISSING_ANCHOR,ReviewKind.ORPHAN_QUALIFIER) -> ReviewPriority.PLAN
+        currentBlock && (prescriptionIssue || kind==ReviewKind.COUNT_MISMATCH) -> ReviewPriority.PLAN
+        kind.severity==ReviewSeverity.WARNING -> ReviewPriority.WARNING
+        family!=null -> ReviewPriority.MAIN_LIFTS
+        else -> ReviewPriority.OTHER
+    }
+    val proposedCorrection:String? get()=if(kind==ReviewKind.UNKNOWN_PATTERN) ImportMeasurements.correctionHint(raw) else null
     /** A changed value or location invalidates a prior acknowledgement. */
     fun acknowledgementKey(sheet:String,tab:Int):String=PlanParser.digest(listOf(sheet,tab.toString(),kind.name,week,day,row.toString(),column.toString(),exercise,detail,set.toString(),raw,cellValue.orEmpty(),expectedCount.toString(),actualCount.toString()).joinToString("") { it.length.toString()+":"+it })
     val cell:String get()=if(row!=null && column!=null) SheetWritePreview.a1(row,column) else ""
@@ -30,9 +41,9 @@ object ImportReview {
         for(p in plans) {
             val w=p.week;val c=w.startColumn
             fun add(kind:ReviewKind,row:Int,col:Int,e:PlanExercise?=null,s:PlanSet?=null,raw:String=grid.cell(row,col),
-                    expected:Int?=null,actual:Int?=null) {
+                    expected:Int?=null,actual:Int?=null,prescription:Boolean=false) {
                 out.add(ImportFinding(kind,w.label,p.day.title,row,col,e?.label?.title.orEmpty(),e?.label?.detail.orEmpty(),
-                    s?.index,raw,w.legacy,e?.layout==Layout.GROUPED,s?.durationSeconds!=null || e?.sets?.any { it.durationSeconds!=null }==true,expected,actual,grid.cell(row,col)))
+                    s?.index,raw,w.legacy,e?.layout==Layout.GROUPED,s?.durationSeconds!=null || e?.sets?.any { it.durationSeconds!=null }==true,expected,actual,grid.cell(row,col),prescription))
             }
             for(row in w.visibleExerciseRows) if(p.exercises.none { it.row==row }) {
                 val nameCol=if(w.legacy)c else (0 until grid.width).firstOrNull { grid.cell(p.day.headerRow,it).equals("Order",true) }?.plus(1)
@@ -55,9 +66,9 @@ object ImportReview {
                 for(s in e.sets) {
                     val r=s.row;val m=s.measurement
                     if(s.ambiguousReps && s.reps.isNotBlank() && !PlanParser.isRange(s.reps))
-                        add(ReviewKind.DATE_VALUE,if(w.legacy)e.row else r,c+1,e,s,raw=s.reps)
-                    if(s.ambiguousKg && s.kg.isNotBlank() && !PlanParser.isRange(s.kg)) add(ReviewKind.DATE_VALUE,r,c+3,e,s,raw=s.kg)
-                    if(s.ambiguousRpe && s.rpe.isNotBlank() && !PlanParser.isRange(s.rpe)) add(ReviewKind.DATE_VALUE,r,c+(if(w.legacy)6 else 4),e,s,raw=s.rpe)
+                        add(ReviewKind.DATE_VALUE,if(w.legacy)e.row else r,c+1,e,s,raw=s.reps,prescription=true)
+                    if(s.ambiguousKg && s.kg.isNotBlank() && !PlanParser.isRange(s.kg)) add(ReviewKind.DATE_VALUE,r,c+3,e,s,raw=s.kg,prescription=true)
+                    if(s.ambiguousRpe && s.rpe.isNotBlank() && !PlanParser.isRange(s.rpe)) add(ReviewKind.DATE_VALUE,r,c+(if(w.legacy)6 else 4),e,s,raw=s.rpe,prescription=true)
                     if(m==null || m.completionMarker || m.raw.trim()=="?") continue
                     if(m.repsDate) add(ReviewKind.DATE_VALUE,r,c+(if(w.legacy)4 else 2),e,s,raw=m.repsText.ifBlank { m.raw })
                     if(m.weightDate) {

@@ -19,3 +19,5 @@ Build 23: process-wide monotonic read quota gate shared across SheetsReader inst
 Build 25: ImportReview.collect runs with PlanProjection off UI thread, retains compact local source findings only; no extra network requests, no additional persistence or external transmission. Review UI filters on demand. Existing cached grids reproject on startup.
 
 Build 26: separate immutable source identity (key/sameExercise) from historyKey for narrow user-approved equivalences; no migration of persisted records, coordinates, fingerprints or write preflight. Future PR/chart grouping must use historyKey rather than title alone.
+
+Build 28: movement family relevance is separate from exact history comparison and write identity. Review priority determined from finding role and newest numbered cached block; acknowledgement keyed by exact evidence. Future metric coverage contracts in IMPORT_AND_STATISTICS.md; not a new database or chart engine.

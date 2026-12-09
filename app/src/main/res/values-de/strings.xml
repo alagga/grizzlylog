@@ -302,4 +302,16 @@
     <string name="review_restore">Wieder anzeigen</string>
     <string name="picker_select">%1$s auswählen</string>
     <string name="picker_clear">Keine Angabe</string>
+    <string name="review_priority_summary">Import: %1$d/%2$d Blöcke · %3$d priorisiert · %4$d weitere</string>
+    <string name="review_priority_plan">Plan (%1$d)</string>
+    <string name="review_priority_main">Mainlifts (%1$d)</string>
+    <string name="review_priority_other">Sonstige (%1$d)</string>
+    <string name="review_priority_warning">Warnungen (%1$d)</string>
+    <string name="review_open_findings">%1$d offene Hinweise</string>
+    <string name="review_explain_plan">Übungszuordnung und Planstruktur zuerst prüfen. Vorgaben und Satzanzahl-Abweichungen im neuesten Block haben Vorrang.</string>
+    <string name="review_explain_main">Optionale historische Korrekturen für Kniebeuge, Bankdrücken, Kreuzheben und Varianten. Lücken blockieren das Training nicht.</string>
+    <string name="review_explain_other">Optionale Korrekturen für andere Übungen. Fehlende Daten blockieren Training oder Statistik nicht.</string>
+    <string name="review_explain_warning">Fehlende oder unsichere Werte werden nicht erfunden. Nur bekannte Felder nutzen; Hinweise bei Bedarf ignorieren.</string>
+    <string name="review_explain_ignored">Zurückgestellte Hinweise. Geänderte Quellenangaben erscheinen erneut; Hinweise lassen sich wiederherstellen.</string>
+    <string name="review_proposed_correction">Korrekturvorschlag für die Quelle (vor Änderung prüfen)</string>
 </resources>
