@@ -7,13 +7,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -53,22 +52,6 @@ private fun ReviewKind.label()=when(this) {
     ReviewKind.MISSING_WEIGHT->R.string.review_weight
     ReviewKind.MISSING_REPS->R.string.review_reps
     ReviewKind.AMBIGUOUS_VALUE->R.string.review_ambiguous
-}
-private fun ImportFinding.hint()=when(kind) {
-    ReviewKind.UNKNOWN_PATTERN->when {
-        legacy->R.string.review_hint_legacy
-        timed->R.string.review_hint_timed
-        grouped->R.string.review_hint_grouped
-        else->R.string.review_hint_individual
-    }
-    ReviewKind.ORPHAN_QUALIFIER->R.string.review_hint_orphan
-    ReviewKind.MISSING_ANCHOR->R.string.review_hint_anchor
-    ReviewKind.COUNT_MISMATCH->R.string.review_hint_count
-    ReviewKind.LAYOUT->R.string.review_hint_layout
-    ReviewKind.DATE_VALUE->R.string.review_hint_date
-    ReviewKind.MISSING_WEIGHT->R.string.review_hint_weight
-    ReviewKind.MISSING_REPS->R.string.review_hint_reps
-    ReviewKind.AMBIGUOUS_VALUE->R.string.review_hint_ambiguous
 }
 data class ReviewTarget(val tab:Int,val finding:ImportFinding?=null)
 data class ReviewRecheck(val sheet:String,val tab:Int,val running:Boolean=false,val message:Int?=null,val before:Int?=null,val after:Int?=null,
@@ -157,6 +140,8 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
     var openFailed by remember { mutableStateOf(false) }
     var lastTarget by remember(state.sheet) { mutableStateOf<ReviewTarget?>(null) }
     var syncMenu by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
+    var helpOpen by rememberSaveable { mutableStateOf(false) }
     val snackbar=remember { SnackbarHostState() }
     val coroutineScope=rememberCoroutineScope()
     val ignoredMessage=stringResource(R.string.review_ignored_feedback)
@@ -205,14 +190,21 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                             blocks.forEach { b->DropdownMenuItem(text={Text(b.tab.name)},onClick={syncMenu=false;check(ReviewTarget(b.tab.id))}) }
                         }
                     }
+                    Box {
+                        IconButton(onClick={moreMenu=true}) { Icon(painterResource(R.drawable.ic_more),stringResource(R.string.more_options)) }
+                        DropdownMenu(expanded=moreMenu,onDismissRequest={moreMenu=false}) {
+                            DropdownMenuItem(text={Text(stringResource(R.string.help_title))},onClick={moreMenu=false;helpOpen=true})
+                        }
+                    }
                 }
+                if(helpOpen) GrizzlyHelpDialog(includeReview=true,onClose={helpOpen=false})
                 if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=10.dp)) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=10.dp)) {
                     item(key="review_controls") {
                         Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             if(state.syncing || state.failed.isNotEmpty() || state.blocks.size<state.total)
-                                Text(stringResource(R.string.review_incomplete),color=MaterialTheme.colorScheme.tertiary,style=MaterialTheme.typography.bodySmall)
-                            Box {
+                                Text(stringResource(R.string.review_incomplete),modifier=Modifier.padding(horizontal=GrizzlyLayout.pageInset),color=MaterialTheme.colorScheme.tertiary,style=MaterialTheme.typography.bodySmall)
+                            Box(Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset)) {
                                 OutlinedButton(onClick={blockMenu=true},modifier=Modifier.fillMaxWidth()) {
                                     Text((blocks.firstOrNull { it.tab.id==block }?.tab?.name ?: stringResource(R.string.review_all_blocks))+"  ▾")
                                 }
@@ -224,8 +216,8 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                                     }
                                 }
                             }
-                            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                                ReviewFilter.entries.forEachIndexed { index,filter->
+                            GrizzlyChipStrip {
+                                itemsIndexed(ReviewFilter.entries,key={_,filter->filter.name}) { index,filter->
                                     val accent=filter.accent()
                                     val severity=stringResource(filter.severityLabel())
                                     val name=stringResource(filter.title(),buckets[index].size)
@@ -239,6 +231,7 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                                             selectedLeadingIconColor=accent,iconColor=accent))
                                 }
                             }
+                            Column(Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset)) {
                             if(result!=null && (block==null || result.tab==block)) {
                                 val label=blocks.firstOrNull { it.tab.id==result.tab }?.tab?.name.orEmpty()
                                 val message=result.message
@@ -250,13 +243,14 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                                 else if(result.target==null && after!=null && before!=null) Text(stringResource(R.string.review_recheck_result,label,after,before),style=MaterialTheme.typography.bodySmall)
                             }
                             if(openFailed) Text(stringResource(R.string.review_open_failed),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                     if(fixed!=null) item(key="review_fixed") {
                         AnimatedVisibility(visible=showFixed,exit=shrinkVertically(animationSpec=tween(300))+fadeOut(animationSpec=tween(250))) {
                             val f=fixed.target!!
                             val green=if(androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF81C784) else Color(0xFF2E7D32)
-                            OutlinedCard(Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=green.copy(alpha=.10f))) {
+                            OutlinedCard(Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset),colors=CardDefaults.outlinedCardColors(containerColor=green.copy(alpha=.10f))) {
                                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                                         Icon(painterResource(R.drawable.ic_done),null,tint=green,modifier=Modifier.size(20.dp))
@@ -269,27 +263,26 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                             }
                         }
                     }
-                    if(visible.isEmpty()) item { Text(stringResource(R.string.review_empty),style=MaterialTheme.typography.bodyMedium) }
+                    if(visible.isEmpty()) item { Text(stringResource(R.string.review_empty),modifier=Modifier.padding(horizontal=GrizzlyLayout.pageInset),style=MaterialTheme.typography.bodyMedium) }
                     items(visible,key={it.key}) { row->
                         val f=row.finding
                         val location=listOf(row.block,f.week,f.day,f.cell).filter { it.isNotBlank() }.joinToString(" · ")
                         val reason=stringResource(f.kind.label())
-                        val hint=stringResource(f.hint())
                         val setText=f.set?.let { stringResource(R.string.set_number,it) }.orEmpty()
                         val expectedCount=f.expectedCount
                         val actualCount=f.actualCount
                         val countText=if(expectedCount!=null && actualCount!=null) stringResource(R.string.count_mismatch,expectedCount,actualCount) else ""
                         val original=stringResource(R.string.review_original)
-                        val expected=stringResource(R.string.review_expected)
                         val source=f.cellValue ?: f.raw
                         val shownSource=source.ifBlank { stringResource(R.string.review_blank) }
                         val context=f.raw.takeIf { it.isNotBlank() && it!=source }.orEmpty()
                         val contextLabel=stringResource(R.string.review_context)
                         val copied=stringResource(R.string.review_copied)
                         val target=ReviewTarget(row.tab,f)
-                        val copyText=listOf(location,f.exercise,f.detail,setText,reason,countText,original+": "+shownSource,if(context.isNotBlank()) contextLabel+": "+context else "",expected+": "+hint,f.proposedCorrection.orEmpty()).filter { it.isNotBlank() }.joinToString("\n")
+                        val copyText=listOf(location,f.exercise,f.detail,setText,reason,countText,original+": "+shownSource,if(context.isNotBlank()) contextLabel+": "+context else "",f.proposedCorrection.orEmpty()).filter { it.isNotBlank() }.joinToString("\n")
                         val canIgnore=row.priority!=ReviewPriority.PLAN && !checking
                         val ignoreAction=stringResource(if(row.key in ignored) R.string.review_restore else R.string.review_ignore)
+                        Box(Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset)) {
                         ReviewSwipeCard(enabled=canIgnore,label=ignoreAction,onSwipe={toggleIgnored(row)}) {
                         OutlinedCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).semantics {
                             if(canIgnore) customActions=listOf(CustomAccessibilityAction(ignoreAction) { toggleIgnored(row);true })
@@ -314,8 +307,6 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                                     Text(contextLabel,style=MaterialTheme.typography.labelMedium)
                                     Text(context,style=MaterialTheme.typography.bodySmall)
                                 }
-                                Text(expected,style=MaterialTheme.typography.labelMedium)
-                                Text(hint,style=MaterialTheme.typography.bodySmall)
                                 f.proposedCorrection?.let { proposed->
                                     Text(stringResource(R.string.review_proposed_correction),style=MaterialTheme.typography.labelMedium)
                                     Text(proposed,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
@@ -323,9 +314,10 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                             }
                         }
                         }
+                        }
                     }
                 }
-                SnackbarHost(snackbar)
+                SnackbarHost(snackbar,modifier=Modifier.padding(horizontal=GrizzlyLayout.pageInset))
             }
         }
     }
