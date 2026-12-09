@@ -20,3 +20,5 @@ See [FEEDBACK.md](FEEDBACK.md). Separate training/feedback completion, required 
 GL-004 selectable light/dark/true-black theme and custom accent color: see [BACKLOG.md](BACKLOG.md), deferred.
 
 GL-005 import review and separate technique labels: build 25 candidate; see [BACKLOG.md](BACKLOG.md), device acceptance pending.
+
+GL-006: [Import and statistics concept](IMPORT_AND_STATISTICS.md), priority after reliable current training and safe test-copy synchronization. Historical completeness is not a release gate; implement main-lift analytics with metric-specific coverage first. Build 28 candidate implements review categorization, not full analytics.

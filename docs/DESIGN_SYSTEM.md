@@ -39,3 +39,5 @@ Build 23: same pull gesture and revealed indicator, offset applied during placem
 Build 25: exercise name header with secondary technique detail, history variant cards remain separate. Import review full-screen dialog, searchable categorized lazy list, source/expected pattern and copy action. No change to pull-to-refresh behavior.
 
 Build 26: numeric tempo and defining variants are visible in title; redundant technique explanation/competition label below. History groups show common subtitle only and keep original details on each observation.
+
+Build 28: one import review with block scope, ordered Plan/Mainlifts/Other/Warnings/Ignored categories, priority summary rather than alarming all missing values; only Plan cannot be dismissed. Explicit source correction hint and cell link. Training editor unchanged from build 27.

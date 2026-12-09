@@ -22,3 +22,5 @@ Unresolved_source_entries is a distinct count of raw-only or wholly unknown sour
 Build 24 name audit: archive_qualifier_labels reports remaining standalone recognized historical technique labels, for review without leaking names.
 
 Build 25: review_pattern/review_structure/review_source aggregate numeric counts only. Raw finding text and location context shown in local review UI; explicit copy only, no automatic export to diagnostic logs.
+
+Build 28: review_plan_structure, review_main_lift_findings, review_other_findings, review_historical_warnings are aggregate counts under historical priority semantics (current block UI reclassifies prescription/count). No source data logged.

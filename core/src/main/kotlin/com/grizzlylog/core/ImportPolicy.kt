@@ -6,7 +6,7 @@ enum class LiftFamily { SQUAT, BENCH, DEADLIFT }
 object ImportPolicy {
     private val machines=Regex("\\b(?:hack[ -]?squat|belt[ -]?squat|pendulum|smith|multipresse|maschine|machine|beinpresse|leg press)\\b")
     private val squat=Regex("\\b(?:squat|low bar|high bar|safety[ -]?bar|ssb|frontkniebeuge)\\b")
-    private val bench=Regex("\\b(?:bench(?:[ -]?press)?|spoto(?: press)?|larsen(?: press)?|close[ -]?grip(?: press)?|board press|floor press|pin press|schrägbankdrücken)\\b")
+    private val bench=Regex("\\b(?:bench(?:[ -]?press)?|spoto(?: press)?|larsen(?: press)?|close[ -]?grip(?: bench(?:[ -]?press)?| press)|board press|floor press|pin press|schrägbankdrücken)\\b")
     private val deadlift=Regex("\\b(?:deadlift|sumo|rdl|rumänisches kreuzheben|rumänisch(?:es)? deadlift|block pull|rack pull)\\b")
     fun family(raw:String):LiftFamily? {
         val key=ExerciseNames.key(ExerciseNames.historicalDisplay(raw))

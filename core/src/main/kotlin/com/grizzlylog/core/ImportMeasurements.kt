@@ -46,7 +46,7 @@ data class NumericInterval(val first:BigDecimal,val last:BigDecimal) {
 
 object ImportMeasurements {
     private val n="[0-9]+(?:[.,][0-9]+)?"
-    private val repToken="(?:[0-9]+(?:,5){2,}|$n(?:\\s*[-–/]\\s*$n|\\([.,]5\\)|[~?])?|\\?)"
+    private val repToken="(?:[0-9]+(?:,5){2}|$n(?:\\s*[-–/]\\s*$n|\\([.,]5\\)|[~?])?|\\?)"
     private val weightToken="(?:[-+]?(?:[0-9]+[.,](?![0-9])|$n)\\?*|\\?)"
     private val rpeToken="(?:$n(?:\\s*[-–/]\\s*$n)?\\?*|\\?)"
     private val explicit=Regex("^($repToken)?\\s*[x×]\\s*($weightToken)\\s*@\\s*($rpeToken)$")
@@ -55,7 +55,7 @@ object ImportMeasurements {
     private val token=Regex("(?:(?:$repToken\\s*)?[x×]\\s*$weightToken\\s*@\\s*$rpeToken|$repToken\\s*@\\s*$rpeToken|@\\s*$rpeToken|\\?)(?=\\s|$|\\()")
     private val annotation=Regex("\\s*\\([^()]*\\)")
     private val unknownToken=Regex("\\S+")
-    private val repeatedHalf=Regex("^([0-9]+),5(?:,5)+$")
+    private val repeatedHalf=Regex("^([0-9]+),5,5$")
     private val danglingDecimal=Regex("^([-+]?[0-9]+)[.,]$")
     private fun performedReps(raw:String):BigDecimal? {
         val text=raw.trim().removeSuffix("~").trim()
