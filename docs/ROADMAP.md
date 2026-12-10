@@ -36,3 +36,5 @@ GL-011 and GL-012: [BACKLOG.md](BACKLOG.md), user-requested check-only completio
 GL-011 marker contract refined: ✓ and independent partial actual measurements, verified athlete cells only; see backlog. No new semicolon convention for check markers. P0/P1 unchanged.
 
 Build 38 candidate implements P0 GL-011/012 read/progress/history and P1 explicit test-copy check writes only. User-approved marker contract. No automatic writes or priority deviation; actual test copy and device acceptance remain.
+
+GL-013 note distribution/round-trip and conflict-safe writes belong to P1 after basic test-copy sync; GL-014 compact training design and mutually exclusive first-use timer prompt belong to P0. See BACKLOG. No priority deviation.
