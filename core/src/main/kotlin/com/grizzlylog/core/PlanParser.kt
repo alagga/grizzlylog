@@ -28,6 +28,12 @@ data class PlanExercise(
     val raw:String="",val countMismatch:Boolean=false,val notes:String="",val warmup:Boolean=false,
     val prescriptionText:String="",val techniqueSuffix:String=""
 ) {
+    fun noteText():String {
+        val cells=linkedMapOf<Int,String>()
+        if(notes.isNotEmpty()) cells[row]=notes
+        for(s in sets) if(s.notes.isNotEmpty()) cells[s.row]=s.notes
+        return NoteDistribution.join(cells.toSortedMap().values.toList())
+    }
     val label:ExerciseLabel by lazy(LazyThreadSafetyMode.PUBLICATION) { ExerciseNames.presentation(name,techniqueSuffix) }
     val sharedWeight:BigDecimal? get()=if(layout==Layout.GROUPED && sets.all { it.measurement==null && it.actual==null }) PlanParser.decimal(raw) else null
     val completionMarker:Boolean get()=(warmup && CompletionMarkers.isMarker(raw)) || sets.any { it.measurement?.completionMarker==true }
@@ -113,7 +119,7 @@ object PlanParser {
                 // Warm-up-only rows are shown only when no week has a set prescription.
                 val warm=day.weeks.none { positiveInt(g.cell(row,it.startColumn))!=null }
                 if(warm && row in day.headerRow+2 until (w.visibleExerciseRows.firstOrNull() ?: row))
-                    return@mapNotNull PlanExercise(name,row,0,Layout.GROUPED,emptyList(),raw=g.cell(row,c+2).takeIf { !g.ambiguousDate(row,c+2) && CompletionMarkers.isMarker(it) }.orEmpty(),notes=g.cell(row,c+5),warmup=true)
+                    return@mapNotNull PlanExercise(name,row,0,Layout.GROUPED,emptyList(),raw=g.cell(row,c+2).takeIf { !g.ambiguousDate(row,c+2) && CompletionMarkers.isMarker(it) }.orEmpty(),notes=g.rows.getOrNull(row)?.getOrNull(c+5).orEmpty(),warmup=true)
                 return@mapNotNull null
             }
             if(row !in w.visibleExerciseRows) return@mapNotNull null
@@ -131,7 +137,7 @@ object PlanParser {
                     val measurement=if(g.ambiguousDate(r,c+2)) raw.takeIf { it.isNotBlank() }?.let { ImportedMeasurement(it,weightDate=true) } else ImportMeasurements.individual(raw,if(date) null else positiveInt(reps))
                     PlanSet(i+1,r,reps,g.cell(r,c+3),g.cell(r,c+4),raw,
                         measurement?.actual,
-                        film(r),g.cell(r,c+5),date,ambiguousKg=g.ambiguousDate(r,c+3),ambiguousRpe=g.ambiguousDate(r,c+4),
+                        film(r),g.rows.getOrNull(r)?.getOrNull(c+5).orEmpty(),date,ambiguousKg=g.ambiguousDate(r,c+3),ambiguousRpe=g.ambiguousDate(r,c+4),
                         identityAmbiguousReps=(r to c+1) in g.dateCells,measurement=measurement)
                 }
                 PlanExercise(name,row,count,Layout.INDIVIDUAL,sets,countMismatch=mergeMismatch || sets.size!=count)
@@ -148,7 +154,7 @@ object PlanParser {
                 }
                 PlanExercise(name,row,count,Layout.GROUPED,sets,
                     raw=if(raw.isNotBlank() && !strict) raw else "",
-                    notes=g.cell(row,c+5))
+                    notes=g.rows.getOrNull(row)?.getOrNull(c+5).orEmpty())
             }
         }
     }

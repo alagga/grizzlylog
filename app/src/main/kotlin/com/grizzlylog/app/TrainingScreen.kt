@@ -43,7 +43,7 @@ import java.util.Locale
 private fun Actual.display():String=EntryCodec.encode(this,Prescription(null,null,null),Layout.GROUPED)
 private fun decimalText(value:java.math.BigDecimal?)=value?.stripTrailingZeros()?.toPlainString()?.replace('.',',').orEmpty()
 private fun setKey(e:PlanExercise,s:PlanSet)=e.row.toString()+":"+s.index
-private fun PlanExercise.sheetNotes()=listOf(notes)+sets.map { it.notes }
+private fun PlanExercise.sheetNotes()=listOf(noteText()).filter { it.isNotBlank() }
 
 @Composable
 private fun NumericCell(value:String,onChange:(String)->Unit,label:String,target:String,integer:Boolean,enabled:Boolean,modifier:Modifier=Modifier,compact:Boolean=false) {
@@ -157,7 +157,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                   onSave:(LocalSession)->Unit,onSaveResult:(LocalSession,(Boolean)->Unit)->Unit,onFinishResult:(LocalSession,(Boolean)->Unit)->Unit,onLink:(String)->Unit,
                   onVideo:(LocalSession,LocalSet)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
                   onEvent:(String)->Unit,onPauseToggle:()->Unit,onFinished:()->Unit,modifier:Modifier=Modifier,
-                  restEnabled:Boolean=true,restAsked:Boolean=true,onRestPreference:(Boolean)->Unit={},history:List<HistoryEntry> = emptyList(),noteHistory:List<WorkoutNoteHistory> = emptyList(),priorActuals:Map<String,Actual?> = emptyMap(),tabId:Int?=null) {
+                  restEnabled:Boolean=true,restAsked:Boolean=true,onRestPreference:(Boolean)->Unit={},history:List<HistoryEntry> = emptyList(),noteHistory:List<WorkoutNoteHistory> = emptyList(),priorActuals:Map<String,Actual?> = emptyMap(),tabId:Int?=null,noteGrid:Grid?=null) {
     var feedback by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var personal by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var finish by rememberSaveable(session.id) { mutableStateOf(false) }
@@ -364,7 +364,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     }
     personal?.let { name ->
         val k=ExerciseNames.key(name)
-        val exercise=plan.exercises.firstOrNull { it.name==name }
+        val exercise=plan.exercises.singleOrNull { it.name==name }
         val previous=exercise?.let { plan.prior(it) }?.takeIf { ExerciseNames.sameExercise(it.name,name) }
         val source=exercise?.sheetNotes().orEmpty()+previous?.sheetNotes().orEmpty()
         val merged=PersonalNote.merged(persistentNotes[k],source)
@@ -374,7 +374,8 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                 Text(stringResource(R.string.personal_note_info),style=MaterialTheme.typography.bodySmall)
                 OutlinedTextField(content,{content=it.take(10000)},modifier=Modifier.fillMaxWidth(),minLines=4)
             }},confirmButton={TextButton(enabled=!saving,onClick={
-                onSaveResult(session.saveNote(k,PersonalNote(content,System.currentTimeMillis(),merged.second))) { if(it){personal=null;onEvent("personal_note_saved")} }
+                val baseline=exercise?.let { e->noteGrid?.let { NoteWritePreview.capture(plan,e,it) } }
+                onSaveResult(session.saveNote(k,PersonalNote(content,System.currentTimeMillis(),merged.second,baseline))) { if(it){personal=null;onEvent("personal_note_saved")} }
             }) { Text(stringResource(R.string.save_local)) }},
             dismissButton={TextButton(onClick={personal=null}) { Text(stringResource(android.R.string.cancel)) }})
     }

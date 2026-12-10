@@ -89,7 +89,8 @@ class MainActivity : ComponentActivity() {
         if(busy || saving || workoutOpen || sessions.any { it.timing.running } ||
             sheetId!=req.sheet || chosen!=req.tab || SpreadsheetLink.parse(copyLink)!=req.sheet ||
             sessions.none { it.id==req.sessionId && it.fingerprint==req.candidate.fingerprint &&
-                req.actuals.all { (key,a)->key !in it.reopenedKeys && it.sets[key]?.actual==a } && req.checked.all { key->key in it.checkedItems && key !in it.reopenedKeys && key !in it.sets } }) return
+                req.actuals.all { (key,a)->key !in it.reopenedKeys && it.sets[key]?.actual==a } && req.checked.all { key->key in it.checkedItems && key !in it.reopenedKeys && key !in it.sets } &&
+                (req.note==null || it.personalNotes[req.note.key]?.let { n->n.text==req.note.text && n.writeBaseline==req.note.baseline }==true) }) return
         if(!online()) { toast(R.string.offline_sync);return }
         pendingWrite=req;busy=true
         diagnostics.event("write_test_requested")
@@ -933,9 +934,18 @@ class MainActivity : ComponentActivity() {
                                     session.sets[key]?.takeIf { key !in session.reopenedKeys && it.name==e.name && it.number==s.index && it.total==e.sets.size }?.let { key to it.actual }
                                 } }.toMap()
                                 val checks=session.checkedItems-session.reopenedKeys-session.sets.keys
-                                SheetWritePreview.candidates(item.plan,actuals,data.grid,checks).map { c->
+                                val actualOptions=SheetWritePreview.candidates(item.plan,actuals,data.grid,checks).map { c->
                                     TestWriteRequest(sid,tab,c,session.id,actuals,item.plan.day.title,item.plan.week.label,checks)
                                 }
+                                val noteOptions=session.personalNotes.mapNotNull { (key,n)->
+                                    val baseline=n.writeBaseline ?: return@mapNotNull null
+                                    val note=NoteWritePreview.candidate(item.plan,key,n.text,baseline,data.grid) ?: return@mapNotNull null
+                                    val exercise=item.plan.exercises.singleOrNull { it.row==baseline.exerciseRow } ?: return@mapNotNull null
+                                    val first=baseline.cells.first()
+                                    val anchor=ActualWriteCandidate(item.plan.fingerprint,item.plan.day.headerRow,item.plan.week.startColumn,exercise.row,first.row,first.column,exercise.name,emptyList(),n.text)
+                                    TestWriteRequest(sid,tab,anchor,session.id,emptyMap(),item.plan.day.title,item.plan.week.label,note=note)
+                                }
+                                actualOptions+noteOptions
                             }
                         }
                     }
@@ -1006,7 +1016,7 @@ class MainActivity : ComponentActivity() {
                         screen==1 && workoutOpen && plan!=null && active!=null && data!=null -> WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },{ s,done->saveTimingSession(s,done) },
                             ::openExerciseLink,
                             ::selectVideo,{ screen=2;workoutOpen=false },::copyText,{ event->diagnostics.event(event) },{changeWorkoutPause(active)},
-                            {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp),restEnabled,restAsked,::setRestPreference,workoutHistory,workoutNotes,priorActuals,chosen?.id)
+                            {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp),restEnabled,restAsked,::setRestPreference,workoutHistory,workoutNotes,priorActuals,chosen?.id,data.grid)
                         screen==1 -> TrainingWeekScreen(chosen?.name.orEmpty(),groups,trainingColumn,weekItems,running,saving||busy,
                             {col->trainingWeek=col},
                             {item->detailContext=item.context;workoutOpen=false},

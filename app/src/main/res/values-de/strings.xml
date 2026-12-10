@@ -113,7 +113,7 @@
     <string name="personal_notes">Persönliche Notizen</string>
     <string name="add_note">Notiz hinzufügen</string>
     <string name="edit_note">Notiz bearbeiten</string>
-    <string name="personal_note_info">Diese Notiz bleibt lokal für die Übung erhalten. Neue Tabellen-Notizen werden ergänzt, alte Stände bleiben in der Historie. Kein automatischer Versand oder Tabellen-Schreibzugriff.</string>
+    <string name="personal_note_info">Diese Übungsnotiz bleibt lokal editierbar, alte Stände bleiben in der Historie. Der ausdrückliche Schreibtest kann sie in die Testkopie übertragen. Kein automatischer Versand oder Schreibzugriff.</string>
     <string name="current_feedback">Coach-Feedback: %1$s</string>
     <string name="backup_count">%1$d neue Trainings importiert; vorhandene bleiben unverändert.</string>
     <string name="clear_local_confirm">Diesen lokalen Satz samt Feedback und Videolink entfernen? Die Tabelle bleibt unverändert.</string>
@@ -215,8 +215,8 @@
     <string name="refresh_deferred">Plan geprüft. Änderungen werden nach deinem Training geladen.</string>
     <string name="offline_short">Offline</string>
     <string name="write_test_title">Sheets-Schreibtest</string>
-    <string name="write_test_info">Vorschau: genau eine leere Ist-Wert-Zelle mit lokal gespeicherten Sätzen füllen. Vorhandene Zellwerte werden nicht überschrieben.</string>
-    <string name="write_test_no_candidates">Keine geeignete leere Ist-Wert-Zelle mit passenden gespeicherten Sätzen in diesem Block. Training abschließen oder abbrechen und zunächst einen Satz speichern. Bei gruppierten Übungen müssen alle Sätze erfasst sein.</string>
+    <string name="write_test_info">Istwert-Test: eine leere Zelle füllen. Notiztest: die angezeigten Notizzellen einer Übung ändern. Nur auf der bestätigten Testkopie, nach Prüfung und mit Rücklesen.</string>
+    <string name="write_test_no_candidates">Keine geeigneten Istwert- oder Notizzellen in diesem Block. Für Notizen öffne die Übung und speichere die Notiz erneut. Bei gruppierten Istwerten müssen alle Sätze erfasst sein.</string>
     <string name="write_test_copy_link">Link zur verbundenen Testkopie</string>
     <string name="write_test_confirm_copy">Ich bestätige, dass dies eine entbehrliche Testkopie und nicht der Originalplan ist.</string>
     <string name="write_test_execute">Schreibtest ausführen</string>
@@ -387,4 +387,8 @@
     <string name="history_current_block_info">Vorwochen dieser Übung am selben Trainingstag. Mehrdeutige Zuordnungen werden nicht übernommen.</string>
     <string name="history_entire_info">Frühere Einheiten dieser Übungsvariante aus allen verfügbaren Blöcken und Trainingstagen.</string>
     <string name="set_short">Satz</string>
+    <string name="write_test_note_cells">Übungsnotiz · %1$d geänderte Zellen</string>
+    <string name="write_test_note_warning">Prüfe alle alten und neuen Inhalte. Der Notiztest ersetzt oder leert ausdrücklich die angezeigten Zellen. Geänderte Tabellenwerte blockieren den Test.</string>
+    <string name="write_test_note_before">Alt: %1$s</string>
+    <string name="write_test_note_after">Neu: %1$s</string>
 </resources>

@@ -1,6 +1,8 @@
 package com.grizzlylog.app
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,13 +32,26 @@ fun SheetWriteTestDialog(options:List<TestWriteRequest>,currentLink:String,block
                         RadioButton(selected=choice==req,onClick={selected=req;confirmed=false})
                         Column(Modifier.weight(1f)) {
                             Text(req.candidate.exercise+" · "+req.week+" · "+req.day,style=MaterialTheme.typography.labelLarge)
-                            Text(SheetWritePreview.a1(req.candidate.row,req.candidate.column)+" → "+req.candidate.value,style=MaterialTheme.typography.bodySmall)
+                            if(req.note==null) Text(SheetWritePreview.a1(req.candidate.row,req.candidate.column)+" → "+req.candidate.value,style=MaterialTheme.typography.bodySmall)
+                            else Text(stringResource(R.string.write_test_note_cells,req.note.changedIndices().size),style=MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
             }
             if(choice!=null) {
                 Text(choice.tab.name+" / "+SheetWritePreview.a1(choice.candidate.row,choice.candidate.column),color=MaterialTheme.colorScheme.primary)
+                choice.note?.let { note->
+                    Text(stringResource(R.string.write_test_note_warning),style=MaterialTheme.typography.bodySmall)
+                    Column(Modifier.fillMaxWidth().heightIn(max=140.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        for(i in note.changedIndices()) {
+                            val cell=note.baseline.cells[i]
+                            Text(SheetWritePreview.a1(cell.row,cell.column),style=MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.write_test_note_before,cell.before.ifEmpty { "—" }),style=MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.write_test_note_after,note.values[i].ifEmpty { "—" }),style=MaterialTheme.typography.bodySmall)
+                            HorizontalDivider()
+                        }
+                    }
+                }
                 OutlinedTextField(copyLink,{copyLink=it;confirmed=false},label={Text(stringResource(R.string.write_test_copy_link))},singleLine=true,modifier=Modifier.fillMaxWidth())
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Checkbox(checked=confirmed,onCheckedChange={confirmed=it})

@@ -70,7 +70,7 @@ fun workoutNoteEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<Arc
         session.noteRevisions.flatMap { (key,notes)->notes.mapIndexed { i,n->WorkoutNoteHistory(session.id+":"+key+":"+i,key,session.block,session.week,session.day,n.text,n.updated,true,session.id) } }
     }
     val imported=blocks.flatMap { b->b.projection.days.flatMap { (_,p)->p.exercises.mapNotNull { e->
-        val note=(listOf(e.notes)+e.sets.map { it.notes }).filter { it.isNotBlank() }.distinct().joinToString("\n")
+        val note=e.noteText()
         if(note.isBlank()) null else WorkoutNoteHistory("note:"+b.tab.id+":"+p.day.headerRow+":"+p.week.startColumn+":"+e.row,ExerciseNames.key(e.name),b.tab.name,p.week.label,p.day.title,note)
     } } }
     return local+imported

@@ -108,7 +108,7 @@ object LegacyPlanReader {
                 val raw=measurement?.raw.orEmpty()
                 PlanSet(index+1,displayRow,prescribedReps,
                     g.cell(displayRow,c+3),g.cell(displayRow,c+6),raw,measurement?.actual,
-                    (displayRow to c+2) in red || (displayRow to c+4) in red,g.cell(displayRow,c+7),
+                    (displayRow to c+2) in red || (displayRow to c+4) in red,g.rows.getOrNull(displayRow)?.getOrNull(c+7).orEmpty(),
                     ambiguousReps=g.ambiguousDate(row,c+1),
                     importDetail=if(weightRow!=null && weightRow!=sr) weight else "",
                     ambiguousKg=g.ambiguousDate(displayRow,c+3),ambiguousRpe=g.ambiguousDate(displayRow,c+6),
@@ -116,7 +116,7 @@ object LegacyPlanReader {
             }
             PlanExercise(name,row,count,if(physical.size>1) Layout.INDIVIDUAL else Layout.GROUPED,sets,
                 prescriptionText=rawSchema.takeIf { it.isNotBlank() && prescribedCount==null }.orEmpty(),
-                countMismatch=physical.size>count,notes=g.cell(row,c+7),techniqueSuffix=technique)
+                countMismatch=physical.size>count,notes=g.rows.getOrNull(row)?.getOrNull(c+7).orEmpty(),techniqueSuffix=technique)
         }
     }
 }
