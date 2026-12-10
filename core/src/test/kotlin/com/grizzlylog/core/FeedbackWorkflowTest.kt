@@ -6,6 +6,24 @@ class FeedbackWorkflowTest {
     private val a=Actual(5,BigDecimal("150"),BigDecimal("8"))
     private val slot=FeedbackSlot("18:1","Squat",1,2,"18",true,false,a)
     private val entry=FeedbackEntry(slot.key,slot.exercise,1,2,a,"Set note","content://video")
+    @Test fun exerciseReviewDoesNotRequireSetText() {
+        val filmed=FeedbackWorkflow.queue("Montag",1,listOf(slot),listOf(entry.copy(note="")),mapOf("Squat" to "Overall"),"",exerciseFeedback=true)
+        assertFalse(filmed.parts.any { it.missing || it.missingVideo })
+        assertEquals("Squat Satz 1/2 5x150@8: Overall",filmed.parts.last().text)
+        val declined=FeedbackWorkflow.queue("Montag",1,listOf(slot),listOf(entry.copy(note="",video=null)),emptyMap(),"",exerciseFeedback=true)
+        assertFalse(declined.parts.last().missing)
+        assertTrue(declined.parts.last().missingVideo)
+        val grouped=FeedbackWorkflow.queue("Montag",1,listOf(slot.copy(grouped=true),slot.copy(key="18:2",index=2,grouped=true)),listOf(entry.copy(note="",key="18:2",index=2)),emptyMap(),"",exerciseFeedback=true)
+        assertFalse(grouped.parts.any { it.missing || it.missingVideo })
+        assertEquals("set:18:2",grouped.parts.last().id)
+        val legacy=FeedbackWorkflow.queue("Montag",1,listOf(slot),listOf(entry),mapOf("Squat" to "Exercise note"),"",exerciseFeedback=true)
+        assertEquals("Squat Satz 1/2 5x150@8: Set note\n\nExercise note",legacy.parts.last().text)
+    }
+    @Test fun reopenedSetCannotBeSharedAsConfirmed() {
+        val q=FeedbackWorkflow.queue("Montag",1,listOf(slot),listOf(entry),mapOf("Squat" to "Overall"),"",exerciseFeedback=true,reopened=setOf(slot.key))
+        assertTrue(q.parts.first { it.id=="set:"+slot.key }.missing)
+        assertFalse(q.complete(q.parts.associate { it.id to it.signature }))
+    }
     @Test fun orderCaptionAndReceipts() {
         val q=FeedbackWorkflow.queue("Montag",1,listOf(slot),listOf(entry),mapOf("Squat" to "Exercise note"),"Day note")
         assertEquals(listOf("heading","set:18:1","day"),q.parts.map { it.id })

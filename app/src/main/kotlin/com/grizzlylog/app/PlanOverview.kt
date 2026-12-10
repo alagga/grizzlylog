@@ -132,12 +132,23 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                         else if(e.count>0) Text(stringResource(R.string.set_count,e.count),style=MaterialTheme.typography.labelMedium)
                         if(e.prescriptionText.isNotBlank()) Text(stringResource(R.string.source_prescription,e.prescriptionText),style=MaterialTheme.typography.bodyMedium)
                         for(s in e.sets) {
-                            Text(stringResource(R.string.set_number,s.index)+" · "+stringResource(if(s.durationSeconds!=null) R.string.targets_duration else R.string.targets,s.reps.ifBlank{"—"},s.kg.ifBlank{"—"},s.rpe.ifBlank{"—"}),style=MaterialTheme.typography.bodySmall)
-                            if(s.film) FilmIcon(e.layout==Layout.GROUPED)
-                            val source=s.measurement
-                            val actual=s.actual
-                            if(source!=null) Text(stringResource(R.string.from_sheet)+": "+source.display(),style=MaterialTheme.typography.bodySmall)
-                            else if(actual!=null) Text(stringResource(R.string.from_sheet)+": "+EntryCodec.encode(actual,Prescription(null,null,null),Layout.GROUPED),style=MaterialTheme.typography.bodySmall)
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.set_number,s.index),style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f))
+                                Text(stringResource(if(s.durationSeconds!=null) R.string.targets_duration else R.string.targets,s.reps.ifBlank{"—"},s.kg.ifBlank{"—"},s.rpe.ifBlank{"—"}),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(2f))
+                                Box(Modifier.width(20.dp)) { if(s.film) FilmIcon(e.layout==Layout.GROUPED) }
+                            }
+                            // Preserve historical/recorded evidence without the redundant "from sheet" label.
+                            val key=WorkoutChecklist.key(e,s)
+                            val reopened=key in item.session?.reopenedKeys.orEmpty()
+                            val actual=if(reopened) null else item.session?.sets?.get(key)?.actual ?: s.actual
+                            val measured=if(reopened) "" else actual?.let { a->
+                                "${a.reps} × ${a.kg.stripTrailingZeros().toPlainString()} kg @ ${a.rpe?.stripTrailingZeros()?.toPlainString() ?: "—"}"
+                            } ?: s.measurement?.display().orEmpty()
+                            if(measured.isNotBlank()) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Spacer(Modifier.weight(1f))
+                                Text(measured,style=MaterialTheme.typography.bodySmall,modifier=Modifier.weight(2f),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(painterResource(R.drawable.ic_done),stringResource(R.string.actual_values_label),Modifier.size(20.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             // Unrecognized raw entries remain in Import review.
                         }
                         (listOf(e.notes)+e.sets.map { it.notes }).filter { it.isNotBlank() }.distinct().forEach { Text(it,style=MaterialTheme.typography.bodySmall) }

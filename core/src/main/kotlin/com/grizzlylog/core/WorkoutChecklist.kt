@@ -10,8 +10,10 @@ object WorkoutChecklist {
             s.target.reps!=null && it.matches(Regex("[0-9]{1,4}(?:[.,][0-9]{1,4})?")) &&
             PlanParser.decimal(it)?.let { n->n.signum()>=0 && n<=java.math.BigDecimal("2000") }==true }
     fun total(plan:PlannedDay)=plan.exercises.sumOf { if(it.warmup) 1 else it.sets.size }
-    fun done(plan:PlannedDay,actualKeys:Set<String>,checked:Set<String>)=plan.exercises.sumOf { e->
+    fun isDone(key:String,actualKeys:Set<String>,checked:Set<String>,imported:Set<String>,reopened:Set<String>) =
+        key !in reopened && (key in actualKeys || key in checked || key in imported)
+    fun done(plan:PlannedDay,actualKeys:Set<String>,checked:Set<String>,reopened:Set<String> = emptySet())=plan.exercises.sumOf { e->
         if(e.warmup) { if(key(e) in checked) 1 else 0 }
-        else e.sets.count { s->key(e,s) in actualKeys || s.actual!=null || (eligible(e,s) && key(e,s) in checked) }
+        else e.sets.count { s->isDone(key(e,s),actualKeys,checked,if(s.actual!=null) setOf(key(e,s)) else emptySet(),reopened) }
     }
 }

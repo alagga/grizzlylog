@@ -28,3 +28,5 @@ GL-007 targeted revalidation of import findings: see [BACKLOG.md](BACKLOG.md). S
 GL-008: [Help and onboarding](HELP_AND_ONBOARDING.md). Maintain Help in every feature change from now on; complete destination coverage and shared polished first-use tours after core flows stabilize, before public beta. No placeholder tours. GL-009: [Audit playbook](AUDIT_PLAYBOOK.md). Foundation audit after P0/P1 stability before expanded analytics; full release-candidate audit before public beta and substantive milestone releases. See BACKLOG.md. The roadmap priority remains current training and safe test-copy sync, then analytics; raise deviations explicitly. Audits are release gates, not already completed work.
 
 2026-12-10 explicit user-approved exception: build 34 implements only the GL-008 import-review onboarding prototype early for design evaluation. Broader rollout remains after stable flows; no change to P0/P1 safety or foundation audit sequence.
+
+GL-010 build 37 candidate is current-training P0 refinement plus bounded GL-008 wording. After device acceptance return to P1 safe test-copy sync, then GL-009 foundation audit and P2 analytics.

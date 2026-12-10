@@ -25,16 +25,20 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
@@ -137,7 +141,7 @@ class MainActivity : ComponentActivity() {
         if(!allowed) toast(R.string.workout_notification_denied)
     }
     private fun ensureWorkoutNotification() {
-        WorkoutNotification.sync(this)
+        sessionExecutor.execute { WorkoutNotification.sync(this) }
         if(Build.VERSION.SDK_INT>=33 && !WorkoutNotification.allowed(this) &&
             !getPreferences(MODE_PRIVATE).getBoolean("workout_notification_asked",false)) {
             getPreferences(MODE_PRIVATE).edit().putBoolean("workout_notification_asked",true).apply()
@@ -145,7 +149,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val sessionObserver=SharedPreferences.OnSharedPreferenceChangeListener { _,_->
-        if(!isDestroyed) executor.execute {
+        if(!isDestroyed) sessionExecutor.execute {
             val result=runCatching { local.all() }
             runOnUiThread { if(!isDestroyed) result.onSuccess { sessions=it } }
         }
@@ -165,7 +169,7 @@ class MainActivity : ComponentActivity() {
         if(saving || !s.timing.running) return
         val started=s.timing.startedAt ?: return
         saving=true
-        executor.execute {
+        sessionExecutor.execute {
             val result=runCatching { local.changeTiming(s.id,started,!s.timing.paused);local.all() }
             WorkoutNotification.sync(this)
             runOnUiThread { saving=false;result.onSuccess { sessions=it;diagnostics.event(if(s.timing.paused) "workout_resumed" else "workout_paused") }.onFailure { toast(R.string.local_save_error) } }
@@ -215,10 +219,11 @@ class MainActivity : ComponentActivity() {
     private fun persistSession(s:LocalSession,timingChange:Boolean,onResult:(Boolean)->Unit) {
         if(saving) { onResult(false);return }
         saving=true
-        executor.execute {
+        sessionExecutor.execute {
+            val started=SystemClock.elapsedRealtime()
             val result=runCatching { local.save(s,timingChange);local.all() }
+            runOnUiThread { if(!isDestroyed) { saving=false;result.onSuccess { sessions=it;diagnostics.event("local_session_saved",s.sets.size);diagnostics.event("local_save_ms",(SystemClock.elapsedRealtime()-started).coerceAtMost(Int.MAX_VALUE.toLong()).toInt());onResult(true) }.onFailure { diagnostics.event("local_save_failed");toast(R.string.local_save_error);onResult(false) } } }
             if(result.isSuccess) WorkoutNotification.sync(this)
-            runOnUiThread { saving=false;result.onSuccess { sessions=it;diagnostics.event("local_session_saved",s.sets.size);onResult(true) }.onFailure { diagnostics.event("local_save_failed");toast(R.string.local_save_error);onResult(false) } }
         }
     }
     private fun selectVideo(s:LocalSession,v:LocalSet) { videoTarget=s.id to v.key;pickVideo.launch(arrayOf("video/*")) }
@@ -263,6 +268,16 @@ class MainActivity : ComponentActivity() {
     private var token: String?=null
     private var sheetId: String?=null
     private val executor=Executors.newSingleThreadExecutor()
+    private val sessionExecutor=Executors.newSingleThreadExecutor()
+    private var restEnabled by mutableStateOf(true)
+    private var restAsked by mutableStateOf(false)
+    private var customTabs by mutableStateOf(false)
+    private fun setRestPreference(enabled:Boolean) { restEnabled=enabled;restAsked=true;getPreferences(MODE_PRIVATE).edit().putBoolean("rest_enabled",enabled).putBoolean("rest_asked",true).apply() }
+    private fun openExerciseLink(url:String) {
+        val uri=Uri.parse(url);if(uri.scheme !in setOf("http","https")) return
+        runCatching { if(customTabs) androidx.browser.customtabs.CustomTabsIntent.Builder().build().launchUrl(this,uri) else startActivity(Intent(Intent.ACTION_VIEW,uri)) }
+            .recoverCatching { startActivity(Intent(Intent.ACTION_VIEW,uri)) }.onFailure { toast(R.string.network_error) }
+    }
     private val archive by lazy { BlockArchive(this) }
     private val archiveExecutor=Executors.newSingleThreadExecutor { task -> Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);task.run() },"GrizzlyLogArchive") }
     private var archiveState by mutableStateOf(ArchiveState())
@@ -561,6 +576,9 @@ class MainActivity : ComponentActivity() {
         receiveWorkoutIntent(intent)
         local.observe(sessionObserver)
         link=getPreferences(MODE_PRIVATE).getString("sheet_link","").orEmpty()
+        restEnabled=getPreferences(MODE_PRIVATE).getBoolean("rest_enabled",true)
+        restAsked=getPreferences(MODE_PRIVATE).getBoolean("rest_asked",false)
+        customTabs=getPreferences(MODE_PRIVATE).getBoolean("custom_tabs",false)
         executor.execute {
             val saved=runCatching { local.all() }
             val cachedPair=runCatching { cache.read()?.let { it to PlanProjection.build(it.data,it.names) } }.getOrNull()
@@ -688,11 +706,17 @@ class MainActivity : ComponentActivity() {
                 val parsed=PlanProjection.build(grid,names)
                 parsed.log(diagnostics)
                 val snapshot=CachedPlan(req.id,target,result,grid,names,fetchedAt)
-                cache.save(snapshot)
                 cacheArchive(snapshot)
                 diagnostics.event("grid_loaded",grid.grid.rows.size)
                 runOnUiThread {
                     if(isDestroyed) return@runOnUiThread
+                    if(same && (workoutOpen || saving || sessions.any { it.timing.running })) {
+                        updateBlockNotice(req.id,result,baseline);tabs=result;busy=false;request=null;status=null;offline=false
+                        deferredRefresh=true;diagnostics.event("refresh_grid_deferred")
+                        archiveAfterRefresh(req.id,result,value)
+                        return@runOnUiThread
+                    }
+                    executor.execute { runCatching { cache.save(snapshot) }.onFailure { diagnostics.event("cache_save_failed") } }
                     updateBlockNotice(req.id,result,baseline)
                     if(!same || chosen?.id!=target.id) {
                         selectedDay=null;trainingWeek=null;workoutOpen=false;workoutId=null;detailContext=null;workoutColumn=null
@@ -743,7 +767,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun refreshAfterWorkout() { if(deferredRefresh) { lastAttempt=0;refresh() } }
-    override fun onDestroy() { local.unobserve(sessionObserver);refreshHandler.removeCallbacks(refreshTick);archiveGeneration=++archiveEpoch;archiveJob?.cancel(true);archiveExecutor.shutdownNow();executor.shutdownNow();super.onDestroy() }
+    override fun onDestroy() { local.unobserve(sessionObserver);refreshHandler.removeCallbacks(refreshTick);archiveGeneration=++archiveEpoch;archiveJob?.cancel(true);archiveExecutor.shutdownNow();executor.shutdownNow();sessionExecutor.shutdown();super.onDestroy() }
     @Suppress("DEPRECATION")
     private fun fingerprint():String = runCatching {
         val cert=packageManager.getPackageInfo(packageName,android.content.pm.PackageManager.GET_SIGNATURES).signatures!!.first().toByteArray()
@@ -807,6 +831,33 @@ class MainActivity : ComponentActivity() {
                 val saved=if(context!=null && plan!=null) sessions.firstOrNull { it.context==context && it.fingerprint==plan.fingerprint && (workoutId==null || it.id==workoutId) } else null
                 val fresh=remember(context,plan?.fingerprint) { if(context!=null && plan!=null) LocalSession.fresh(context,chosen!!.name,(discovery!!.days.indexOf(day)+1).coerceAtLeast(1),plan) else null }
                 val active=remember(saved,fresh,workoutId,plan,scope) { (saved ?: fresh?.takeIf { workoutId==null })?.let { if(plan!=null) it.withPlan(plan) else it }?.let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it } }
+                var workoutHistory by remember(sheetId) { mutableStateOf<List<HistoryEntry>>(emptyList()) }
+                var workoutNotes by remember(sheetId) { mutableStateOf<List<WorkoutNoteHistory>>(emptyList()) }
+                LaunchedEffect(workoutOpen,sessions,sheetId,chosen,projection,archiveState.blocks) {
+                    if(workoutOpen) {
+                        val map=if(archiveState.sheet==sheetId) archiveState.blocks.toMutableMap() else mutableMapOf()
+                        val selected=chosen;val projected=projection
+                        if(selected!=null && projected!=null) map[selected.id]=ArchivedBlock(selected,projected,0)
+                        val snapshot=sessions;val sid=sheetId
+                        val (entries,notes)=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { historyEntries(snapshot,sid,map.values.toList()) to workoutNoteEntries(snapshot,sid,map.values.toList()) }
+                        workoutHistory=entries;workoutNotes=notes
+                    } else { workoutHistory=emptyList();workoutNotes=emptyList() }
+                }
+                val priorActuals=remember(plan,allItems) {
+                    if(plan==null || plan.previous.isEmpty()) emptyMap() else {
+                        val prior=allItems.singleOrNull { it.plan.day.headerRow==plan.day.headerRow && it.plan.week.number==plan.week.number-1 }
+                        val oldSession=prior?.session
+                        if(oldSession==null) emptyMap() else plan.exercises.flatMap { e->
+                            val old=plan.prior(e)?.takeIf { ExerciseNames.sameExercise(it.name,e.name) && it.layout==e.layout && !it.countMismatch && !e.countMismatch }
+                            if(old==null || plan.exercises.count { ExerciseNames.sameExercise(it.name,e.name) }!=1 || plan.previous.count { ExerciseNames.sameExercise(it.name,e.name) }!=1) emptyList()
+                            else e.sets.mapNotNull { s->
+                                val previous=old.sets.getOrNull(s.index-1) ?: return@mapNotNull null
+                                val key=WorkoutChecklist.key(old,previous)
+                                oldSession.sets[key]?.takeIf { key !in oldSession.reopenedKeys && ExerciseNames.sameExercise(it.name,e.name) && it.number==s.index }?.let { WorkoutChecklist.key(e,s) to it.actual }
+                            }
+                        }.toMap()
+                    }
+                }
                 val persistentNotes=remember(sessions,scope,active) {
                     (sessions.filter { scope.isNotBlank() && it.sheetScope==scope }+listOfNotNull(active)).flatMap { it.personalNotes.entries }.groupBy { it.key }.mapValues { (_,entries)->entries.maxBy { it.value.updated }.value }
                 }
@@ -818,8 +869,9 @@ class MainActivity : ComponentActivity() {
                 var editLink by remember { mutableStateOf("") }
                 
                 val detail=allItems.firstOrNull { it.context==detailContext }
+                val startBlocked=saving || (busy && request?.let { !it.interactive && it.id==sheetId && it.target==null }!=true)
                 fun startItem(item:TrainingDayItem) {
-                    if(busy || saving || item.plan.week.legacy) return
+                    if(startBlocked || item.plan.week.legacy) return
                     val previous=item.session
                     val baseSession=(previous ?: LocalSession.fresh(item.context,chosen?.name.orEmpty(),item.dayNumber,item.plan)).let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it }
                     fun show(id:String?) {
@@ -877,7 +929,7 @@ class MainActivity : ComponentActivity() {
                             if(session==null || session.sheetScope!=PlanParser.digest(sid)) emptyList() else {
                                 val actuals=item.plan.exercises.flatMap { e->e.sets.mapNotNull { s->
                                     val key=WorkoutChecklist.key(e,s)
-                                    session.sets[key]?.takeIf { it.name==e.name && it.number==s.index && it.total==e.sets.size }?.let { key to it.actual }
+                                    session.sets[key]?.takeIf { key !in session.reopenedKeys && it.name==e.name && it.number==s.index && it.total==e.sets.size }?.let { key to it.actual }
                                 } }.toMap()
                                 SheetWritePreview.candidates(item.plan,actuals,data.grid).map { c->
                                     TestWriteRequest(sid,tab,c,session.id,actuals,item.plan.day.title,item.plan.week.label)
@@ -947,12 +999,12 @@ class MainActivity : ComponentActivity() {
                         onRefresh={if(!busy && !saving) refresh(interactive=true)},modifier=Modifier.weight(1f).fillMaxWidth()) {
                     stateHolder.SaveableStateProvider(screen) {
                     when {
-                        screen==1 && detail!=null -> PlanDayDetail(detail,saving||busy,running.any { it.id!=detail.session?.id },
+                        screen==1 && detail!=null -> PlanDayDetail(detail,startBlocked,running.any { it.id!=detail.session?.id },
                             {startItem(detail)})
                         screen==1 && workoutOpen && plan!=null && active!=null && data!=null -> WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },{ s,done->saveTimingSession(s,done) },
-                            { url->runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { toast(R.string.network_error) } },
+                            ::openExerciseLink,
                             ::selectVideo,{ screen=2;workoutOpen=false },::copyText,{ event->diagnostics.event(event) },{changeWorkoutPause(active)},
-                            {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp))
+                            {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp),restEnabled,restAsked,::setRestPreference,workoutHistory,workoutNotes,priorActuals)
                         screen==1 -> TrainingWeekScreen(chosen?.name.orEmpty(),groups,trainingColumn,weekItems,running,saving||busy,
                             {col->trainingWeek=col},
                             {item->detailContext=item.context;workoutOpen=false},
@@ -1043,6 +1095,7 @@ class MainActivity : ComponentActivity() {
         }) { Text(stringResource(R.string.open_link)) }
     }
     @Composable private fun SettingsView(onUp:()->Unit) {
+        var settingsHelp by rememberSaveable { mutableStateOf(false) }
         var capacity by remember { mutableIntStateOf(diagnostics.capacity) }
         var recording by remember { mutableStateOf(diagnostics.recording) }
         var result by remember { mutableStateOf("") }
@@ -1065,14 +1118,24 @@ class MainActivity : ComponentActivity() {
         }
         if(confirm==3) AlertDialog(onDismissRequest={confirm=0},title={Text(stringResource(R.string.new_recording_title))},text={Text(stringResource(R.string.new_recording_warning))},confirmButton={TextButton(onClick={diagnostics.recording(true);recording=true;confirm=0}) {Text(stringResource(R.string.start_recording))}},dismissButton={TextButton(onClick={confirm=0}) {Text(stringResource(android.R.string.cancel))}})
         if(confirm==1||confirm==2) AlertDialog(onDismissRequest={confirm=0},title={Text(stringResource(R.string.root_warning_title))},text={Text(stringResource(R.string.root_warning))},confirmButton={TextButton(onClick={val a=confirm;confirm=0;buffer(a)}){Text(stringResource(android.R.string.ok))}},dismissButton={TextButton(onClick={confirm=0}){Text(stringResource(android.R.string.cancel))}})
+        if(settingsHelp) GrizzlyHelpDialog(overview=when(settingsSection) { SettingsSection.ROOT->R.string.help_settings;SettingsSection.DIAGNOSTICS->R.string.diagnostics_info;SettingsSection.BACKUP->R.string.backup_info;SettingsSection.DEVELOPER->R.string.tour_reset_info },onClose={settingsHelp=false})
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             GrizzlyTopBar(stringResource(when(settingsSection) {
                 SettingsSection.ROOT -> R.string.settings
                 SettingsSection.DIAGNOSTICS -> R.string.diagnostics
                 SettingsSection.BACKUP -> R.string.backup_title
                 SettingsSection.DEVELOPER -> R.string.developer_settings
-            }),onUp=onUp)
-            if(settingsSection==SettingsSection.ROOT) Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            }),onUp=onUp) { IconButton(onClick={settingsHelp=true}) { Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title)) } }
+            if(settingsSection==SettingsSection.ROOT) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    val label=stringResource(R.string.rest_timer)
+                    Text(label,modifier=Modifier.weight(1f));Switch(checked=restEnabled,onCheckedChange=::setRestPreference,modifier=Modifier.semantics { contentDescription=label })
+                }
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text(stringResource(R.string.browser_internal));Text(stringResource(R.string.browser_external_default),style=MaterialTheme.typography.bodySmall) }
+                    val label=stringResource(R.string.browser_internal)
+                    Switch(checked=customTabs,onCheckedChange={customTabs=it;getPreferences(MODE_PRIVATE).edit().putBoolean("custom_tabs",it).apply()},modifier=Modifier.semantics { contentDescription=label })
+                }
                 SettingsDestination(stringResource(R.string.diagnostics),stringResource(R.string.settings_diagnostics_summary),R.drawable.ic_nav_feedback) { settingsSection=SettingsSection.DIAGNOSTICS }
                 SettingsDestination(stringResource(R.string.backup_title),stringResource(R.string.settings_backup_summary),R.drawable.ic_nav_plan) { settingsSection=SettingsSection.BACKUP }
                 HorizontalDivider()
