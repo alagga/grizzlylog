@@ -17,6 +17,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -97,8 +101,9 @@ private fun ReviewRow.filter():ReviewFilter=when(section) {
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,onClose:()->Unit) {
-    val prefs=LocalContext.current.getSharedPreferences("import-review",android.content.Context.MODE_PRIVATE)
+fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,allowTour:Boolean,onClose:()->Unit) {
+    val context=LocalContext.current
+    val prefs=context.getSharedPreferences("import-review",android.content.Context.MODE_PRIVATE)
     val scope=remember(state.sheet) { PlanParser.digest(state.sheet) }
     var ignored by remember(scope) { mutableStateOf(prefs.getStringSet(scope,emptySet()).orEmpty().toSet()) }
     fun acknowledge(key:String,value:Boolean) {
@@ -142,12 +147,19 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
     var syncMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
     var helpOpen by rememberSaveable { mutableStateOf(false) }
+    var tourStep by rememberSaveable { mutableIntStateOf(-1) }
+    var interacted by rememberSaveable { mutableStateOf(false) }
+    var restoreIndex by rememberSaveable { mutableIntStateOf(0) }
+    var restoreOffset by rememberSaveable { mutableIntStateOf(0) }
+    val anchors=remember { TourAnchors() }
+    var tourRoot by remember { mutableStateOf<Rect?>(null) }
     val snackbar=remember { SnackbarHostState() }
     val coroutineScope=rememberCoroutineScope()
     val ignoredMessage=stringResource(R.string.review_ignored_feedback)
     val restoredMessage=stringResource(R.string.review_restored_feedback)
     val undoLabel=stringResource(R.string.review_undo)
     fun toggleIgnored(row:ReviewRow) {
+        interacted=true
         if(row.priority==ReviewPriority.PLAN || checkingReview(recheck,state.sheet)) return
         val next=row.key !in ignored
         acknowledge(row.key,next)
@@ -157,13 +169,56 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
             if(action==SnackbarResult.ActionPerformed) acknowledge(row.key,!next)
         }
     }
-    fun open(target:ReviewTarget) { openFailed=false;runCatching { uriHandler.openUri(link(target.tab,target.finding?.cell.orEmpty())) }.onSuccess { lastTarget=target;onExternal(target) }.onFailure { openFailed=true } }
-    fun check(target:ReviewTarget) { lastTarget=target;onRecheck(target) }
+    fun open(target:ReviewTarget) { interacted=true;openFailed=false;runCatching { uriHandler.openUri(link(target.tab,target.finding?.cell.orEmpty())) }.onSuccess { lastTarget=target;onExternal(target) }.onFailure { openFailed=true } }
+    fun check(target:ReviewTarget) { interacted=true;lastTarget=target;onRecheck(target) }
     val result=recheck?.takeIf { it.sheet==state.sheet }
     val checking=result?.running==true
     val fixed=result?.takeIf { it.corrected!=null && it.target!=null && (block==null || it.tab==block) }
     var showFixed by remember(fixed) { mutableStateOf(fixed!=null) }
     val listState=rememberLazyListState()
+    val steps=remember { listOf(
+        GuidedStep("filters",R.string.tour_filter_title,R.string.tour_filter_text),
+        GuidedStep("card",R.string.tour_open_title,R.string.tour_open_text),
+        GuidedStep("card",R.string.tour_copy_title,R.string.tour_copy_text),
+        GuidedStep(null,R.string.tour_swipe_title,R.string.tour_swipe_text),
+        GuidedStep("sync",R.string.tour_sync_title,R.string.tour_sync_text)
+    ) }
+    val safe=allowTour && !state.syncing && !checking && !showFixed && blocks.isNotEmpty()
+    val tourActive=tourStep in steps.indices
+    fun startTour() {
+        if(!safe) return
+        restoreIndex=listState.firstVisibleItemIndex
+        restoreOffset=listState.firstVisibleItemScrollOffset
+        interacted=true
+        helpOpen=false
+        tourStep=0
+    }
+    fun closeTour(markSeen:Boolean) {
+        if(markSeen) TourPreferences.finish(context,"import-review",1)
+        tourStep=-1
+        coroutineScope.launch {
+            val last=(listState.layoutInfo.totalItemsCount-1).coerceAtLeast(0)
+            listState.scrollToItem(restoreIndex.coerceIn(0,last),restoreOffset)
+        }
+    }
+    LaunchedEffect(safe,helpOpen,interacted,tourActive,state.failed,openFailed) {
+        if(tourActive && !safe) closeTour(false)
+        else if(TourPolicy.shouldAutoStart(TourPreferences.seen(context,"import-review",1),
+                safe && !helpOpen && state.failed.isEmpty() && !openFailed,interacted,tourActive)) {
+            delay(300)
+            if(!listState.isScrollInProgress) startTour()
+            else interacted=true
+        }
+    }
+    LaunchedEffect(listState.isScrollInProgress) {
+        if(listState.isScrollInProgress && !tourActive) interacted=true
+    }
+    LaunchedEffect(tourStep) {
+        when(tourStep) {
+            0,4 -> listState.scrollToItem(0)
+            1,2 -> if(visible.isNotEmpty()) listState.scrollToItem(if(fixed!=null) 2 else 1)
+        }
+    }
     LaunchedEffect(fixed) {
         if(fixed!=null && showFixed) {
             // Bring the temporary confirmation into view even after a deep scroll.
@@ -172,12 +227,14 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
             showFixed=false
         }
     }
-    Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    Dialog(onDismissRequest={if(tourActive) closeTour(true) else onClose()},properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding().onGloballyPositioned { tourRoot=it.boundsInRoot() }) {
+            Column(Modifier.fillMaxSize().then(if(tourActive) Modifier.clearAndSetSemantics {} else Modifier)) {
                 GrizzlyTopBar(stringResource(R.string.review_title),onUp=onClose,branded=true,blockName=stringResource(R.string.review_title)) {
                     Box {
-                        IconButton(enabled=!checking && !state.syncing,onClick={
+                        IconButton(modifier=Modifier.tourAnchor(anchors,"sync"),enabled=!checking && !state.syncing,onClick={
+                            interacted=true
                             val retry=lastTarget?.takeIf { block==null || it.tab==block }
                             val selected=block
                             when {
@@ -191,13 +248,13 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                         }
                     }
                     Box {
-                        IconButton(onClick={moreMenu=true}) { Icon(painterResource(R.drawable.ic_more),stringResource(R.string.more_options)) }
+                        IconButton(onClick={interacted=true;moreMenu=true}) { Icon(painterResource(R.drawable.ic_more),stringResource(R.string.more_options)) }
                         DropdownMenu(expanded=moreMenu,onDismissRequest={moreMenu=false}) {
                             DropdownMenuItem(text={Text(stringResource(R.string.help_title))},onClick={moreMenu=false;helpOpen=true})
                         }
                     }
                 }
-                if(helpOpen) GrizzlyHelpDialog(includeReview=true,onClose={helpOpen=false})
+                if(helpOpen) GrizzlyHelpDialog(includeReview=true,onReplay={startTour()},replayEnabled=safe,onClose={helpOpen=false})
                 if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=10.dp)) {
                     item(key="review_controls") {
@@ -205,7 +262,7 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                             if(state.syncing || state.failed.isNotEmpty() || state.blocks.size<state.total)
                                 Text(stringResource(R.string.review_incomplete),modifier=Modifier.padding(horizontal=GrizzlyLayout.pageInset),color=MaterialTheme.colorScheme.tertiary,style=MaterialTheme.typography.bodySmall)
                             Box(Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset)) {
-                                OutlinedButton(onClick={blockMenu=true},modifier=Modifier.fillMaxWidth()) {
+                                OutlinedButton(onClick={interacted=true;blockMenu=true},modifier=Modifier.fillMaxWidth()) {
                                     Text((blocks.firstOrNull { it.tab.id==block }?.tab?.name ?: stringResource(R.string.review_all_blocks))+"  ▾")
                                 }
                                 DropdownMenu(expanded=blockMenu,onDismissRequest={blockMenu=false}) {
@@ -216,13 +273,13 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                                     }
                                 }
                             }
-                            GrizzlyChipStrip {
+                            GrizzlyChipStrip(modifier=Modifier.tourAnchor(anchors,"filters")) {
                                 itemsIndexed(ReviewFilter.entries,key={_,filter->filter.name}) { index,filter->
                                     val accent=filter.accent()
                                     val severity=stringResource(filter.severityLabel())
                                     val name=stringResource(filter.title(),buckets[index].size)
                                     val severityIcon=filter.severityIcon()
-                                    FilterChip(selected=activeMode==index,onClick={mode=index},
+                                    FilterChip(selected=activeMode==index,onClick={interacted=true;mode=index},
                                         label={Text(name)},leadingIcon=if(severityIcon!=null) {
                                             { Icon(painterResource(severityIcon),severity,Modifier.size(15.dp),tint=accent) }
                                         } else null,
@@ -288,9 +345,9 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                             if(canIgnore) customActions=listOf(CustomAccessibilityAction(ignoreAction) { toggleIgnored(row);true })
                         }.combinedClickable(
                             enabled=!checking,onClickLabel=stringResource(R.string.review_open_cell),onLongClickLabel=stringResource(R.string.review_copy),
-                            onClick={open(target)},onLongClick={clipboard.setText(AnnotatedString(copyText));coroutineScope.launch { snackbar.showSnackbar(copied,duration=SnackbarDuration.Short) }})) {
+                            onClick={open(target)},onLongClick={interacted=true;clipboard.setText(AnnotatedString(copyText));coroutineScope.launch { snackbar.showSnackbar(copied,duration=SnackbarDuration.Short) }})) {
                             Column(Modifier.padding(start=12.dp,end=8.dp,top=6.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                Row(modifier=if(row.key==visible.firstOrNull()?.key) Modifier.tourAnchor(anchors,"card") else Modifier,verticalAlignment=Alignment.CenterVertically) {
                                     Text(location,style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f))
                                     IconButton(onClick={check(target)},enabled=!checking && !state.syncing) { Icon(painterResource(R.drawable.ic_review_sync),stringResource(R.string.review_recheck_cell),modifier=Modifier.size(20.dp)) }
                                 }
@@ -318,6 +375,21 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                     }
                 }
                 SnackbarHost(snackbar,modifier=Modifier.padding(horizontal=GrizzlyLayout.pageInset))
+            }
+            if(tourActive && safe) {
+                val step=steps[tourStep]
+                val demo: (@Composable ()->Unit)? = when(tourStep) {
+                    1 -> { { TourGestureDemo(TourGesture.TAP) } }
+                    2 -> { { TourGestureDemo(TourGesture.HOLD) } }
+                    3 -> { { TourGestureDemo(TourGesture.SWIPE) } }
+                    else -> null
+                }
+                GuidedTourOverlay(step,tourStep,steps.size,tourRoot,anchors[step.anchor],
+                    onBack={if(tourStep>0) tourStep--},onNext={
+                        val next=TourPolicy.next(tourStep,steps.size)
+                        if(next<0) closeTour(true) else tourStep=next
+                    },onSkip={closeTour(true)},demonstration=demo)
+            }
             }
         }
     }
