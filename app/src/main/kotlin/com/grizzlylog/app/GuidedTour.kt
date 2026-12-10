@@ -155,9 +155,16 @@ fun TourGestureStage(gesture:TourGesture,modifier:Modifier=Modifier,
         if(motion) {
             delay(300)
             if(gesture==TourGesture.SWIPE) {
-                progress.animateTo(.55f,tween(650))
-                delay(500)
-                progress.animateTo(1f,tween(350))
+                // Repeat only the synthetic demonstration while this step is composed.
+                // Leave time to read the original card, the action and the result.
+                while(true) {
+                    progress.snapTo(0f)
+                    delay(1200)
+                    progress.animateTo(.55f,tween(650))
+                    delay(750)
+                    progress.animateTo(1f,tween(350))
+                    delay(1800)
+                }
             } else repeat(2) {
                 progress.snapTo(0f)
                 progress.animateTo(1f,tween(if(gesture==TourGesture.TAP) 360 else 900))
