@@ -8,10 +8,10 @@ import java.net.URL
 import java.net.URLEncoder
 
 data class TestWriteRequest(val sheet:String,val tab:SheetTab,val candidate:ActualWriteCandidate,
-    val sessionId:String,val actuals:Map<String,Actual>,val day:String,val week:String,val checked:Set<String> = emptySet())
+    val sessionId:String,val actuals:Map<String,Actual>,val day:String,val week:String,val checked:Set<String> = emptySet(),val note:NoteWriteCandidate?=null)
 enum class TestWriteResult { VERIFIED, CONFLICT, FAILED, UNCONFIRMED }
 
-/** Explicit user-triggered, one-cell, empty-only write test. No outbox, retries, or arbitrary write API. */
+/** Explicit user-triggered copy-only test: empty actual cell or verified exercise note cells. No outbox or retries. */
 class SheetWriteTest(private val token:String) {
     private fun request(url:String,body:JSONObject?=null):JSONObject {
         val conn=URL(url).openConnection() as HttpURLConnection
@@ -32,8 +32,8 @@ class SheetWriteTest(private val token:String) {
         } finally { conn.disconnect() }
     }
     private fun base(req:TestWriteRequest)="https://sheets.googleapis.com/v4/spreadsheets/"+req.sheet
-    private fun snapshot(req:TestWriteRequest):CellSnapshot {
-        val c=req.candidate
+    private fun snapshot(req:TestWriteRequest,noteCell:NoteCell?=null):CellSnapshot {
+        val c=if(noteCell==null) req.candidate else req.candidate.copy(row=noteCell.row,column=noteCell.column)
         val range="'"+req.tab.name.replace("'","''")+"'!"+SheetWritePreview.a1(c.row,c.column)
         val fields="sheets(properties(sheetId,sheetType,hidden),protectedRanges(range,namedRangeId),merges(startRowIndex,endRowIndex,startColumnIndex,endColumnIndex),data(startRow,startColumn,rowData(values(userEnteredValue,effectiveValue,formattedValue,textFormatRuns,hyperlink,dataValidation,pivotTable,dataSourceTable,dataSourceFormula,effectiveFormat(numberFormat(type)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
         val query=mapOf("ranges" to range,"fields" to fields).entries.joinToString("&") { (k,v)->k+"="+URLEncoder.encode(v,"UTF-8") }
@@ -44,7 +44,9 @@ class SheetWriteTest(private val token:String) {
         require(prop.getInt("sheetId")==req.tab.id && prop.getString("sheetType")=="GRID")
         fun intersects(r:JSONObject):Boolean {
             if(r.has("sheetId") && r.getInt("sheetId")!=req.tab.id) return false
-            return c.row>=r.optInt("startRowIndex",0) && c.row<r.optInt("endRowIndex",Int.MAX_VALUE) &&
+            val expected=noteCell?.merge
+            val rowEnd=expected?.lastRow ?: c.row+1
+            return c.row<r.optInt("endRowIndex",Int.MAX_VALUE) && rowEnd>r.optInt("startRowIndex",0) &&
                 c.column>=r.optInt("startColumnIndex",0) && c.column<r.optInt("endColumnIndex",Int.MAX_VALUE)
         }
         val protected=sheet.optJSONArray("protectedRanges")
@@ -54,7 +56,12 @@ class SheetWriteTest(private val token:String) {
             bounds==null || intersects(bounds)
         }
         val merges=sheet.optJSONArray("merges")
-        val merged=(0 until (merges?.length() ?: 0)).any { intersects(merges!!.getJSONObject(it)) }
+        val overlapping=(0 until (merges?.length() ?: 0)).map { merges!!.getJSONObject(it) }.filter(::intersects)
+        val expectedMerge=noteCell?.merge
+        val mergeSafe=if(expectedMerge==null) overlapping.isEmpty() else overlapping.size==1 && overlapping.single().let { m->
+            m.optInt("startRowIndex",0)==expectedMerge.firstRow && m.optInt("endRowIndex",-1)==expectedMerge.lastRow &&
+                m.optInt("startColumnIndex",0)==expectedMerge.firstColumn && m.optInt("endColumnIndex",-1)==expectedMerge.lastColumn
+        }
         val data=sheet.getJSONArray("data")
         require(data.length()==1)
         val d=data.getJSONObject(0)
@@ -80,11 +87,11 @@ class SheetWriteTest(private val token:String) {
         val derived=type=="blank" && (cell.optJSONObject("effectiveValue")?.length() ?: 0)>0
         val special=cell.has("dataValidation") || cell.has("pivotTable") || cell.has("dataSourceTable") || cell.has("dataSourceFormula") ||
             cell.optJSONObject("effectiveFormat")?.optJSONObject("numberFormat")?.optString("type") in setOf("DATE","TIME","DATE_TIME")
-        return CellSnapshot(CellIdentity(req.sheet,req.tab.id,c.row,c.column,c.fingerprint),value,type,AthleteField.ACTUAL,
+        return CellSnapshot(CellIdentity(req.sheet,req.tab.id,c.row,c.column,c.fingerprint),value,type,if(noteCell==null) AthleteField.ACTUAL else AthleteField.NOTES,
             prop.optBoolean("hidden") || hidden("rowMetadata") || hidden("columnMetadata"),
             type=="formula" || derived,protectedCell,
             (cell.optJSONArray("textFormatRuns")?.length() ?: 0)>0 || cell.optString("hyperlink").isNotBlank(),
-            !merged && !special && !(type=="blank" && cell.optString("formattedValue").isNotBlank()))
+            mergeSafe && !special && !(type=="blank" && cell.optString("formattedValue").isNotBlank()))
     }
     private fun structureMatches(req:TestWriteRequest):Boolean {
         val reader=SheetsReader(token)
@@ -94,9 +101,38 @@ class SheetWriteTest(private val token:String) {
         val day=GridDiscovery.discover(data.grid).days.singleOrNull { it.headerRow==c.dayRow } ?: return false
         val week=day.weeks.singleOrNull { it.startColumn==c.weekColumn } ?: return false
         val plan=PlanParser.day(data.grid,day,week,data.redCells)
-        return plan.fingerprint==c.fingerprint && SheetWritePreview.candidates(plan,req.actuals,data.grid,req.checked).count { it==c }==1
+        return plan.fingerprint==c.fingerprint && if(req.note!=null) NoteWritePreview.candidate(plan,req.note.key,req.note.text,req.note.baseline,data.grid)==req.note
+            else SheetWritePreview.candidates(plan,req.actuals,data.grid,req.checked).count { it==c }==1
+    }
+    private fun executeNote(req:TestWriteRequest,note:NoteWriteCandidate):TestWriteResult {
+        var sent=false
+        return try {
+            if(!structureMatches(req)) return TestWriteResult.CONFLICT
+            val cells=note.baseline.cells
+            val baseline=cells.map { snapshot(req,it) }
+            if(cells.indices.any { !NoteWritePreview.matchesExpected(baseline[it],cells[it].before) }) return TestWriteResult.CONFLICT
+            if(!structureMatches(req)) return TestWriteResult.CONFLICT
+            val fresh=cells.map { snapshot(req,it) }
+            if(cells.indices.any { preflight(baseline[it],fresh[it])!=WriteDecision.ALLOW || !NoteWritePreview.matchesExpected(fresh[it],cells[it].before) }) return TestWriteResult.CONFLICT
+            val requests=JSONArray()
+            for(i in note.changedIndices()) {
+                val cell=cells[i]
+                val range=JSONObject().put("sheetId",req.tab.id).put("rowIndex",cell.row).put("columnIndex",cell.column)
+                val value=JSONObject()
+                if(note.values[i].isNotEmpty()) value.put("userEnteredValue",JSONObject().put("stringValue",note.values[i]))
+                val update=JSONObject().put("start",range).put("rows",JSONArray().put(JSONObject().put("values",JSONArray().put(value))))
+                    .put("fields","userEnteredValue")
+                requests.put(JSONObject().put("updateCells",update))
+            }
+            if(requests.length()==0) return TestWriteResult.CONFLICT
+            sent=true
+            request(base(req)+":batchUpdate",JSONObject().put("requests",requests))
+            if(cells.indices.all { NoteWritePreview.matchesExpected(snapshot(req,cells[it]),note.values[it]) }) TestWriteResult.VERIFIED
+            else TestWriteResult.UNCONFIRMED
+        } catch(_:Exception) { if(sent) TestWriteResult.UNCONFIRMED else TestWriteResult.FAILED }
     }
     fun execute(req:TestWriteRequest):TestWriteResult {
+        req.note?.let { return executeNote(req,it) }
         var sent=false
         return try {
             // Compare cached mapping to fresh visible layout; read raw cell twice, then write once.

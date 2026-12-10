@@ -113,7 +113,7 @@
     <string name="personal_notes">Personal notes</string>
     <string name="add_note">Add note</string>
     <string name="edit_note">Edit note</string>
-    <string name="personal_note_info">This note stays local for the exercise. New sheet notes are included; older versions remain in history. Nothing is sent or written to the sheet automatically.</string>
+    <string name="personal_note_info">This exercise note stays editable locally, older versions remain in history. An explicit write test can transfer it to the test copy. Nothing is sent or written automatically.</string>
     <string name="current_feedback">Coach feedback: %1$s</string>
     <string name="backup_count">Imported %1$d new sessions; existing sessions unchanged.</string>
     <string name="clear_local_confirm">Remove this locally saved set and its feedback/video link? The sheet remains unchanged.</string>
@@ -196,7 +196,7 @@
     <string name="shared_weight_hint">Shared sheet weight: %1$s kg (suggestion only)</string>
     <string name="help_title">Help</string>
     <string name="help_plan">Select a block, then a week. The plan updates automatically when the app is opened and periodically while it is in use. Pull down in the overview or select Refresh now from the menu.</string>
-    <string name="help_training">Start an imported day. Use the check button to confirm or reopen a set. A check without measurements counts only as completion. Previous week values refer to the same exercise on the same day; switch to Entire history for other sessions. Notes are editable locally. Swipe away the rest timer or disable it in Settings. Finish with Session RPE.</string>
+    <string name="help_training">Start an imported day. Columns show kg, reps and RPE; targets and previous week are below each set. Use the check button to confirm or reopen a set. A check without measurements counts only as completion. History initially shows the same exercise on the same training day. Notes are editable locally. The rest timer appears only after consent and can be swiped away or disabled in Settings. Finish with Session RPE.</string>
     <string name="help_feedback">Review exercise feedback after completing its sets, defer it or explicitly decline. Video requirements are independent. Share messages one at a time and confirm sending.</string>
     <string name="help_history">Browse recorded sets by exercise or session.</string>
     <string name="refresh_plan">Refresh now</string>
@@ -215,8 +215,8 @@
     <string name="refresh_deferred">Plan checked. Changes will be loaded after your workout.</string>
     <string name="offline_short">Offline</string>
     <string name="write_test_title">Sheet write test</string>
-    <string name="write_test_info">Preview: fill exactly one empty actual-value cell using locally saved sets. No existing cell values will be overwritten.</string>
-    <string name="write_test_no_candidates">No eligible empty actual-value cells with matching saved sets in this block. Finish or cancel the workout and save a set first. Grouped exercises need all sets.</string>
+    <string name="write_test_info">Actual-value test: fill one blank cell. Note test: change the displayed note cells of one exercise. Only on the confirmed test copy, after preflight and with readback.</string>
+    <string name="write_test_no_candidates">No eligible actual-value or note cells in this block. For notes, open the exercise and save the note again. Grouped actual values require all sets.</string>
     <string name="write_test_copy_link">Link to the connected test copy</string>
     <string name="write_test_confirm_copy">I confirm this is a disposable test copy, not the original plan.</string>
     <string name="write_test_execute">Write test</string>
@@ -386,4 +386,9 @@
     <string name="history_entire">Entire history</string>
     <string name="history_current_block_info">Previous weeks of this exercise on the same training day. Ambiguous matches are excluded.</string>
     <string name="history_entire_info">Earlier sessions of this exercise variant across available blocks and training days.</string>
+    <string name="set_short">Set</string>
+    <string name="write_test_note_cells">Exercise note · %1$d changed cells</string>
+    <string name="write_test_note_warning">Review all old and new contents. The note test explicitly replaces or clears the displayed cells. Changed sheet values block the test.</string>
+    <string name="write_test_note_before">Before: %1$s</string>
+    <string name="write_test_note_after">After: %1$s</string>
 </resources>

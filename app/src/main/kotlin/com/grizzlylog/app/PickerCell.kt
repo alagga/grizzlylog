@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.grizzlylog.core.PlanParser
 
@@ -27,21 +29,24 @@ fun FilmIcon(grouped:Boolean) {
  * only; the existing explicit set-save button is still required. */
 @Composable
 fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,choices:List<String>,
-               enabled:Boolean,modifier:Modifier=Modifier,allowBlank:Boolean=false) {
+               enabled:Boolean,modifier:Modifier=Modifier,allowBlank:Boolean=false,compact:Boolean=false) {
     var open by rememberSaveable { mutableStateOf(false) }
     val colors=MaterialTheme.colorScheme
     Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
-        Text(label,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
-        OutlinedCard(onClick={open=true},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=46.dp),
+        if(!compact) Text(label,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
+        OutlinedCard(onClick={open=true},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).semantics { contentDescription=label },
             colors=CardDefaults.outlinedCardColors(containerColor=colors.surface,disabledContainerColor=colors.surfaceVariant,disabledContentColor=colors.onSurfaceVariant.copy(alpha=.65f))) {
-            Box(Modifier.fillMaxWidth().heightIn(min=46.dp),contentAlignment=Alignment.Center) {
-                Text(value.ifBlank { "—" },style=MaterialTheme.typography.titleMedium,color=if(value.isBlank()) colors.onSurfaceVariant else colors.onSurface)
+            Box(Modifier.fillMaxWidth().heightIn(min=48.dp),contentAlignment=Alignment.Center) {
+                Text(value.ifBlank { "—" },style=if(compact) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,color=if(value.isBlank() || !enabled) colors.onSurfaceVariant else colors.onSurface)
             }
         }
-        if(target.isNotBlank()) Text(stringResource(R.string.target_field,target),style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant,textAlign=TextAlign.Center)
-        else Text("—",style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
+        if(!compact) {
+            if(target.isNotBlank()) Text(stringResource(R.string.target_field,target),style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant,textAlign=TextAlign.Center)
+            else Text("—",style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
+        }
     }
-    if(open) {
+    LaunchedEffect(enabled) { if(!enabled) open=false }
+    if(open && enabled) {
         val options=remember(choices,value) {
             val current=PlanParser.decimal(value)
             if(current!=null && choices.none { PlanParser.decimal(it)?.compareTo(current)==0 })

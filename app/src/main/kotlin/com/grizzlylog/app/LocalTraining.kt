@@ -19,17 +19,33 @@ data class LocalSet(val key:String,val name:String,val number:Int,val total:Int,
             }
     }
 }
-data class PersonalNote(val text:String,val updated:Long,val sources:Set<String> = emptySet()) {
+data class PersonalNote(val text:String,val updated:Long,val sources:Set<String> = emptySet(),val writeBaseline:NoteBaseline?=null) {
     fun json()=JSONObject().put("text",text).put("updated",updated).put("sources",JSONArray(sources.toList()))
+        .put("writeBaseline",writeBaseline?.let { b->JSONObject().put("fingerprint",b.fingerprint).put("exerciseRow",b.exerciseRow)
+            .put("cells",JSONArray(b.cells.map { cell->JSONObject().put("row",cell.row).put("column",cell.column).put("before",cell.before)
+                .put("merge",cell.merge?.let { m->JSONArray(listOf(m.firstRow,m.lastRow,m.firstColumn,m.lastColumn)) } ?: JSONObject.NULL) })) } ?: JSONObject.NULL)
     companion object {
         fun read(o:JSONObject):PersonalNote {
             val array=o.optJSONArray("sources")
             val keys=(0 until (array?.length() ?: 0)).map { array!!.getString(it) }.toSet()
             require(keys.size<=1000 && keys.all { it.matches(Regex("[0-9a-f]{64}")) })
-            return PersonalNote(o.getString("text"),o.getLong("updated"),keys).also { require(it.text.length<=10000 && it.updated>=0) }
+            val baseline=o.optJSONObject("writeBaseline")?.let { b->
+                val fp=b.getString("fingerprint");require(fp.matches(Regex("[0-9a-f]{64}")))
+                val er=b.getInt("exerciseRow");require(er>=0)
+                val arr=b.getJSONArray("cells");require(arr.length() in 1..100)
+                val cells=(0 until arr.length()).map { i->
+                    val c=arr.getJSONObject(i);val row=c.getInt("row");val col=c.getInt("column");val before=c.getString("before")
+                    require(row>=0 && col>=0 && before.length<=50000)
+                    val merge=c.optJSONArray("merge")?.let { m->require(m.length()==4);MergeRegion(m.getInt(0),m.getInt(1),m.getInt(2),m.getInt(3)) }
+                    NoteCell(row,col,before,merge)
+                }
+                require(cells.map { it.row to it.column }.distinct().size==cells.size && cells.sumOf { it.before.length }<=50000)
+                NoteBaseline(fp,er,cells)
+            }
+            return PersonalNote(o.getString("text"),o.getLong("updated"),keys,baseline).also { require(it.text.length<=10000 && it.updated>=0) }
         }
         fun merged(note:PersonalNote?,source:List<String>):Pair<String,Set<String>> {
-            val lines=source.map(String::trim).filter(String::isNotBlank).distinct()
+            val lines=source.filter(String::isNotBlank).distinct()
             val seen=note?.sources.orEmpty()
             val incoming=lines.filter { PlanParser.digest(it) !in seen && note?.text?.contains(it)!=true }
             return (listOfNotNull(note?.text?.takeIf { it.isNotBlank() })+incoming).joinToString("\n") to (seen+lines.map(PlanParser::digest))

@@ -38,3 +38,5 @@ GL-011 marker contract refined: ✓ and independent partial actual measurements,
 Build 38 candidate implements P0 GL-011/012 read/progress/history and P1 explicit test-copy check writes only. User-approved marker contract. No automatic writes or priority deviation; actual test copy and device acceptance remain.
 
 GL-013 note distribution/round-trip and conflict-safe writes belong to P1 after basic test-copy sync; GL-014 compact training design and mutually exclusive first-use timer prompt belong to P0. See BACKLOG. No priority deviation.
+
+Build 39 candidate: GL-014 compact training/timer P0 and GL-013 explicit copy note transport P1 implemented, user approved. No auto/live sync. Test device and disposable copy before proceeding to GL-009 then P2.

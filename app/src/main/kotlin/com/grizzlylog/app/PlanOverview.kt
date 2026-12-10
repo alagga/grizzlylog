@@ -154,7 +154,7 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                             }
                             // Unrecognized raw entries remain in Import review.
                         }
-                        (listOf(e.notes)+e.sets.map { it.notes }).filter { it.isNotBlank() }.distinct().forEach { Text(it,style=MaterialTheme.typography.bodySmall) }
+                        e.noteText().takeIf { it.isNotBlank() }?.let { Text(it,style=MaterialTheme.typography.bodySmall) }
                         val shared=e.sharedWeight
                         if(shared!=null) Text(stringResource(R.string.source_shared_weight,e.raw),style=MaterialTheme.typography.bodySmall)
                         else if(e.warmup && e.completionMarker) Unit

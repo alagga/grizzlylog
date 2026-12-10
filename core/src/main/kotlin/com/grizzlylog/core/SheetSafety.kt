@@ -1,7 +1,7 @@
 package com.grizzlylog.core
 
 // This is a pure preflight decision, not a transport or atomic write guarantee.
-enum class AthleteField { ACTUAL, VARIABLE_REPS, SESSION_RPE }
+enum class AthleteField { ACTUAL, VARIABLE_REPS, SESSION_RPE, NOTES }
 data class CellIdentity(val spreadsheet: String, val sheetId: Int, val row: Int, val column: Int,
     val structureFingerprint: String)
 data class CellSnapshot(val identity: CellIdentity, val rawValue: String?, val rawType: String,
