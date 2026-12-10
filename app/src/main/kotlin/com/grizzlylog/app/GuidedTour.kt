@@ -72,7 +72,7 @@ enum class TourGesture { TAP, HOLD, SWIPE }
 @Composable
 fun GuidedTourOverlay(step:GuidedStep,index:Int,count:Int,root:Rect?,anchor:Rect?,
                       onBack:()->Unit,onNext:()->Unit,onSkip:()->Unit,
-                      demonstration:(@Composable ()->Unit)?=null) {
+                      fallbackDemonstration:(@Composable ()->Unit)?=null) {
     val density=LocalDensity.current
     val accent=MaterialTheme.colorScheme.primary
     val title=stringResource(step.title)
@@ -91,7 +91,7 @@ fun GuidedTourOverlay(step:GuidedStep,index:Int,count:Int,root:Rect?,anchor:Rect
         } else null
         val above=local?.let { with(density){it.top.toDp()}-gutter*2 } ?: 0.dp
         val below=local?.let { maxHeight-with(density){it.bottom.toDp()}-gutter*2 } ?: 0.dp
-        val desired=if(demonstration==null) 220.dp else 310.dp
+        val desired=220.dp
         // At large font sizes or landscape fall back to a centered scrollable panel.
         val spotlight=local?.takeIf { maxOf(above,below)>=desired && density.fontScale<=1.3f }
         val panelAbove=spotlight!=null && above>below
@@ -127,7 +127,7 @@ fun GuidedTourOverlay(step:GuidedStep,index:Int,count:Int,root:Rect?,anchor:Rect
                     color=accent,trackColor=MaterialTheme.colorScheme.surfaceVariant)
                 Text(title,style=MaterialTheme.typography.headlineSmall,modifier=Modifier.semantics { heading() })
                 Text(stringResource(step.text),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                demonstration?.invoke()
+                if(spotlight==null) fallbackDemonstration?.invoke()
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
                     if(index>0) OutlinedButton(onClick=onBack,modifier=Modifier.weight(1f)) { Text(stringResource(R.string.back)) }
                     else Spacer(Modifier.weight(1f))
@@ -140,49 +140,65 @@ fun GuidedTourOverlay(step:GuidedStep,index:Int,count:Int,root:Rect?,anchor:Rect
     }
 }
 
-/** Isolated sample, never a real review card. Finite, system-motion-aware animation. */
+/** Reusable, isolated gesture stage for an actual list position, or a compact-screen
+ * fallback. The supplied content must be inert synthetic UI, never live callbacks.
+ * The stage measures its full card and status area; only the card translates. */
 @Composable
-fun TourGestureDemo(gesture:TourGesture) {
+fun TourGestureStage(gesture:TourGesture,modifier:Modifier=Modifier,
+                     swipeAction:String,swipeDone:String,
+                     content:@Composable ()->Unit) {
     val context=LocalContext.current
     val motion=remember(context) { ValueAnimator.areAnimatorsEnabled() &&
         context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled!=true }
     val progress=remember(gesture) { Animatable(if(motion) 0f else 1f) }
     LaunchedEffect(gesture,motion) {
-        if(motion) repeat(2) {
-            progress.snapTo(0f)
-            delay(180)
-            progress.animateTo(1f,tween(if(gesture==TourGesture.TAP) 420 else 850))
-            delay(650)
+        if(motion) {
+            delay(300)
+            if(gesture==TourGesture.SWIPE) {
+                progress.animateTo(.55f,tween(650))
+                delay(500)
+                progress.animateTo(1f,tween(350))
+            } else repeat(2) {
+                progress.snapTo(0f)
+                progress.animateTo(1f,tween(if(gesture==TourGesture.TAP) 360 else 900))
+                delay(550)
+                progress.animateTo(0f,tween(180))
+                delay(180)
+            }
         }
     }
     val p=progress.value
     val accent=MaterialTheme.colorScheme.primary
-    Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        Text(stringResource(R.string.tour_sample),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        BoxWithConstraints(Modifier.fillMaxWidth().height(78.dp).clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)) {
-            val offset=if(gesture==TourGesture.SWIPE) maxWidth*.58f*p else 0.dp
-            if(gesture==TourGesture.SWIPE) Row(Modifier.align(Alignment.CenterEnd).padding(end=12.dp),
-                horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_review_archive),null,Modifier.size(18.dp))
-                Text(stringResource(R.string.review_ignore),style=MaterialTheme.typography.labelMedium)
-            }
-            OutlinedCard(Modifier.fillMaxSize().offset(x=-offset)) {
-                Column(Modifier.fillMaxSize().padding(10.dp),verticalArrangement=Arrangement.Center) {
-                    Text(stringResource(R.string.tour_sample_exercise),style=MaterialTheme.typography.titleSmall)
-                    Text(stringResource(R.string.tour_sample_finding),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))) {
+            if(gesture==TourGesture.SWIPE) {
+                Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    if(p<.98f) Row(Modifier.align(Alignment.CenterEnd).padding(horizontal=14.dp),
+                        horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_review_archive),null,Modifier.size(20.dp))
+                        Text(swipeAction,style=MaterialTheme.typography.labelLarge)
+                    } else Row(Modifier.align(Alignment.Center).padding(12.dp),
+                        horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_done),null,tint=accent,modifier=Modifier.size(22.dp))
+                        Text(swipeDone,style=MaterialTheme.typography.bodyMedium,color=accent)
+                    }
                 }
+            }
+            Box(Modifier.fillMaxWidth().offset(x=if(gesture==TourGesture.SWIPE) -maxWidth*p else 0.dp)) {
+                content()
             }
             if(gesture!=TourGesture.SWIPE) Canvas(Modifier.matchParentSize()) {
                 val point=Offset(size.width*.72f,size.height*.52f)
-                val radius=(12f+10f*p).dp.toPx()
-                drawCircle(accent.copy(alpha=.14f),radius,point)
-                drawCircle(accent.copy(alpha=.82f),radius,point,style=Stroke(2.dp.toPx()))
+                val radius=(10f+12f*p).dp.toPx()
+                drawCircle(accent.copy(alpha=.10f+.12f*p),radius,point)
+                drawCircle(accent.copy(alpha=.65f+.25f*p),radius,point,style=Stroke(2.dp.toPx()))
                 drawCircle(accent,5.dp.toPx(),point)
             }
         }
-        if(gesture==TourGesture.SWIPE) Text(stringResource(R.string.tour_demo_undo),style=MaterialTheme.typography.labelSmall,color=accent)
-        else Text(stringResource(if(gesture==TourGesture.TAP) R.string.tour_demo_tap else R.string.tour_demo_hold),
-            style=MaterialTheme.typography.labelSmall,color=accent)
+        Text(stringResource(when(gesture) {
+            TourGesture.TAP->R.string.tour_demo_tap
+            TourGesture.HOLD->R.string.tour_demo_hold
+            TourGesture.SWIPE->R.string.tour_demo_swipe
+        }),style=MaterialTheme.typography.labelSmall,color=accent,modifier=Modifier.padding(horizontal=4.dp))
     }
 }

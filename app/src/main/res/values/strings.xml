@@ -361,4 +361,5 @@
     <string name="tour_demo_tap">Tap once</string>
     <string name="tour_demo_hold">Touch and hold</string>
     <string name="tour_demo_undo">Ignored • Undo</string>
+    <string name="tour_demo_swipe">Swipe left · example</string>
 </resources>

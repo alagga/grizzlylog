@@ -361,4 +361,5 @@
     <string name="tour_demo_tap">Einmal antippen</string>
     <string name="tour_demo_hold">Gedrückt halten</string>
     <string name="tour_demo_undo">Ignoriert • Rückgängig</string>
+    <string name="tour_demo_swipe">Nach links wischen · Beispiel</string>
 </resources>
