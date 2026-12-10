@@ -40,3 +40,5 @@ Build 38 candidate implements P0 GL-011/012 read/progress/history and P1 explici
 GL-013 note distribution/round-trip and conflict-safe writes belong to P1 after basic test-copy sync; GL-014 compact training design and mutually exclusive first-use timer prompt belong to P0. See BACKLOG. No priority deviation.
 
 Build 39 candidate: GL-014 compact training/timer P0 and GL-013 explicit copy note transport P1 implemented, user approved. No auto/live sync. Test device and disposable copy before proceeding to GL-009 then P2.
+
+Build 40 completes bounded P0 picker/target presentation refinement. Next P1 real disposable-copy manual write acceptance: actuals, grouped values, check-only/warmup, notes and conflict/readback; then durable local-change outbox and recovery, GL-009 audit before expanded analytics. No automatic live sync or reprioritization.

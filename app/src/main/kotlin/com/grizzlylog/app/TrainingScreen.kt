@@ -53,17 +53,19 @@ private fun NumericCell(value:String,onChange:(String)->Unit,label:String,target
         BasicTextField(value=value,onValueChange={ v ->
             if(v.length<=12 && v.all { it.isDigit() || (!integer && (it==',' || it=='.')) }) onChange(v)
         },enabled=enabled,singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=if(integer) KeyboardType.Number else KeyboardType.Decimal),
-            textStyle=(if(compact) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium).copy(color=if(enabled) colors.onSurface else colors.onSurfaceVariant.copy(alpha=.65f),textAlign=TextAlign.Center),
+            textStyle=MaterialTheme.typography.titleMedium.copy(color=if(enabled) colors.onSurface else colors.onSurfaceVariant.copy(alpha=.65f),textAlign=TextAlign.Center),
             cursorBrush=SolidColor(colors.primary),modifier=Modifier.fillMaxWidth().semantics { contentDescription=label },
             decorationBox={ inner ->
-                Box(Modifier.fillMaxWidth().heightIn(min=48.dp).background(if(enabled) colors.surface else colors.surfaceVariant,RoundedCornerShape(9.dp))
-                    .border(1.dp,colors.outlineVariant,RoundedCornerShape(9.dp)).padding(horizontal=3.dp,vertical=if(compact) 6.dp else 10.dp),
-                    contentAlignment=Alignment.Center) {
-                    if(value.isBlank()) Text("—",color=colors.onSurfaceVariant,style=MaterialTheme.typography.titleMedium)
-                    inner()
+                Column(Modifier.fillMaxWidth().heightIn(min=48.dp).background(if(enabled) colors.surface else colors.surfaceVariant,RoundedCornerShape(9.dp))
+                    .border(1.dp,colors.outlineVariant,RoundedCornerShape(9.dp)).padding(horizontal=3.dp,vertical=3.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                        if(value.isBlank()) Text("—",color=colors.onSurfaceVariant,style=MaterialTheme.typography.titleMedium)
+                        inner()
+                    }
+                    FieldTarget(target)
                 }
             })
-        if(!compact) Text(if(target.isBlank()) "—" else stringResource(R.string.target_field,target),style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant,textAlign=TextAlign.Center)
     }
 }
 
@@ -129,13 +131,9 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
             Icon(painterResource(R.drawable.ic_done),stringResource(if(checked) R.string.reopen_set else R.string.save_set))
         }
     }
-    if(compact) {
+    if(compact && (before.isNotBlank() || videoAction)) {
         Row(Modifier.fillMaxWidth().padding(start=42.dp),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                if(listOf(s.reps,s.kg,s.rpe).any { it.isNotBlank() }) {
-                    val target=stringResource(if(s.durationSeconds!=null) R.string.targets_duration else R.string.targets,s.reps.ifBlank{"—"},s.kg.ifBlank{"—"},s.rpe.ifBlank{"—"})
-                    Text(stringResource(R.string.target_field,target),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                }
                 if(before.isNotBlank()) Text(stringResource(R.string.previous_value,before),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if(videoAction && local!=null) IconButton(onClick={onVideo(session,local)},enabled=!saving) {
