@@ -32,3 +32,5 @@ GL-008: [Help and onboarding](HELP_AND_ONBOARDING.md). Maintain Help in every fe
 GL-010 build 37 candidate is current-training P0 refinement plus bounded GL-008 wording. After device acceptance return to P1 safe test-copy sync, then GL-009 foundation audit and P2 analytics.
 
 GL-011 and GL-012: [BACKLOG.md](BACKLOG.md), user-requested check-only completion marker and contextual exercise history. Read/parser and contextual history fit P0, outbound completion marker fits P1 safe test-copy synchronization. Marker notation proposed, pending approval. No priority deviation or implementation yet.
+
+GL-011 marker contract refined: ✓ and independent partial actual measurements, verified athlete cells only; see backlog. No new semicolon convention for check markers. P0/P1 unchanged.
