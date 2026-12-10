@@ -60,7 +60,7 @@
     <string name="count_mismatch">Coach count: %1$d · detected rows: %2$d. Check the sheet.</string>
     <string name="raw_entry">Unparsed sheet entry: %1$s</string>
     <string name="set_number">Set %1$d</string>
-    <string name="targets">Target: %1$s reps · %2$s kg · RPE %3$s</string>
+    <string name="targets">%1$s × %2$s kg @ %3$s</string>
     <string name="ambiguous_reps">Ambiguous reps: enter performed reps manually.</string>
     <string name="film_group">Film requested for this exercise</string>
     <string name="previous_value">Previous week: %1$s</string>
@@ -196,8 +196,8 @@
     <string name="shared_weight_hint">Shared sheet weight: %1$s kg (suggestion only)</string>
     <string name="help_title">Help</string>
     <string name="help_plan">Select a block, then a week. The plan updates automatically when the app is opened and periodically while it is in use. Pull down in the overview or select Refresh now from the menu.</string>
-    <string name="help_training">Open a day, start the workout, save sets or check off warm-ups. Finish with Session RPE. Cancel from the menu to keep a draft.</string>
-    <string name="help_feedback">Prepare set and exercise feedback, then share each message in order and confirm sending. Missing video can be acknowledged.</string>
+    <string name="help_training">Start an imported day. Use the check button to confirm or reopen a set. A set without measurements counts only as a checklist item. Previous week values appear below the set; the history icon opens older values. Notes are editable locally. Swipe away the rest timer or disable it in Settings. Finish with Session RPE.</string>
+    <string name="help_feedback">Review exercise feedback after completing its sets, defer it or explicitly decline. Video requirements are independent. Share messages one at a time and confirm sending.</string>
     <string name="help_history">Browse recorded sets by exercise or session.</string>
     <string name="refresh_plan">Refresh now</string>
     <string name="workout_running_title">Workout running</string>
@@ -246,7 +246,7 @@
     <string name="source_prescription">Prescription: %1$s</string>
     <string name="history_partial_count">%1$d additional source observations (not counted as regular sets)</string>
     <string name="archive_measurement_audit">%1$d integer actual sets · %2$d other source observations · %3$d fractional reps · %4$d text prescriptions · %5$d missing exercise anchors</string>
-    <string name="targets_duration">Target: %1$s · %2$s kg · RPE %3$s</string>
+    <string name="targets_duration">%1$s · %2$s kg @ %3$s</string>
     <string name="source_shared_weight">Shared load: %1$s kg</string>
     <string name="source_done_marker">Marked done (without complete set data)</string>
     <string name="archive_timed_loads">%1$d load observations for timed sets</string>
@@ -325,7 +325,7 @@
     <string name="review_sync">Sync review</string>
     <string name="review_copied">Finding copied</string>
     <string name="review_filter_other_short">Other (%1$d)</string>
-    <string name="review_filter_notes">Notes (%1$d)</string>
+    <string name="review_filter_notes">Other notes (%1$d)</string>
     <string name="review_severity_error">Error</string>
     <string name="review_severity_warning">Warning</string>
     <string name="review_severity_note">Low-priority note</string>
@@ -346,15 +346,15 @@
     <string name="tour_reset_action">Reset all introductions</string>
     <string name="tour_reset_done">Introductions reset</string>
     <string name="tour_filter_title">Find what matters</string>
-    <string name="tour_filter_text">Choose a colored category or a block. Red means errors, yellow means warnings, grey means optional notes.</string>
+    <string name="tour_filter_text">This view shows errors and warnings found while importing your training plan from Google Sheets. Red means errors, yellow means warnings, and grey means lower-priority notes, such as accessory exercise recognition issues.</string>
     <string name="tour_open_title">Open and correct</string>
     <string name="tour_open_text">Tap a finding to jump to its Google Sheets cell. Correct the entry there, then return to GrizzlyLog.</string>
     <string name="tour_copy_title">Copy a finding</string>
     <string name="tour_copy_text">Touch and hold a card to copy its details. Useful when reporting a recurring notation.</string>
-    <string name="tour_swipe_title">Ignore optional notes</string>
+    <string name="tour_swipe_title">Ignore other notes</string>
     <string name="tour_swipe_text">Swipe from right to left to ignore an optional finding. Undo restores it. Critical plan errors cannot be ignored.</string>
     <string name="tour_sync_title">Check again</string>
-    <string name="tour_sync_text">On return, the affected entry is checked automatically. Use the sync icon to retry. A verified correction appears in green. You can replay this tour in Help.</string>
+    <string name="tour_sync_text">On return, the affected entry is checked automatically. Use the sync icon to manually repeat the check. A verified correction appears in green. You can replay this tour in Help.</string>
     <string name="tour_sample">Example only</string>
     <string name="tour_sample_exercise">Bench press</string>
     <string name="tour_sample_finding">Missing weight</string>
@@ -362,4 +362,19 @@
     <string name="tour_demo_hold">Touch and hold</string>
     <string name="tour_demo_undo">Ignored • Undo</string>
     <string name="tour_demo_swipe">Swipe left · example</string>
+    <string name="reopen_set">Reopen set</string>
+    <string name="rest_ask">Would you like to use a rest timer?</string>
+    <string name="rest_enable">Yes</string>
+    <string name="rest_disable">No</string>
+    <string name="rest_hide">Hide rest timer for this workout</string>
+    <string name="rest_hidden">Rest timer hidden for this workout</string>
+    <string name="rest_disable_permanent">Disable permanently</string>
+    <string name="browser_internal">In-app browser for exercise links</string>
+    <string name="browser_external_default">Off: external default browser</string>
+    <string name="exercise_history">Exercise history</string>
+    <string name="note_history">Note history</string>
+    <string name="no_note_history">No older local notes available.</string>
+    <string name="feedback_review_prompt">Review or add feedback for the completed exercise.</string>
+    <string name="feedback_later">Give feedback later</string>
+    <string name="feedback_decline">No feedback</string>
 </resources>

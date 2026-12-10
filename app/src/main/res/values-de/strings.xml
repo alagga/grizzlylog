@@ -60,7 +60,7 @@
     <string name="count_mismatch">Coach: %1$d Sätze · erkannt: %2$d. Bitte Tabelle prüfen.</string>
     <string name="raw_entry">Nicht interpretierter Tabelleneintrag: %1$s</string>
     <string name="set_number">Satz %1$d</string>
-    <string name="targets">Soll: %1$s Wdh · %2$s kg · RPE %3$s</string>
+    <string name="targets">%1$s × %2$s kg @ %3$s</string>
     <string name="ambiguous_reps">Mehrdeutige Wdh: tatsächliche Wdh manuell eingeben.</string>
     <string name="film_group">Filmen für diese Übung</string>
     <string name="previous_value">Vorwoche: %1$s</string>
@@ -196,8 +196,8 @@
     <string name="shared_weight_hint">Gemeinsames Tabellengewicht: %1$s kg (Vorschlag)</string>
     <string name="help_title">Hilfe</string>
     <string name="help_plan">Wähle einen Block und eine Woche. Der Plan wird beim Öffnen und während der Nutzung automatisch aktualisiert. Ziehe die Übersicht nach unten oder wähle Jetzt aktualisieren im Menü.</string>
-    <string name="help_training">Öffne einen Tag, starte das Training, speichere Sätze oder hake das Aufwärmen ab. Beende mit Session-RPE. Abbrechen im Menü speichert einen Entwurf.</string>
-    <string name="help_feedback">Bereite Satz- und Übungsfeedback vor, teile die Nachrichten der Reihe nach und bestätige den Versand. Fehlende Videos kannst du bestätigen.</string>
+    <string name="help_training">Starte einen importierten Tag. Mit dem Haken bestätigst du einen Satz oder öffnest ihn zur Bearbeitung. Ein Satz ohne Messwerte zählt nur als Checkliste. Vorwochenwerte stehen unter dem Satz; das Historien-Symbol öffnet ältere Werte. Notizen sind lokal editierbar. Der Pausentimer lässt sich seitlich ausblenden oder in Einstellungen deaktivieren. Beende mit Session-RPE.</string>
+    <string name="help_feedback">Übungsfeedback kannst du nach der letzten Bestätigung prüfen, später ergänzen oder bewusst auslassen. Videos bleiben unabhängig erforderlich. Teile Nachrichten einzeln und bestätige den Versand.</string>
     <string name="help_history">Durchsuche aufgezeichnete Sätze nach Übung oder Training.</string>
     <string name="refresh_plan">Jetzt aktualisieren</string>
     <string name="workout_running_title">Training läuft</string>
@@ -246,7 +246,7 @@
     <string name="source_prescription">Vorgabe: %1$s</string>
     <string name="history_partial_count">%1$d zusätzliche Quellenangaben (nicht als reguläre Sätze gewertet)</string>
     <string name="archive_measurement_audit">%1$d ganzzahlige Ist-Sätze · %2$d weitere Quellenangaben · %3$d mit Teilwiederholungen · %4$d Textvorgaben · %5$d fehlende Übungsanker</string>
-    <string name="targets_duration">Soll: %1$s · %2$s kg · RPE %3$s</string>
+    <string name="targets_duration">%1$s · %2$s kg @ %3$s</string>
     <string name="source_shared_weight">Gemeinsame Gewichtsangabe: %1$s kg</string>
     <string name="source_done_marker">Als erledigt markiert (ohne vollständige Satzdaten)</string>
     <string name="archive_timed_loads">%1$d Gewichtsangaben für zeitbasierte Sätze</string>
@@ -325,7 +325,7 @@
     <string name="review_sync">Import-Prüfung synchronisieren</string>
     <string name="review_copied">Hinweis kopiert</string>
     <string name="review_filter_other_short">Sonstige (%1$d)</string>
-    <string name="review_filter_notes">Hinweise (%1$d)</string>
+    <string name="review_filter_notes">Weitere Hinweise (%1$d)</string>
     <string name="review_severity_error">Fehler</string>
     <string name="review_severity_warning">Warnung</string>
     <string name="review_severity_note">Hinweis mit niedriger Priorität</string>
@@ -346,15 +346,15 @@
     <string name="tour_reset_action">Alle Einführungen zurücksetzen</string>
     <string name="tour_reset_done">Einführungen zurückgesetzt</string>
     <string name="tour_filter_title">Das Wichtige finden</string>
-    <string name="tour_filter_text">Wähle eine farbige Kategorie oder einen Block. Rot steht für Fehler, Gelb für Warnungen, Grau für optionale Hinweise.</string>
+    <string name="tour_filter_text">Hier findest du Fehler und Warnungen beim Import deines Trainingsplans aus Google Sheets. Rot kennzeichnet Fehler, Gelb Warnungen und Grau weniger wichtige Hinweise, etwa Erkennungsprobleme bei Assistenzübungen.</string>
     <string name="tour_open_title">Öffnen und beheben</string>
     <string name="tour_open_text">Tippe auf einen Hinweis, um die Zelle in Google Sheets zu öffnen. Korrigiere den Eintrag dort und kehre zu GrizzlyLog zurück.</string>
     <string name="tour_copy_title">Hinweis kopieren</string>
     <string name="tour_copy_text">Halte eine Karte gedrückt, um ihre Details zu kopieren. Das ist hilfreich, wenn du eine wiederkehrende Schreibweise melden möchtest.</string>
-    <string name="tour_swipe_title">Optionale Hinweise ignorieren</string>
+    <string name="tour_swipe_title">Weitere Hinweise ignorieren</string>
     <string name="tour_swipe_text">Wische von rechts nach links, um einen optionalen Hinweis zu ignorieren. Mit Rückgängig stellst du ihn wieder her. Kritische Planfehler bleiben sichtbar.</string>
     <string name="tour_sync_title">Erneut prüfen</string>
-    <string name="tour_sync_text">Nach der Rückkehr wird der betroffene Eintrag automatisch geprüft. Mit dem Synchronisierungssymbol kannst du die Prüfung wiederholen. Eine bestätigte Korrektur erscheint grün. Du kannst diese Tour in der Hilfe erneut starten.</string>
+    <string name="tour_sync_text">Nach der Rückkehr wird der betroffene Eintrag automatisch geprüft. Mit dem Synchronisierungssymbol kannst du die Prüfung manuell wiederholen. Eine bestätigte Korrektur erscheint grün. Du kannst diese Tour in der Hilfe erneut starten.</string>
     <string name="tour_sample">Nur ein Beispiel</string>
     <string name="tour_sample_exercise">Bankdrücken</string>
     <string name="tour_sample_finding">Gewicht fehlt</string>
@@ -362,4 +362,19 @@
     <string name="tour_demo_hold">Gedrückt halten</string>
     <string name="tour_demo_undo">Ignoriert • Rückgängig</string>
     <string name="tour_demo_swipe">Nach links wischen · Beispiel</string>
+    <string name="reopen_set">Satz wieder öffnen</string>
+    <string name="rest_ask">Möchtest du einen Pausentimer verwenden?</string>
+    <string name="rest_enable">Ja</string>
+    <string name="rest_disable">Nein</string>
+    <string name="rest_hide">Pausentimer für dieses Training ausblenden</string>
+    <string name="rest_hidden">Pausentimer für dieses Training ausgeblendet</string>
+    <string name="rest_disable_permanent">Dauerhaft deaktivieren</string>
+    <string name="browser_internal">In-App-Browser für Übungslinks</string>
+    <string name="browser_external_default">Aus: externer Standardbrowser</string>
+    <string name="exercise_history">Übungshistorie</string>
+    <string name="note_history">Notizhistorie</string>
+    <string name="no_note_history">Keine älteren lokalen Notizen vorhanden.</string>
+    <string name="feedback_review_prompt">Überprüfe oder ergänze das Feedback zur abgeschlossenen Übung.</string>
+    <string name="feedback_later">Später Feedback geben</string>
+    <string name="feedback_decline">Kein Feedback geben</string>
 </resources>

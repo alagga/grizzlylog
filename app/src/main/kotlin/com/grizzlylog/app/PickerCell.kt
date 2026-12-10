@@ -33,7 +33,7 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
     Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
         Text(label,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
         OutlinedCard(onClick={open=true},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=46.dp),
-            colors=CardDefaults.outlinedCardColors(containerColor=colors.surface)) {
+            colors=CardDefaults.outlinedCardColors(containerColor=colors.surface,disabledContainerColor=colors.surfaceVariant,disabledContentColor=colors.onSurfaceVariant.copy(alpha=.65f))) {
             Box(Modifier.fillMaxWidth().heightIn(min=46.dp),contentAlignment=Alignment.Center) {
                 Text(value.ifBlank { "—" },style=MaterialTheme.typography.titleMedium,color=if(value.isBlank()) colors.onSurfaceVariant else colors.onSurface)
             }
