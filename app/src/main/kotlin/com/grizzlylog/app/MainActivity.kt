@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
         if(busy || saving || workoutOpen || sessions.any { it.timing.running } ||
             sheetId!=req.sheet || chosen!=req.tab || SpreadsheetLink.parse(copyLink)!=req.sheet ||
             sessions.none { it.id==req.sessionId && it.fingerprint==req.candidate.fingerprint &&
-                req.actuals.all { (key,a)->it.sets[key]?.actual==a } }) return
+                req.actuals.all { (key,a)->key !in it.reopenedKeys && it.sets[key]?.actual==a } && req.checked.all { key->key in it.checkedItems && key !in it.reopenedKeys && key !in it.sets } }) return
         if(!online()) { toast(R.string.offline_sync);return }
         pendingWrite=req;busy=true
         diagnostics.event("write_test_requested")
@@ -853,7 +853,8 @@ class MainActivity : ComponentActivity() {
                             else e.sets.mapNotNull { s->
                                 val previous=old.sets.getOrNull(s.index-1) ?: return@mapNotNull null
                                 val key=WorkoutChecklist.key(old,previous)
-                                oldSession.sets[key]?.takeIf { key !in oldSession.reopenedKeys && ExerciseNames.sameExercise(it.name,e.name) && it.number==s.index }?.let { WorkoutChecklist.key(e,s) to it.actual }
+                                if(key in oldSession.reopenedKeys) WorkoutChecklist.key(e,s) to null
+                                else oldSession.sets[key]?.takeIf { ExerciseNames.sameExercise(it.name,e.name) && it.number==s.index && it.total==old.sets.size }?.let { WorkoutChecklist.key(e,s) to it.actual }
                             }
                         }.toMap()
                     }
@@ -931,8 +932,9 @@ class MainActivity : ComponentActivity() {
                                     val key=WorkoutChecklist.key(e,s)
                                     session.sets[key]?.takeIf { key !in session.reopenedKeys && it.name==e.name && it.number==s.index && it.total==e.sets.size }?.let { key to it.actual }
                                 } }.toMap()
-                                SheetWritePreview.candidates(item.plan,actuals,data.grid).map { c->
-                                    TestWriteRequest(sid,tab,c,session.id,actuals,item.plan.day.title,item.plan.week.label)
+                                val checks=session.checkedItems-session.reopenedKeys-session.sets.keys
+                                SheetWritePreview.candidates(item.plan,actuals,data.grid,checks).map { c->
+                                    TestWriteRequest(sid,tab,c,session.id,actuals,item.plan.day.title,item.plan.week.label,checks)
                                 }
                             }
                         }
@@ -1004,7 +1006,7 @@ class MainActivity : ComponentActivity() {
                         screen==1 && workoutOpen && plan!=null && active!=null && data!=null -> WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },{ s,done->saveTimingSession(s,done) },
                             ::openExerciseLink,
                             ::selectVideo,{ screen=2;workoutOpen=false },::copyText,{ event->diagnostics.event(event) },{changeWorkoutPause(active)},
-                            {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp),restEnabled,restAsked,::setRestPreference,workoutHistory,workoutNotes,priorActuals)
+                            {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp),restEnabled,restAsked,::setRestPreference,workoutHistory,workoutNotes,priorActuals,chosen?.id)
                         screen==1 -> TrainingWeekScreen(chosen?.name.orEmpty(),groups,trainingColumn,weekItems,running,saving||busy,
                             {col->trainingWeek=col},
                             {item->detailContext=item.context;workoutOpen=false},

@@ -8,7 +8,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 data class TestWriteRequest(val sheet:String,val tab:SheetTab,val candidate:ActualWriteCandidate,
-    val sessionId:String,val actuals:Map<String,Actual>,val day:String,val week:String)
+    val sessionId:String,val actuals:Map<String,Actual>,val day:String,val week:String,val checked:Set<String> = emptySet())
 enum class TestWriteResult { VERIFIED, CONFLICT, FAILED, UNCONFIRMED }
 
 /** Explicit user-triggered, one-cell, empty-only write test. No outbox, retries, or arbitrary write API. */
@@ -94,7 +94,7 @@ class SheetWriteTest(private val token:String) {
         val day=GridDiscovery.discover(data.grid).days.singleOrNull { it.headerRow==c.dayRow } ?: return false
         val week=day.weeks.singleOrNull { it.startColumn==c.weekColumn } ?: return false
         val plan=PlanParser.day(data.grid,day,week,data.redCells)
-        return plan.fingerprint==c.fingerprint && SheetWritePreview.candidates(plan,req.actuals,data.grid).count { it==c }==1
+        return plan.fingerprint==c.fingerprint && SheetWritePreview.candidates(plan,req.actuals,data.grid,req.checked).count { it==c }==1
     }
     fun execute(req:TestWriteRequest):TestWriteResult {
         var sent=false

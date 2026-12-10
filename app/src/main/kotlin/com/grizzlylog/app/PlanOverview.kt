@@ -128,7 +128,10 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Text(e.label.title,style=MaterialTheme.typography.titleMedium)
                         if(e.label.detail.isNotBlank()) Text(e.label.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                        if(e.warmup) Text(stringResource(R.string.warmup))
+                        if(e.warmup) Row(verticalAlignment=Alignment.CenterVertically) {
+                            Text(stringResource(R.string.warmup),modifier=Modifier.weight(1f))
+                            if(item.session?.setComplete(WorkoutChecklist.key(e),e.completionMarker)==true || (item.session==null && e.completionMarker)) Icon(painterResource(R.drawable.ic_done),stringResource(R.string.source_done_marker),tint=weekStatusColor(WeekStatus.COMPLETE))
+                        }
                         else if(e.count>0) Text(stringResource(R.string.set_count,e.count),style=MaterialTheme.typography.labelMedium)
                         if(e.prescriptionText.isNotBlank()) Text(stringResource(R.string.source_prescription,e.prescriptionText),style=MaterialTheme.typography.bodyMedium)
                         for(s in e.sets) {
@@ -143,7 +146,7 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                             val actual=if(reopened) null else item.session?.sets?.get(key)?.actual ?: s.actual
                             val measured=if(reopened) "" else actual?.let { a->
                                 "${a.reps} × ${a.kg.stripTrailingZeros().toPlainString()} kg @ ${a.rpe?.stripTrailingZeros()?.toPlainString() ?: "—"}"
-                            } ?: s.measurement?.display().orEmpty()
+                            } ?: s.measurement?.display() ?: if(item.session?.checked(key)==true) CompletionMarkers.CHECK else ""
                             if(measured.isNotBlank()) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Spacer(Modifier.weight(1f))
                                 Text(measured,style=MaterialTheme.typography.bodySmall,modifier=Modifier.weight(2f),color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -154,7 +157,7 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                         (listOf(e.notes)+e.sets.map { it.notes }).filter { it.isNotBlank() }.distinct().forEach { Text(it,style=MaterialTheme.typography.bodySmall) }
                         val shared=e.sharedWeight
                         if(shared!=null) Text(stringResource(R.string.source_shared_weight,e.raw),style=MaterialTheme.typography.bodySmall)
-                        else if(e.completionMarker) Text(stringResource(R.string.source_done_marker),style=MaterialTheme.typography.bodySmall)
+                        else if(e.warmup && e.completionMarker) Unit
                         // Unrecognized raw entries remain in Import review.
                     }
                 }

@@ -13,8 +13,8 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
         val evidence=exercises.flatMap { e->e.sets.mapNotNull { it.measurement } }
         Audit(exercises.count { it.countMismatch },unparsedCount(),
             discovery.warnings.size+discovery.days.sumOf { d->d.weeks.count { it.publication==Publication.NEEDS_REVIEW } },
-            evidence.count { it.weightText.isBlank() && (it.reps!=null || it.rpe!=null || it.rpeRange!=null) },
-            evidence.count { it.fractional },evidence.count { it.actual==null },evidence.count { it.rpeRange!=null || it.rpeSides!=null },
+            evidence.count { !it.completionMarker && it.weightText.isBlank() && (it.reps!=null || it.rpe!=null || it.rpeRange!=null) },
+            evidence.count { it.fractional },evidence.count { it.actual==null && (!it.completionMarker || it.hasKnownValues) },evidence.count { it.rpeRange!=null || it.rpeSides!=null },
             exercises.count { it.prescriptionText.isNotBlank() },
             plans.sumOf { p->p.week.visibleExerciseRows.count { row->p.exercises.none { it.row==row } } },
             evidence.count { it.actual!=null },evidence.count { it.durationLoad },
@@ -37,7 +37,7 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
         }
     }
     fun unparsedCount():Int = days.sumOf { (_,p)->p.exercises.sumOf { e->
-        (if(e.raw.isNotBlank() && !PlanParser.sharedWeightOnly(e)) 1 else 0)+e.sets.count { it.rawActual.isNotBlank() && it.actual==null }
+        (if(e.raw.isNotBlank() && !PlanParser.sharedWeightOnly(e) && !e.completionMarker) 1 else 0)+e.sets.count { it.rawActual.isNotBlank() && it.actual==null && it.measurement?.completionMarker!=true }
     } }
     fun log(diagnostics:Diagnostics,ordinal:Int?=null) {
         fun count(code:String,n:Int) { if(ordinal==null) diagnostics.event(code,n) else diagnostics.event("archive_"+code,n,ordinal) }

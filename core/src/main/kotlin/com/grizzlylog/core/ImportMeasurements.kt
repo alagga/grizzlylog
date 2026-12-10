@@ -17,15 +17,17 @@ data class ImportedMeasurement(
     }
     val hasKnownValues:Boolean get()=reps!=null || kg!=null || rpe!=null || rpeRange!=null || rpeSides!=null
     val recordEligible:Boolean get()=actual?.let { it.reps>0 }==true && annotation.isBlank()
-    val completionMarker:Boolean get()=repsText.isBlank() && rpeText.isBlank() && weightText.trim().lowercase(java.util.Locale.ROOT) in setOf("done","erledigt")
+    val completionMarker:Boolean get()=(!repsDate && CompletionMarkers.isMarker(repsText)) || (!weightDate && CompletionMarkers.isMarker(weightText)) || (!rpeDate && CompletionMarkers.isMarker(rpeText)) || (!repsDate && !weightDate && !rpeDate && CompletionMarkers.isMarker(raw))
     val fractional:Boolean get()=reps?.stripTrailingZeros()?.scale()?.let { it>0 }==true
-    val recognizedNotation:Boolean get()=hasKnownValues || listOf(repsText,weightText,rpeText).any { it.contains('?') } || raw.trim()=="?"
+    val recognizedNotation:Boolean get()=completionMarker || hasKnownValues || listOf(repsText,weightText,rpeText).any { it.contains('?') } || raw.trim()=="?"
     val isStrict:Boolean get()=actual!=null && annotation.isBlank() && rpeSides==null && (rpe!=null || rpeText=="?")
     fun display():String {
-        if(completionMarker) return weightText
+        if(completionMarker && !hasKnownValues) return "✓"
         if(durationLoad) return weightText.ifBlank { "?" }+" kg"+(if(rpeText.isNotBlank()) " @ "+rpeText else "")
         if(repsText.isBlank() && weightText.isBlank() && rpeText.isBlank()) return raw
-        val values=repsText.ifBlank { "?" }+" × "+weightText.ifBlank { "?" }+" @ "+rpeText.ifBlank { "?" }
+        val values=repsText.takeUnless(CompletionMarkers::isMarker).orEmpty().ifBlank { "?" }+" × "+weightText.takeUnless(CompletionMarkers::isMarker).orEmpty().ifBlank { "?" }+" @ "+rpeText.takeUnless(CompletionMarkers::isMarker).orEmpty().ifBlank { "?" }
+        if(completionMarker) return values+" · ✓"
+
         return if(annotation.isBlank()) values else values+" "+annotation
     }
 }
@@ -99,6 +101,8 @@ object ImportMeasurements {
     fun individual(raw:String,prescribed:Int?):ImportedMeasurement? {
         val t=raw.trim().replace(Regex("(?<=\\d)\\s+\\?$"),"?")
         if(!meaningful(t)) return null
+        if(CompletionMarkers.isMarker(t)) return measured(t,"",t,"")
+        CompletionMarkers.compact(t)?.let { fields->return measured(t,fields.first,fields.second,fields.third) }
         explicit.matchEntire(t)?.let { m->return measured(raw.trim(),m.groupValues[1],m.groupValues[2],m.groupValues[3]) }
         individual.matchEntire(t)?.let { m->
             return measured(raw.trim(),prescribed?.toString().orEmpty(),m.groupValues[1],m.groupValues[2],inferred=prescribed!=null)
@@ -124,6 +128,8 @@ object ImportMeasurements {
             while(i<input.length && input[i].isWhitespace()) i++
             if(i==input.length) break
             val start=i
+            val marker=CompletionMarkers.token.matchAt(input,i)
+            if(marker!=null) { out.add(Part(marker.value,marker.value));i=marker.range.last+1;continue }
             val m=token.matchAt(input,i)
             if(m==null) {
                 val u=unknownToken.matchAt(input,i) ?: return null
@@ -137,7 +143,7 @@ object ImportMeasurements {
                 var comment=note?.value?.trim().orEmpty()
                 val tail=input.substring(i).trim()
                 // A clearly delimited terminal annotation is not an extra set.
-                if(tail.startsWith("- ") && '@' !in tail && ';' !in tail) {
+                if(tail.startsWith("- ") && '@' !in tail && ';' !in tail && CompletionMarkers.CHECK !in tail && tail.split(Regex("\\s+")).none(CompletionMarkers::isMarker)) {
                     comment=listOf(comment,tail).filter { it.isNotBlank() }.joinToString(" ")
                     i=input.length
                 }
@@ -155,7 +161,9 @@ object ImportMeasurements {
         }
         if(parts.size !in 1..count) return null
         return parts.map { part->
-            if(part.isBlank()) return@map null
+            if(part.isBlank() || CompletionMarkers.isGap(part)) return@map null
+            if(CompletionMarkers.isMarker(part)) return@map measured(part,"",part,"").copy(durationLoad=true)
+            CompletionMarkers.compact(part)?.let { fields->return@map measured(part,fields.first,fields.second,fields.third).copy(durationLoad=true) }
             val n=PlanParser.decimal(part)
             if(n!=null) measured(part,"",part,"").copy(durationLoad=true)
             else {
@@ -177,6 +185,9 @@ object ImportMeasurements {
             val e=explicit.matchEntire(p.body)
             val s=short.matchEntire(p.body)
             when {
+                CompletionMarkers.isMarker(p.body) -> { context="";measured(p.raw,"",p.body,"") }
+                CompletionMarkers.isGap(p.body) -> { context="";null }
+                CompletionMarkers.compact(p.body)!=null -> { context="";val (r,k,rpe)=requireNotNull(CompletionMarkers.compact(p.body));measured(p.raw,r,k,rpe,note=p.note) }
                 e!=null && scalar==null -> {
                     context=e.groupValues[2].takeIf { performedWeight(it)!=null }.orEmpty()
                     measured(p.raw,e.groupValues[1],e.groupValues[2],e.groupValues[3],note=p.note)

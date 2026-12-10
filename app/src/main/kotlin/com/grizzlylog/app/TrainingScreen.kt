@@ -69,25 +69,26 @@ private fun NumericCell(value:String,onChange:(String)->Unit,label:String,target
 private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSession,saving:Boolean,
                       onSave:(LocalSession,(Boolean)->Unit)->Unit,onRest:()->Unit,
                       onVideo:(LocalSession,LocalSet)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
-                      onEvent:(String)->Unit,priorActual:Actual?=null) {
+                      onEvent:(String)->Unit,priorActual:Actual?=null,priorSuppressed:Boolean=false) {
     val k=setKey(e,s)
     val local=session.sets[k]
     val initial=local?.actual ?: s.actual
     val suggested=plan.suggestedWeight(e,s)
-    val initialReps=initial?.reps?.toString() ?: s.target.reps?.toString().orEmpty()
+    val sourceMarker=s.measurement?.takeIf { it.completionMarker }
+    val initialReps=if(sourceMarker!=null && local==null) decimalText(sourceMarker.reps) else initial?.reps?.toString() ?: s.target.reps?.toString().orEmpty()
     val shared=WorkoutChecklist.suggestedSharedWeight(e,s)
-    val initialKg=decimalText(initial?.kg ?: s.target.kg ?: suggested).ifBlank { shared.orEmpty() }
-    val initialRpe=decimalText(TrainingInputs.defaultRpe(initial,s.target))
+    val initialKg=if(sourceMarker!=null && local==null) decimalText(sourceMarker.kg) else decimalText(initial?.kg ?: s.target.kg ?: suggested).ifBlank { shared.orEmpty() }
+    val initialRpe=if(sourceMarker!=null && local==null) decimalText(sourceMarker.rpe) else decimalText(TrainingInputs.defaultRpe(initial,s.target))
     var reps by rememberSaveable(session.id,k,initialReps) { mutableStateOf(initialReps) }
     var kg by rememberSaveable(session.id,k,initialKg) { mutableStateOf(initialKg) }
     var rpe by rememberSaveable(session.id,k,initialRpe) { mutableStateOf(initialRpe) }
     val candidate=TrainingInputs.actual(reps,kg,rpe)
-    val checked=session.setComplete(k,s.actual!=null)
-    val canCheckEmpty=initial==null && kg.isBlank() && (reps.isBlank() || reps==initialReps) && (rpe.isBlank() || rpe==initialRpe)
+    val checked=session.setComplete(k,s.completed)
+    val canCheckEmpty=initial==null && ((kg.isBlank() && (reps.isBlank() || reps==initialReps) && (rpe.isBlank() || rpe==initialRpe)) || (sourceMarker!=null && kg==initialKg && reps==initialReps && rpe==initialRpe))
     val green=weekStatusColor(WeekStatus.COMPLETE)
-    val old=plan.prior(e)?.takeIf { ExerciseNames.sameExercise(it.name,e.name) }
+    val old=plan.prior(e)?.takeIf { ExerciseNames.sameExercise(it.name,e.name) && it.layout==e.layout && !it.countMismatch && !e.countMismatch && plan.exercises.count { x->ExerciseNames.sameExercise(x.name,e.name) }==1 && plan.previous.count { x->ExerciseNames.sameExercise(x.name,e.name) }==1 }
     val prev=old?.sets?.getOrNull(s.index-1)
-    val before=(priorActual ?: prev?.actual)?.let { "${it.reps} × ${decimalText(it.kg)} kg @ ${decimalText(it.rpe).ifBlank { "—" }}" } ?: prev?.measurement?.display().orEmpty()
+    val before=if(priorSuppressed) "" else (priorActual ?: prev?.actual)?.let { "${it.reps} × ${decimalText(it.kg)} kg @ ${decimalText(it.rpe).ifBlank { "—" }}" } ?: prev?.measurement?.takeIf { it.hasKnownValues }?.display().orEmpty()
     HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.set_number,s.index),style=MaterialTheme.typography.titleSmall,modifier=Modifier.weight(1f))
@@ -99,7 +100,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
         val editable=!saving && !checked
-        val emptyChecked=checked && initial==null && session.checked(k)
+        val emptyChecked=checked && initial==null && sourceMarker==null && session.checked(k)
         NumericCell(if(emptyChecked) "" else kg,{kg=it},"kg",s.kg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f))
         PickerCell(if(emptyChecked) "" else reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(reps),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true)
         PickerCell(if(emptyChecked) "" else rpe,{rpe=it},"RPE",s.rpe,TrainingInputs.rpeChoices,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true)
@@ -134,7 +135,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                   onSave:(LocalSession)->Unit,onSaveResult:(LocalSession,(Boolean)->Unit)->Unit,onFinishResult:(LocalSession,(Boolean)->Unit)->Unit,onLink:(String)->Unit,
                   onVideo:(LocalSession,LocalSet)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
                   onEvent:(String)->Unit,onPauseToggle:()->Unit,onFinished:()->Unit,modifier:Modifier=Modifier,
-                  restEnabled:Boolean=true,restAsked:Boolean=true,onRestPreference:(Boolean)->Unit={},history:List<HistoryEntry> = emptyList(),noteHistory:List<WorkoutNoteHistory> = emptyList(),priorActuals:Map<String,Actual> = emptyMap()) {
+                  restEnabled:Boolean=true,restAsked:Boolean=true,onRestPreference:(Boolean)->Unit={},history:List<HistoryEntry> = emptyList(),noteHistory:List<WorkoutNoteHistory> = emptyList(),priorActuals:Map<String,Actual?> = emptyMap(),tabId:Int?=null) {
     var feedback by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var personal by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var finish by rememberSaveable(session.id) { mutableStateOf(false) }
@@ -144,7 +145,8 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     var timerMenu by remember { mutableStateOf(false) }
     var hideMessage by rememberSaveable(session.id) { mutableStateOf(false) }
     var askTimer by rememberSaveable(session.id) { mutableStateOf(!restAsked) }
-    var historyName by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
+    var historyRow by rememberSaveable(session.id) { mutableStateOf<Int?>(null) }
+    var entireHistory by rememberSaveable(session.id) { mutableStateOf(false) }
     var noteHistoryName by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var feedbackReview by rememberSaveable(session.id) { mutableStateOf(false) }
     var prompted by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
@@ -241,7 +243,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                 val sourceNotes=(e.sheetNotes()+if(old!=null&&!different) old.sheetNotes() else emptyList()).filter { it.isNotBlank() }.distinct()
                 val note=PersonalNote.merged(persistentNotes[exerciseKey],sourceNotes).first
                 val urls=links.filterKeys { (r,col)-> (r==e.row || e.sets.any { it.row==r }) && (col<3 || col==plan.week.startColumn+5) }.values.flatten().distinct()
-                val done=if(e.warmup) session.checked(WorkoutChecklist.key(e)) else e.sets.isNotEmpty() && e.sets.all { s->session.setComplete(setKey(e,s),s.actual!=null) }
+                val done=if(e.warmup) session.setComplete(WorkoutChecklist.key(e),e.completionMarker) else e.sets.isNotEmpty() && e.sets.all { s->session.setComplete(setKey(e,s),s.completed) }
                 OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,if(done) weekStatusColor(WeekStatus.COMPLETE).copy(alpha=.55f) else MaterialTheme.colorScheme.outlineVariant),
                     colors=CardDefaults.outlinedCardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -253,7 +255,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                                     Text(if(e.warmup) stringResource(R.string.warmup) else stringResource(R.string.set_count,e.count),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if(done) Icon(painterResource(R.drawable.ic_done),stringResource(R.string.finished_local),tint=weekStatusColor(WeekStatus.COMPLETE))
-                                IconButton(onClick={historyName=e.name}) { Icon(painterResource(R.drawable.ic_nav_history),stringResource(R.string.exercise_history)) }
+                                IconButton(onClick={entireHistory=false;historyRow=e.row}) { Icon(painterResource(R.drawable.ic_nav_history),stringResource(R.string.exercise_history)) }
                                 if(!e.warmup) IconButton(onClick={feedbackReview=done && e.sets.any { it.film };feedback=e.name},enabled=!saving) {
                                     val status=session.feedbackReviews[e.name]
                                     val pending=done && e.sets.any { it.film } && status !in setOf("confirmed","declined")
@@ -312,7 +314,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                         }
                         for(s in e.sets) key(session.id,e.row,s.index) {
                             SetEditor(plan,e,s,session,saving,onSaveResult,
-                                {if(restEnabled && !restHidden) { deadline=SystemClock.elapsedRealtime()+duration*1000L;onEvent("timer_started") }},onVideo,onShare,onCopy,onEvent,priorActuals[setKey(e,s)])
+                                {if(restEnabled && !restHidden) { deadline=SystemClock.elapsedRealtime()+duration*1000L;onEvent("timer_started") }},onVideo,onShare,onCopy,onEvent,priorActuals[setKey(e,s)],setKey(e,s) in priorActuals && priorActuals[setKey(e,s)]==null)
                         }
                         }
                     }
@@ -341,16 +343,36 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
             }) { Text(stringResource(R.string.save_local)) }},
             dismissButton={TextButton(onClick={personal=null}) { Text(stringResource(android.R.string.cancel)) }})
     }
-    historyName?.let { name ->
-        val rows=remember(name,history,session.block,session.week) { history.filter { ExerciseNames.sameExercise(it.name,name) && earlierWorkout(it.block,it.week,session.block,session.week) }
-            .sortedWith(compareByDescending<HistoryEntry> { PlanSelection.number(it.block) ?: -1 }.thenByDescending { Regex("[0-9]+").find(it.week)?.value?.toIntOrNull() ?: -1 }) }
-        ModalBottomSheet(onDismissRequest={historyName=null}) {
-            Text(stringResource(R.string.exercise_history)+" · "+name,style=MaterialTheme.typography.titleLarge,modifier=Modifier.padding(16.dp))
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                if(rows.isEmpty()) item { Text(stringResource(R.string.no_local_workouts)) }
-                items(rows,key={it.id}) { entry->
-                    Text(entry.block+" · "+entry.week+" · "+entry.day,style=MaterialTheme.typography.labelMedium)
-                    Text(stringResource(R.string.set_number,entry.index)+": "+(entry.actual?.display() ?: entry.measurement?.display().orEmpty()))
+    historyRow?.let { row ->
+        val exercise=plan.exercises.singleOrNull { it.row==row }
+        if(exercise!=null) {
+            val current=HistoryPosition(session.block,session.week,session.day,session.dayNumber,plan.day.headerRow,exercise.row,
+                plan.exercises.count { ExerciseNames.sameExercise(it.name,exercise.name) }==1,tabId,plan.week.startColumn,plan.day.weeks.count { it.number==plan.week.number }==1)
+            val groups=remember(current,history,entireHistory) {
+                history.filter { ExerciseNames.sameExercise(it.name,exercise.name) && ExerciseHistoryScope.includes(it.position,current,entireHistory) }
+                    .sortedWith(compareByDescending<HistoryEntry> { PlanSelection.number(it.block) ?: -1 }
+                        .thenByDescending { ExerciseHistoryScope.weekNumber(it.week) ?: -1 }.thenByDescending { it.position.dayNumber ?: -1 }
+                        .thenByDescending { it.date ?: 0L }.thenBy { it.index })
+                    .groupBy { it.occurrenceId }.entries.toList()
+            }
+            ModalBottomSheet(onDismissRequest={historyRow=null}) {
+                Text(stringResource(R.string.exercise_history)+" · "+exercise.label.title,style=MaterialTheme.typography.titleLarge,modifier=Modifier.padding(16.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!entireHistory,{entireHistory=false},{Text(stringResource(R.string.history_current_block))})
+                    FilterChip(entireHistory,{entireHistory=true},{Text(stringResource(R.string.history_entire))})
+                }
+                Text(stringResource(if(entireHistory) R.string.history_entire_info else R.string.history_current_block_info),style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(horizontal=16.dp))
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    if(groups.isEmpty()) item { Text(stringResource(R.string.no_local_workouts)) }
+                    items(groups,key={it.key}) { group->
+                        val first=group.value.first()
+                        Text(first.block+" · "+first.week+" · "+first.day,style=MaterialTheme.typography.labelMedium)
+                        for(entry in group.value.sortedBy { it.index }) {
+                            val value=entry.actual?.let { "${it.reps} × ${decimalText(it.kg)} kg @ ${decimalText(it.rpe).ifBlank { "—" }}" } ?: entry.measurement?.display().orEmpty()
+                            Text(stringResource(R.string.set_number,entry.index)+": "+value,style=MaterialTheme.typography.bodyMedium)
+                        }
+                        HorizontalDivider(Modifier.padding(top=6.dp))
+                    }
                 }
             }
         }

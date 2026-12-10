@@ -196,7 +196,7 @@
     <string name="shared_weight_hint">Gemeinsames Tabellengewicht: %1$s kg (Vorschlag)</string>
     <string name="help_title">Hilfe</string>
     <string name="help_plan">Wähle einen Block und eine Woche. Der Plan wird beim Öffnen und während der Nutzung automatisch aktualisiert. Ziehe die Übersicht nach unten oder wähle Jetzt aktualisieren im Menü.</string>
-    <string name="help_training">Starte einen importierten Tag. Mit dem Haken bestätigst du einen Satz oder öffnest ihn zur Bearbeitung. Ein Satz ohne Messwerte zählt nur als Checkliste. Vorwochenwerte stehen unter dem Satz; das Historien-Symbol öffnet ältere Werte. Notizen sind lokal editierbar. Der Pausentimer lässt sich seitlich ausblenden oder in Einstellungen deaktivieren. Beende mit Session-RPE.</string>
+    <string name="help_training">Starte einen importierten Tag. Mit dem Haken bestätigst du einen Satz oder öffnest ihn zur Bearbeitung. Ein Haken ohne Messwerte zählt nur als Abschluss. Vorwochenwerte beziehen sich auf dieselbe Übung am selben Tag; im Verlauf kannst du zu Gesamte Historie wechseln. Notizen sind lokal editierbar. Der Pausentimer lässt sich seitlich ausblenden oder in Einstellungen deaktivieren. Beende mit Session-RPE.</string>
     <string name="help_feedback">Übungsfeedback kannst du nach der letzten Bestätigung prüfen, später ergänzen oder bewusst auslassen. Videos bleiben unabhängig erforderlich. Teile Nachrichten einzeln und bestätige den Versand.</string>
     <string name="help_history">Durchsuche aufgezeichnete Sätze nach Übung oder Training.</string>
     <string name="refresh_plan">Jetzt aktualisieren</string>
@@ -382,4 +382,8 @@
     <string name="feedback_status_pending">Übungsfeedback noch zu bestätigen</string>
     <string name="feedback_status_draft">Übungsfeedback-Entwurf</string>
     <string name="help_settings">Der Pausentimer startet nach dem Bestätigen eines Satzes und kann für ein Training weggewischt oder hier dauerhaft ausgeschaltet werden. Mit dem In-App-Browser öffnest du Übungslinks als Browser-Tab in der App; ohne diese Einstellung öffnet sich der externe Standardbrowser. Diagnose und Backup enthalten lokale Daten; prüfe Exporte vor dem Teilen.</string>
+    <string name="history_current_block">Dieser Block</string>
+    <string name="history_entire">Gesamte Historie</string>
+    <string name="history_current_block_info">Vorwochen dieser Übung am selben Trainingstag. Mehrdeutige Zuordnungen werden nicht übernommen.</string>
+    <string name="history_entire_info">Frühere Einheiten dieser Übungsvariante aus allen verfügbaren Blöcken und Trainingstagen.</string>
 </resources>
