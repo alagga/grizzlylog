@@ -19,6 +19,11 @@ class FeedbackWorkflowTest {
         val legacy=FeedbackWorkflow.queue("Montag",1,listOf(slot),listOf(entry),mapOf("Squat" to "Exercise note"),"",exerciseFeedback=true)
         assertEquals("Squat Satz 1/2 5x150@8: Set note\n\nExercise note",legacy.parts.last().text)
     }
+    @Test fun reopenedSetCannotBeSharedAsConfirmed() {
+        val q=FeedbackWorkflow.queue("Montag",1,listOf(slot),listOf(entry),mapOf("Squat" to "Overall"),"",exerciseFeedback=true,reopened=setOf(slot.key))
+        assertTrue(q.parts.first { it.id=="set:"+slot.key }.missing)
+        assertFalse(q.complete(q.parts.associate { it.id to it.signature }))
+    }
     @Test fun orderCaptionAndReceipts() {
         val q=FeedbackWorkflow.queue("Montag",1,listOf(slot),listOf(entry),mapOf("Squat" to "Exercise note"),"Day note")
         assertEquals(listOf("heading","set:18:1","day"),q.parts.map { it.id })

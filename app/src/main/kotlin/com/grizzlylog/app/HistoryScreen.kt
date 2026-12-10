@@ -39,7 +39,7 @@ fun historyEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<Archive
     } }
     return local+imported
 }
-data class WorkoutNoteHistory(val id:String,val key:String,val block:String,val week:String,val day:String,val text:String,val updated:Long?=null,val revision:Boolean=false)
+data class WorkoutNoteHistory(val id:String,val key:String,val block:String,val week:String,val day:String,val text:String,val updated:Long?=null,val revision:Boolean=false,val sessionId:String?=null)
 fun earlierWorkout(block:String,week:String,currentBlock:String,currentWeek:String):Boolean {
     val b=PlanSelection.number(block) ?: return false
     val current=PlanSelection.number(currentBlock) ?: return false
@@ -52,7 +52,7 @@ fun workoutNoteEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<Arc
     val scope=sheet?.let(PlanParser::digest) ?: return emptyList()
     val local=sessions.filter { it.sheetScope==scope }.flatMap { session->
         session.personalNotes.map { (key,n)->WorkoutNoteHistory(session.id+":"+key,key,session.block,session.week,session.day,n.text,n.updated) }+
-        session.noteRevisions.flatMap { (key,notes)->notes.mapIndexed { i,n->WorkoutNoteHistory(session.id+":"+key+":"+i,key,session.block,session.week,session.day,n.text,n.updated,true) } }
+        session.noteRevisions.flatMap { (key,notes)->notes.mapIndexed { i,n->WorkoutNoteHistory(session.id+":"+key+":"+i,key,session.block,session.week,session.day,n.text,n.updated,true,session.id) } }
     }
     val imported=blocks.flatMap { b->b.projection.days.flatMap { (_,p)->p.exercises.mapNotNull { e->
         val note=(listOf(e.notes)+e.sets.map { it.notes }).filter { it.isNotBlank() }.distinct().joinToString("\n")

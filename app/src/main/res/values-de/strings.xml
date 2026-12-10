@@ -333,7 +333,7 @@
     <string name="review_restored_feedback">Hinweis wiederhergestellt</string>
     <string name="review_undo">Rückgängig</string>
     <string name="help_review_categories">Öffne die Import-Prüfung im Plan oder Verlauf. Rote Filter zeigen Fehler, Gelb zeigt Warnungen, Grau weniger wichtige und ignorierte Hinweise. Wähle einen Block, um die Liste einzugrenzen. Historische Warnungen sind optional; die aktuelle Planzuordnung hat Vorrang.</string>
-    <string name="help_review_actions">Tippe auf eine Karte, um die Zelle in Google Sheets zu öffnen. Halte sie gedrückt, um den Hinweis zu kopieren. Wische von rechts nach links, um einen optionalen Hinweis zu ignorieren. Mit Rückgängig oder erneutem Wischen unter Ignoriert stellst du ihn wieder her. Kritische Planfehler lassen sich nicht ignorieren.</string>
+    <string name="help_review_actions">Tippe auf eine Karte, um die Zelle in Google Sheets zu öffnen. Halte sie gedrückt, um den Hinweis zu kopieren. Wische von rechts nach links, um einen weniger wichtigen Hinweis zu ignorieren. Mit Rückgängig oder erneutem Wischen unter Ignoriert stellst du ihn wieder her. Kritische Planfehler lassen sich nicht ignorieren.</string>
     <string name="help_review_recheck">Kehre nach einer Zellkorrektur zu GrizzlyLog zurück. Der betroffene Bereich wird erneut geprüft. Mit dem Synchronisierungssymbol auf einer Karte prüfst du diesen Hinweis; oben prüfst du den zuletzt relevanten Hinweis oder einen Block. Eine bestätigte Korrektur erscheint kurz grün. Bei fehlgeschlagener Prüfung bleibt der Hinweis erhalten.</string>
     <string name="help_review_support">Wenn eine gültige, wiederkehrende Schreibweise nicht erkannt wird, wende dich mit einem kopierten Hinweis und einem anonymisierten Beispiel an den Entwickler. Du musst dafür nicht deine gesamte Trainingshistorie umschreiben.</string>
     <string name="tour_progress">Schritt %1$d von %2$d</string>
@@ -377,4 +377,9 @@
     <string name="feedback_review_prompt">Überprüfe oder ergänze das Feedback zur abgeschlossenen Übung.</string>
     <string name="feedback_later">Später Feedback geben</string>
     <string name="feedback_decline">Kein Feedback geben</string>
+    <string name="feedback_status_confirmed">Übungsfeedback bestätigt</string>
+    <string name="feedback_status_declined">Bewusst kein Übungsfeedback</string>
+    <string name="feedback_status_pending">Übungsfeedback noch zu bestätigen</string>
+    <string name="feedback_status_draft">Übungsfeedback-Entwurf</string>
+    <string name="help_settings">Der Pausentimer startet nach dem Bestätigen eines Satzes und kann für ein Training weggewischt oder hier dauerhaft ausgeschaltet werden. Mit dem In-App-Browser öffnest du Übungslinks als Browser-Tab in der App; ohne diese Einstellung öffnet sich der externe Standardbrowser. Diagnose und Backup enthalten lokale Daten; prüfe Exporte vor dem Teilen.</string>
 </resources>

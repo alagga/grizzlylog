@@ -333,7 +333,7 @@
     <string name="review_restored_feedback">Finding restored</string>
     <string name="review_undo">Undo</string>
     <string name="help_review_categories">Open Import review from Plan or History. Red filters show errors, yellow shows warnings, and grey shows lower-priority notes and ignored findings. Choose a block to narrow the list. Historical warnings are optional; prioritize plan mapping.</string>
-    <string name="help_review_actions">Tap a card to open its cell in Google Sheets. Long-press to copy the finding. Swipe from right to left to ignore an optional finding; Undo restores it. In Ignored, swipe again to restore. Critical plan findings cannot be ignored.</string>
+    <string name="help_review_actions">Tap a card to open its cell in Google Sheets. Long-press to copy the finding. Swipe from right to left to ignore a lower-priority finding; Undo restores it. In Ignored, swipe again to restore. Critical plan findings cannot be ignored.</string>
     <string name="help_review_recheck">After correcting a cell, return to GrizzlyLog. It checks the affected area again. Use the sync icon on a card to retry that finding, or the top sync icon for the last relevant finding or a block. A confirmed correction is shown briefly in green. If a check fails, the finding remains.</string>
     <string name="help_review_support">If a valid, recurring way of recording sets is not recognized, contact the developer with a copied finding and an anonymized example. You do not need to rewrite your entire training history.</string>
     <string name="tour_progress">Step %1$d of %2$d</string>
@@ -377,4 +377,9 @@
     <string name="feedback_review_prompt">Review or add feedback for the completed exercise.</string>
     <string name="feedback_later">Give feedback later</string>
     <string name="feedback_decline">No feedback</string>
+    <string name="feedback_status_confirmed">Exercise feedback confirmed</string>
+    <string name="feedback_status_declined">Exercise feedback explicitly declined</string>
+    <string name="feedback_status_pending">Exercise feedback pending review</string>
+    <string name="feedback_status_draft">Exercise feedback draft</string>
+    <string name="help_settings">The rest timer starts after confirming a set. Swipe it away for one workout or switch it off here. In-app browser opens exercise links in a browser tab inside the app; otherwise the external default browser opens. Diagnostics and backups contain local data; check exports before sharing.</string>
 </resources>

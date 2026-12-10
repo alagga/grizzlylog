@@ -69,7 +69,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     fun progress():Pair<Int,Int>?=progressKeys?.let { keys->keys.count { setComplete(it) } to keys.size }
     private val feedbackQueue by lazy(LazyThreadSafetyMode.PUBLICATION) { FeedbackWorkflow.queue(day,dayNumber,feedbackSlots,sets.values.map {
         FeedbackEntry(it.key,it.name,it.number,it.total,it.actual,it.note,it.video)
-    },exerciseNotes,notes,exerciseFeedback=true) }
+    },exerciseNotes,notes,exerciseFeedback=true,reopened=reopenedKeys) }
     fun queue()=feedbackQueue
     private val feedbackDone by lazy(LazyThreadSafetyMode.PUBLICATION) { finished && queue().complete(receipts) }
     fun feedbackComplete()=feedbackDone && pendingExerciseFeedback().isEmpty()

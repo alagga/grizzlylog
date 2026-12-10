@@ -23,7 +23,7 @@ object FeedbackWorkflow {
     }
     /** New workflow: film requirements and exercise feedback review are independent.
      * Legacy set notes remain in captions, but new text is never required per set. */
-    private fun exerciseQueue(day:String,dayNumber:Int,slots:List<FeedbackSlot>?,entries:List<FeedbackEntry>,exerciseNotes:Map<String,String>,general:String):FeedbackQueue {
+    private fun exerciseQueue(day:String,dayNumber:Int,slots:List<FeedbackSlot>?,entries:List<FeedbackEntry>,exerciseNotes:Map<String,String>,general:String,reopened:Set<String>):FeedbackQueue {
         val source=slots.orEmpty()
         val byKey=entries.associateBy { it.key }
         val ordered=(source.map { it.key }+entries.map { it.key }).distinct()
@@ -31,7 +31,7 @@ object FeedbackWorkflow {
         val body=mutableListOf<FeedbackPart>()
         for(name in exercises) {
             val es=source.filter { it.exercise==name }
-            fun entry(key:String):FeedbackEntry? = byKey[key]?.takeIf { it.exercise==name } ?: es.firstOrNull { it.key==key }?.let { s->
+            fun entry(key:String):FeedbackEntry? = if(key in reopened) null else byKey[key]?.takeIf { it.exercise==name } ?: es.firstOrNull { it.key==key }?.let { s->
                 s.actual?.let { FeedbackEntry(s.key,s.exercise,s.index,s.total,it) }
             }
             val groups=es.filter { it.grouped && it.film }.map { it.group }.distinct()
@@ -46,7 +46,7 @@ object FeedbackWorkflow {
             for(key in ordered) {
                 val slot=es.firstOrNull { it.key==key }
                 val item=entry(key)
-                if(key in required && item==null) {
+                if((key in required || (key in reopened && byKey[key]?.let { it.exercise==name && (it.note.isNotBlank() || !it.video.isNullOrBlank()) }==true)) && item==null) {
                     body.add(FeedbackPart("set:"+key,name+" · "+(slot?.index ?: 1),missing=true))
                 } else if(item!=null && item in shareable) {
                     val text=if(item.note.isNotBlank()) caption(item,if(key==attach) exNote else "")
@@ -62,8 +62,8 @@ object FeedbackWorkflow {
         val heading=if(day.isNotBlank()) "$day Training:" else "Tag $dayNumber Training:"
         return FeedbackQueue(listOf(FeedbackPart("heading",heading))+body,slots!=null)
     }
-    fun queue(day:String,dayNumber:Int,slots:List<FeedbackSlot>?,entries:List<FeedbackEntry>,exerciseNotes:Map<String,String>,general:String,exerciseFeedback:Boolean=false):FeedbackQueue {
-        if(exerciseFeedback) return exerciseQueue(day,dayNumber,slots,entries,exerciseNotes,general)
+    fun queue(day:String,dayNumber:Int,slots:List<FeedbackSlot>?,entries:List<FeedbackEntry>,exerciseNotes:Map<String,String>,general:String,exerciseFeedback:Boolean=false,reopened:Set<String> = emptySet()):FeedbackQueue {
+        if(exerciseFeedback) return exerciseQueue(day,dayNumber,slots,entries,exerciseNotes,general,reopened)
         val source=slots.orEmpty()
         val byKey=entries.associateBy { it.key }
         val ordered=(source.map { it.key }+entries.map { it.key }).distinct()

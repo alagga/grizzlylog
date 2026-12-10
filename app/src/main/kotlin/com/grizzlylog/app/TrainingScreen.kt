@@ -255,7 +255,29 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                                 if(done) Icon(painterResource(R.drawable.ic_done),stringResource(R.string.finished_local),tint=weekStatusColor(WeekStatus.COMPLETE))
                                 IconButton(onClick={historyName=e.name}) { Icon(painterResource(R.drawable.ic_nav_history),stringResource(R.string.exercise_history)) }
                                 if(!e.warmup) IconButton(onClick={feedbackReview=done && e.sets.any { it.film };feedback=e.name},enabled=!saving) {
-                                    Icon(painterResource(R.drawable.ic_nav_feedback),stringResource(R.string.exercise_feedback),tint=if(session.exerciseNotes[e.name].orEmpty().isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    val status=session.feedbackReviews[e.name]
+                                    val pending=done && e.sets.any { it.film } && status !in setOf("confirmed","declined")
+                                    val hasText=session.exerciseNotes[e.name].orEmpty().isNotBlank()
+                                    val icon=when {
+                                        status=="confirmed" -> R.drawable.ic_feedback_done
+                                        status=="declined" -> R.drawable.ic_feedback_declined
+                                        pending -> R.drawable.ic_feedback_pending
+                                        else -> R.drawable.ic_nav_feedback
+                                    }
+                                    val label=when {
+                                        status=="confirmed" -> R.string.feedback_status_confirmed
+                                        status=="declined" -> R.string.feedback_status_declined
+                                        pending -> R.string.feedback_status_pending
+                                        hasText -> R.string.feedback_status_draft
+                                        else -> R.string.exercise_feedback
+                                    }
+                                    val tint=when {
+                                        status=="confirmed" -> weekStatusColor(WeekStatus.COMPLETE)
+                                        pending -> weekStatusColor(WeekStatus.IN_PROGRESS)
+                                        hasText -> MaterialTheme.colorScheme.primary
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                    Icon(painterResource(icon),stringResource(label),tint=tint)
                                 }
                                 if(urls.isNotEmpty()) {
                                     var linkMenu by remember { mutableStateOf(false) }
@@ -335,7 +357,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     }
     noteHistoryName?.let { name ->
         val key=ExerciseNames.key(name)
-        val rows=noteHistory.filter { it.key==key && (it.revision || earlierWorkout(it.block,it.week,session.block,session.week)) }.sortedWith(compareByDescending<WorkoutNoteHistory> { PlanSelection.number(it.block) ?: -1 }.thenByDescending { Regex("[0-9]+").find(it.week)?.value?.toIntOrNull() ?: -1 }.thenByDescending { it.updated ?: 0L })
+        val rows=noteHistory.filter { it.key==key && ((it.revision && it.sessionId==session.id) || earlierWorkout(it.block,it.week,session.block,session.week)) }.sortedWith(compareByDescending<WorkoutNoteHistory> { PlanSelection.number(it.block) ?: -1 }.thenByDescending { Regex("[0-9]+").find(it.week)?.value?.toIntOrNull() ?: -1 }.thenByDescending { it.updated ?: 0L })
         ModalBottomSheet(onDismissRequest={noteHistoryName=null}) {
             Text(stringResource(R.string.note_history)+" · "+name,style=MaterialTheme.typography.titleLarge,modifier=Modifier.padding(16.dp))
             LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {

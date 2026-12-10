@@ -25,6 +25,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -1091,6 +1092,7 @@ class MainActivity : ComponentActivity() {
         }) { Text(stringResource(R.string.open_link)) }
     }
     @Composable private fun SettingsView(onUp:()->Unit) {
+        var settingsHelp by rememberSaveable { mutableStateOf(false) }
         var capacity by remember { mutableIntStateOf(diagnostics.capacity) }
         var recording by remember { mutableStateOf(diagnostics.recording) }
         var result by remember { mutableStateOf("") }
@@ -1113,14 +1115,15 @@ class MainActivity : ComponentActivity() {
         }
         if(confirm==3) AlertDialog(onDismissRequest={confirm=0},title={Text(stringResource(R.string.new_recording_title))},text={Text(stringResource(R.string.new_recording_warning))},confirmButton={TextButton(onClick={diagnostics.recording(true);recording=true;confirm=0}) {Text(stringResource(R.string.start_recording))}},dismissButton={TextButton(onClick={confirm=0}) {Text(stringResource(android.R.string.cancel))}})
         if(confirm==1||confirm==2) AlertDialog(onDismissRequest={confirm=0},title={Text(stringResource(R.string.root_warning_title))},text={Text(stringResource(R.string.root_warning))},confirmButton={TextButton(onClick={val a=confirm;confirm=0;buffer(a)}){Text(stringResource(android.R.string.ok))}},dismissButton={TextButton(onClick={confirm=0}){Text(stringResource(android.R.string.cancel))}})
+        if(settingsHelp) GrizzlyHelpDialog(overview=when(settingsSection) { SettingsSection.ROOT->R.string.help_settings;SettingsSection.DIAGNOSTICS->R.string.diagnostics_info;SettingsSection.BACKUP->R.string.backup_info;SettingsSection.DEVELOPER->R.string.tour_reset_info },onClose={settingsHelp=false})
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             GrizzlyTopBar(stringResource(when(settingsSection) {
                 SettingsSection.ROOT -> R.string.settings
                 SettingsSection.DIAGNOSTICS -> R.string.diagnostics
                 SettingsSection.BACKUP -> R.string.backup_title
                 SettingsSection.DEVELOPER -> R.string.developer_settings
-            }),onUp=onUp)
-            if(settingsSection==SettingsSection.ROOT) Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            }),onUp=onUp) { IconButton(onClick={settingsHelp=true}) { Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title)) } }
+            if(settingsSection==SettingsSection.ROOT) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     Text(stringResource(R.string.rest_timer),modifier=Modifier.weight(1f));Switch(checked=restEnabled,onCheckedChange=::setRestPreference)
                 }
