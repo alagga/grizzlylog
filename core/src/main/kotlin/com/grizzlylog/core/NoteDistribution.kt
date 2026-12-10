@@ -41,7 +41,8 @@ object NoteWritePreview {
         if(!grid.cell(plan.day.headerRow+1,col).equals("Notizen",true) || col in grid.hiddenColumns) return null
         if(!e.warmup && (e.sets.isEmpty() || e.sets.size!=e.count)) return null
         val rows=(listOf(e.row)+e.sets.map { it.row }).distinct().sorted()
-        if(rows.any { it in grid.hiddenRows || it !in grid.rows.indices || col !in grid.rows[it].indices || (it to col) in grid.dateCells }) return null
+        if(rows.any { it in grid.hiddenRows || it !in grid.rows.indices || (it to col) in grid.dateCells }) return null
+        fun raw(row:Int)=grid.rows[row].getOrNull(col).orEmpty() // sparse trailing blank; raw preflight must still verify
         if(plan.exercises.any { it.row!=e.row && (it.row in rows || it.sets.any { s->s.row in rows }) }) return null
         val cells=mutableListOf<NoteCell>()
         for(row in rows) {
@@ -52,13 +53,13 @@ object NoteWritePreview {
                 if(merge.firstColumn!=col || merge.lastColumn!=col+1 ||
                     (merge.firstRow until merge.lastRow).any { it !in rows }) return null
                 if(row!=merge.firstRow) {
-                    if(grid.rows[row][col].isNotEmpty()) return null
+                    if(raw(row).isNotEmpty()) return null
                     continue
                 }
             }
-            cells.add(NoteCell(row,col,grid.rows[row][col],merge))
+            cells.add(NoteCell(row,col,raw(row),merge))
         }
-        return cells.takeIf { it.isNotEmpty() }?.let { NoteBaseline(plan.fingerprint,e.row,it) }
+        return cells.takeIf { it.isNotEmpty() && it.sumOf { cell->cell.before.length }<=50000 }?.let { NoteBaseline(plan.fingerprint,e.row,it) }
     }
     fun candidate(plan:PlannedDay,key:String,text:String,baseline:NoteBaseline,grid:Grid):NoteWriteCandidate? {
         if(text.length>10000 || baseline.fingerprint!=plan.fingerprint) return null

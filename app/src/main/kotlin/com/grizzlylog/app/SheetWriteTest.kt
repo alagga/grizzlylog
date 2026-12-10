@@ -11,7 +11,7 @@ data class TestWriteRequest(val sheet:String,val tab:SheetTab,val candidate:Actu
     val sessionId:String,val actuals:Map<String,Actual>,val day:String,val week:String,val checked:Set<String> = emptySet(),val note:NoteWriteCandidate?=null)
 enum class TestWriteResult { VERIFIED, CONFLICT, FAILED, UNCONFIRMED }
 
-/** Explicit user-triggered, one-cell, empty-only write test. No outbox, retries, or arbitrary write API. */
+/** Explicit user-triggered copy-only test: empty actual cell or verified exercise note cells. No outbox or retries. */
 class SheetWriteTest(private val token:String) {
     private fun request(url:String,body:JSONObject?=null):JSONObject {
         val conn=URL(url).openConnection() as HttpURLConnection

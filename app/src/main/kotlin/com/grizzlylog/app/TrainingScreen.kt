@@ -368,13 +368,15 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
         val previous=exercise?.let { plan.prior(it) }?.takeIf { ExerciseNames.sameExercise(it.name,name) }
         val source=exercise?.sheetNotes().orEmpty()+previous?.sheetNotes().orEmpty()
         val merged=PersonalNote.merged(persistentNotes[k],source)
+        val currentBaseline=exercise?.let { e->noteGrid?.let { NoteWritePreview.capture(plan,e,it) } }
+        val openedBaseline=remember(session.id,name) { currentBaseline }
         var content by rememberSaveable(name) { mutableStateOf(merged.first) }
         AlertDialog(onDismissRequest={personal=null},title={Text(stringResource(R.string.personal_notes)+" · "+name)},
             text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.personal_note_info),style=MaterialTheme.typography.bodySmall)
                 OutlinedTextField(content,{content=it.take(10000)},modifier=Modifier.fillMaxWidth(),minLines=4)
             }},confirmButton={TextButton(enabled=!saving,onClick={
-                val baseline=exercise?.let { e->noteGrid?.let { NoteWritePreview.capture(plan,e,it) } }
+                val baseline=openedBaseline?.takeIf { it==currentBaseline }
                 onSaveResult(session.saveNote(k,PersonalNote(content,System.currentTimeMillis(),merged.second,baseline))) { if(it){personal=null;onEvent("personal_note_saved")} }
             }) { Text(stringResource(R.string.save_local)) }},
             dismissButton={TextButton(onClick={personal=null}) { Text(stringResource(android.R.string.cancel)) }})

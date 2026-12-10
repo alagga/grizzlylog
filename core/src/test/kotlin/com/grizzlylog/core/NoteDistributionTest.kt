@@ -32,6 +32,8 @@ class NoteDistributionTest {
         assertNull(NoteWritePreview.candidate(plan,key,c.text,baseline,grid.copy(rows=rows.map { it.toList() })))
         assertNull(NoteWritePreview.capture(plan,e,grid.copy(hiddenRows=setOf(3))))
         assertNull(NoteWritePreview.capture(plan,e,grid.copy(merges=grid.merges+MergeRegion(2,5,8,9))))
+        val sparse=grid.copy(rows=grid.rows.mapIndexed { i,r->if(i==3) r.take(8) else r })
+        assertEquals("",NoteWritePreview.capture(plan,e,sparse)?.cells?.last()?.before)
         val mergedRows=grid.rows.map { it.toMutableList() };mergedRows[3][8]=""
         val merged=grid.copy(rows=mergedRows,merges=grid.merges+MergeRegion(2,4,8,9))
         val anchor=NoteWritePreview.capture(plan,e,merged)!!

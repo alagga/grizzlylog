@@ -39,7 +39,7 @@ data class PersonalNote(val text:String,val updated:Long,val sources:Set<String>
                     val merge=c.optJSONArray("merge")?.let { m->require(m.length()==4);MergeRegion(m.getInt(0),m.getInt(1),m.getInt(2),m.getInt(3)) }
                     NoteCell(row,col,before,merge)
                 }
-                require(cells.map { it.row to it.column }.distinct().size==cells.size)
+                require(cells.map { it.row to it.column }.distinct().size==cells.size && cells.sumOf { it.before.length }<=50000)
                 NoteBaseline(fp,er,cells)
             }
             return PersonalNote(o.getString("text"),o.getLong("updated"),keys,baseline).also { require(it.text.length<=10000 && it.updated>=0) }
