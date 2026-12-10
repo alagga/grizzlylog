@@ -46,3 +46,5 @@ Build 37: clarify import source and severity (other notes, e.g. accessory recogn
 Build 38: training Help covers independent completion markers and context-specific prior week, plus Entire history toggle. History bottom sheet explains both filters. Existing write-test copy consent remains required; no background writes. Device acceptance pending.
 
 Build 39: localized training help explains shared column labels and per-set target/previous lines, consent-before-timer, and note edit dialog points to explicit copy write test. Write test explains one empty actual cell versus a previewed note replacement/clear and copy consent/readback; no automatic writes. Device verification and comprehensive destination registry remain pending.
+
+Build 40: localized training help describes small target captions within the field, prior-week below set, picker tap/current selection/clear, explicit set confirm. No new tours. Verify on device.
