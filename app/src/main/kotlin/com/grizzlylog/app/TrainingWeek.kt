@@ -26,8 +26,8 @@ data class TrainingDayItem(val plan:PlannedDay,val context:String,val dayNumber:
     val total:Int=WorkoutChecklist.total(plan)
     val recorded:Int=WorkoutChecklist.done(plan,session?.sets?.keys.orEmpty(),session?.checkedItems.orEmpty(),session?.reopenedKeys.orEmpty())
     val complete:Boolean=session?.finished==true
-    val importedFull:Boolean=session==null && plan.exercises.any { it.sets.isNotEmpty() } && plan.exercises.filter { !it.warmup }.all { e->e.sets.isNotEmpty() && e.sets.all { it.actual!=null } } && plan.exercises.none { it.countMismatch || it.raw.isNotBlank() }
-    val importedProgress:Boolean=plan.exercises.any { e->e.raw.isNotBlank() || e.sets.any { s->s.actual!=null || s.measurement!=null || s.rawActual.isNotBlank() } }
+    val importedFull:Boolean=session==null && total>0 && plan.exercises.any { it.sets.isNotEmpty() } && recorded==total && plan.exercises.none { it.countMismatch || (!it.warmup && it.sets.isEmpty()) }
+    val importedProgress:Boolean=WorkoutChecklist.importedKeys(plan).isNotEmpty() || plan.exercises.any { e->e.raw.isNotBlank() || e.sets.any { s->s.actual!=null || s.measurement!=null || s.rawActual.isNotBlank() } }
     val evidence:DayEvidence=DayEvidence(Publication.AVAILABLE,complete,session?.let { it.timing.startedAt!=null || it.sets.isNotEmpty() || it.checkedItems.isNotEmpty() }==true,importedProgress,importedFull)
 }
 

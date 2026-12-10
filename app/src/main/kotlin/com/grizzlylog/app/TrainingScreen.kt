@@ -74,16 +74,17 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     val local=session.sets[k]
     val initial=local?.actual ?: s.actual
     val suggested=plan.suggestedWeight(e,s)
-    val initialReps=initial?.reps?.toString() ?: s.target.reps?.toString().orEmpty()
+    val sourceMarker=s.measurement?.takeIf { it.completionMarker }
+    val initialReps=if(sourceMarker!=null && local==null) decimalText(sourceMarker.reps) else initial?.reps?.toString() ?: s.target.reps?.toString().orEmpty()
     val shared=WorkoutChecklist.suggestedSharedWeight(e,s)
-    val initialKg=decimalText(initial?.kg ?: s.target.kg ?: suggested).ifBlank { shared.orEmpty() }
-    val initialRpe=decimalText(TrainingInputs.defaultRpe(initial,s.target))
+    val initialKg=if(sourceMarker!=null && local==null) decimalText(sourceMarker.kg) else decimalText(initial?.kg ?: s.target.kg ?: suggested).ifBlank { shared.orEmpty() }
+    val initialRpe=if(sourceMarker!=null && local==null) decimalText(sourceMarker.rpe) else decimalText(TrainingInputs.defaultRpe(initial,s.target))
     var reps by rememberSaveable(session.id,k,initialReps) { mutableStateOf(initialReps) }
     var kg by rememberSaveable(session.id,k,initialKg) { mutableStateOf(initialKg) }
     var rpe by rememberSaveable(session.id,k,initialRpe) { mutableStateOf(initialRpe) }
     val candidate=TrainingInputs.actual(reps,kg,rpe)
-    val checked=session.setComplete(k,s.actual!=null)
-    val canCheckEmpty=initial==null && kg.isBlank() && (reps.isBlank() || reps==initialReps) && (rpe.isBlank() || rpe==initialRpe)
+    val checked=session.setComplete(k,s.completed)
+    val canCheckEmpty=initial==null && ((kg.isBlank() && (reps.isBlank() || reps==initialReps) && (rpe.isBlank() || rpe==initialRpe)) || (sourceMarker!=null && kg==initialKg && reps==initialReps && rpe==initialRpe))
     val green=weekStatusColor(WeekStatus.COMPLETE)
     val old=plan.prior(e)?.takeIf { ExerciseNames.sameExercise(it.name,e.name) }
     val prev=old?.sets?.getOrNull(s.index-1)
@@ -99,7 +100,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
         val editable=!saving && !checked
-        val emptyChecked=checked && initial==null && session.checked(k)
+        val emptyChecked=checked && initial==null && sourceMarker==null && session.checked(k)
         NumericCell(if(emptyChecked) "" else kg,{kg=it},"kg",s.kg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f))
         PickerCell(if(emptyChecked) "" else reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(reps),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true)
         PickerCell(if(emptyChecked) "" else rpe,{rpe=it},"RPE",s.rpe,TrainingInputs.rpeChoices,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true)
@@ -241,7 +242,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                 val sourceNotes=(e.sheetNotes()+if(old!=null&&!different) old.sheetNotes() else emptyList()).filter { it.isNotBlank() }.distinct()
                 val note=PersonalNote.merged(persistentNotes[exerciseKey],sourceNotes).first
                 val urls=links.filterKeys { (r,col)-> (r==e.row || e.sets.any { it.row==r }) && (col<3 || col==plan.week.startColumn+5) }.values.flatten().distinct()
-                val done=if(e.warmup) session.checked(WorkoutChecklist.key(e)) else e.sets.isNotEmpty() && e.sets.all { s->session.setComplete(setKey(e,s),s.actual!=null) }
+                val done=if(e.warmup) session.setComplete(WorkoutChecklist.key(e),e.completionMarker) else e.sets.isNotEmpty() && e.sets.all { s->session.setComplete(setKey(e,s),s.completed) }
                 OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,if(done) weekStatusColor(WeekStatus.COMPLETE).copy(alpha=.55f) else MaterialTheme.colorScheme.outlineVariant),
                     colors=CardDefaults.outlinedCardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {

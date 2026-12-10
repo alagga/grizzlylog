@@ -13,6 +13,7 @@ data class PlanSet(
     val identityAmbiguousReps:Boolean=ambiguousReps,
     val measurement:ImportedMeasurement?=null
 ) {
+    val completed:Boolean get()=actual!=null || measurement?.completionMarker==true
     val durationSeconds:BigDecimal? get()=reps.takeUnless { ambiguousReps }?.let(ImportMeasurements::durationSeconds)
     val repsRange:NumericInterval? get()=reps.takeUnless { ambiguousReps }?.let { NumericInterval.parse(it,BigDecimal.ONE,BigDecimal("1000")) }
     val kgRange:NumericInterval? get()=kg.takeUnless { ambiguousKg }?.let { NumericInterval.parse(it,BigDecimal.ZERO,BigDecimal("10000")) }
@@ -29,7 +30,7 @@ data class PlanExercise(
 ) {
     val label:ExerciseLabel by lazy(LazyThreadSafetyMode.PUBLICATION) { ExerciseNames.presentation(name,techniqueSuffix) }
     val sharedWeight:BigDecimal? get()=if(layout==Layout.GROUPED && sets.all { it.measurement==null && it.actual==null }) PlanParser.decimal(raw) else null
-    val completionMarker:Boolean get()=raw.trim().lowercase(Locale.ROOT) in setOf("done","erledigt") || sets.any { it.measurement?.completionMarker==true }
+    val completionMarker:Boolean get()=CompletionMarkers.isMarker(raw) || sets.any { it.measurement?.completionMarker==true }
 }
 data class PlannedDay(
     val day:DayPreview,val week:WeekPreview,val exercises:List<PlanExercise>,
@@ -48,7 +49,7 @@ data class PlannedDay(
     fun prior(e:PlanExercise):PlanExercise? = previous.singleOrNull { it.row==e.row && !it.warmup }
     /** Previous values may be shown across a replacement but never used for weight suggestions. */
     fun suggestedWeight(e:PlanExercise,s:PlanSet):BigDecimal? {
-        if(e.layout!=Layout.GROUPED || e.countMismatch || s.ambiguousReps || s.actual!=null || s.kg.isNotBlank()) return null
+        if(e.layout!=Layout.GROUPED || e.countMismatch || s.ambiguousReps || s.completed || s.kg.isNotBlank()) return null
         val old=prior(e) ?: return null
         if(old.layout!=Layout.GROUPED || old.countMismatch || !ExerciseNames.sameExercise(e.name,old.name)) return null
         if(exercises.count { ExerciseNames.sameExercise(it.name,e.name) }!=1 ||
@@ -112,7 +113,7 @@ object PlanParser {
                 // Warm-up-only rows are shown only when no week has a set prescription.
                 val warm=day.weeks.none { positiveInt(g.cell(row,it.startColumn))!=null }
                 if(warm && row in day.headerRow+2 until (w.visibleExerciseRows.firstOrNull() ?: row))
-                    return@mapNotNull PlanExercise(name,row,0,Layout.GROUPED,emptyList(),notes=g.cell(row,c+5),warmup=true)
+                    return@mapNotNull PlanExercise(name,row,0,Layout.GROUPED,emptyList(),raw=g.cell(row,c+2).takeIf { !g.ambiguousDate(row,c+2) && CompletionMarkers.isMarker(it) }.orEmpty(),notes=g.cell(row,c+5),warmup=true)
                 return@mapNotNull null
             }
             if(row !in w.visibleExerciseRows) return@mapNotNull null

@@ -5,24 +5,33 @@ data class ActualWriteCandidate(val fingerprint:String,val dayRow:Int,val weekCo
     val exerciseRow:Int,val row:Int,val column:Int,val exercise:String,val setIndices:List<Int>,val value:String)
 
 object SheetWritePreview {
-    fun candidates(plan:PlannedDay,local:Map<String,Actual>,grid:Grid):List<ActualWriteCandidate> {
+    fun candidates(plan:PlannedDay,local:Map<String,Actual>,grid:Grid,checked:Set<String> = emptySet()):List<ActualWriteCandidate> {
         if(plan.week.legacy || plan.week.publication!=Publication.AVAILABLE) return emptyList()
         val c=plan.week.startColumn+2
         fun empty(r:Int)=r !in grid.hiddenRows && c !in grid.hiddenColumns &&
             (r to c) !in grid.dateCells && grid.cell(r,c).isBlank() &&
             grid.merges.none { it.contains(r,c) }
         return plan.exercises.flatMap { e->
-            if(e.warmup || e.countMismatch || e.raw.isNotBlank() || e.sets.size!=e.count || e.sets.isEmpty()) emptyList()
+            if(e.warmup) {
+                if(WorkoutChecklist.key(e) in checked && e.raw.isBlank() && empty(e.row))
+                    listOf(ActualWriteCandidate(plan.fingerprint,plan.day.headerRow,plan.week.startColumn,e.row,e.row,c,e.name,listOf(0),CompletionMarkers.CHECK))
+                else emptyList()
+            } else if(e.countMismatch || e.raw.isNotBlank() || e.sets.size!=e.count || e.sets.isEmpty()) emptyList()
             else if(e.layout==Layout.INDIVIDUAL) e.sets.mapNotNull { s->
-                val a=local[WorkoutChecklist.key(e,s)] ?: return@mapNotNull null
-                if(s.ambiguousReps || s.actual!=null || s.rawActual.isNotBlank() || !empty(s.row)) return@mapNotNull null
+                val k=WorkoutChecklist.key(e,s)
+                val a=local[k]
+                val marker=k in checked && a==null
+                if((a==null && !marker) || (!marker && s.ambiguousReps) || s.completed || s.rawActual.isNotBlank() || !empty(s.row)) return@mapNotNull null
                 ActualWriteCandidate(plan.fingerprint,plan.day.headerRow,plan.week.startColumn,e.row,s.row,c,e.name,listOf(s.index),
-                    EntryCodec.encode(a,s.target,Layout.INDIVIDUAL))
+                    if(marker) CompletionMarkers.CHECK else EntryCodec.encode(requireNotNull(a),s.target,Layout.INDIVIDUAL))
             } else {
                 val values=e.sets.map { local[WorkoutChecklist.key(e,it)] }
-                if(!empty(e.row) || values.any { it==null } || e.sets.any { it.actual!=null || it.ambiguousReps || it.rawActual.isNotBlank() }) emptyList()
+                val markers=e.sets.map { WorkoutChecklist.key(e,it) in checked && local[WorkoutChecklist.key(e,it)]==null }
+                val slots=values.mapIndexed { i,a->if(markers[i]) CompletionMarkers.CHECK else a?.let { EntryCodec.encode(it,Prescription(null,null,null),Layout.GROUPED) } }
+                // Do not fill a partially completed grouped cell: empty-only sync cannot safely append later.
+                if(!empty(e.row) || slots.any { it==null } || e.sets.any { it.completed || it.rawActual.isNotBlank() } || e.sets.withIndex().any { (i,s)->!markers[i] && s.ambiguousReps }) emptyList()
                 else listOf(ActualWriteCandidate(plan.fingerprint,plan.day.headerRow,plan.week.startColumn,e.row,e.row,c,e.name,e.sets.map { it.index },
-                    EntryCodec.encodeGroup(values.filterNotNull(),Prescription(null,null,null))))
+                    if(markers.any { it }) CompletionMarkers.encodeGroup(slots) else EntryCodec.encodeGroup(values.filterNotNull(),Prescription(null,null,null))))
             }
         }.groupBy { it.row to it.column }.values.filter { it.size==1 }.map { it.single() }
     }

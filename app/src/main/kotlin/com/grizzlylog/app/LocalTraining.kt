@@ -57,14 +57,14 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     fun pendingExerciseFeedback(forSharing:Boolean=false):List<String> = feedbackSlots.orEmpty().filter { it.film }.map { it.exercise }.distinct().filter { name->
         val slots=feedbackSlots.orEmpty().filter { it.exercise==name };slots.isNotEmpty() && (forSharing || finished || slots.all { setComplete(it.key,it.actual!=null) }) && feedbackReviews[name] !in setOf("confirmed","declined")
     }
-    fun toggleCheck(key:String)=copy(checkedItems=if(key in checkedItems) checkedItems-key else checkedItems+key)
+    fun toggleCheck(key:String)=if(setComplete(key)) copy(checkedItems=checkedItems-key,reopenedKeys=reopenedKeys+key) else copy(checkedItems=checkedItems+key,reopenedKeys=reopenedKeys-key)
     fun abort()=copy(timing=WorkoutTiming(),finished=false,rpe="",restHiddenFor=null)
     fun withPlan(plan:PlannedDay):LocalSession {
-        if(feedbackSlots!=null && progressKeys!=null) return this
+        val done=WorkoutChecklist.importedKeys(plan)
+        if(feedbackSlots!=null && progressKeys!=null) return if(importedKeys==done) this else copy(importedKeys=done)
         val keys=plan.exercises.flatMap { e->if(e.warmup) listOf(WorkoutChecklist.key(e)) else e.sets.map { WorkoutChecklist.key(e,it) } }.toSet()
-        val done=plan.exercises.flatMap { e->e.sets.filter { it.actual!=null }.map { WorkoutChecklist.key(e,it) } }.toSet()
         return copy(feedbackSlots=feedbackSlots ?: FeedbackWorkflow.slots(plan),progressKeys=progressKeys ?: keys,
-            importedKeys=if(progressKeys==null) done else importedKeys)
+            importedKeys=done)
     }
     fun progress():Pair<Int,Int>?=progressKeys?.let { keys->keys.count { setComplete(it) } to keys.size }
     private val feedbackQueue by lazy(LazyThreadSafetyMode.PUBLICATION) { FeedbackWorkflow.queue(day,dayNumber,feedbackSlots,sets.values.map {

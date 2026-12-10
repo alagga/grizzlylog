@@ -12,8 +12,15 @@ object WorkoutChecklist {
     fun total(plan:PlannedDay)=plan.exercises.sumOf { if(it.warmup) 1 else it.sets.size }
     fun isDone(key:String,actualKeys:Set<String>,checked:Set<String>,imported:Set<String>,reopened:Set<String>) =
         key !in reopened && (key in actualKeys || key in checked || key in imported)
-    fun done(plan:PlannedDay,actualKeys:Set<String>,checked:Set<String>,reopened:Set<String> = emptySet())=plan.exercises.sumOf { e->
-        if(e.warmup) { if(key(e) in checked) 1 else 0 }
-        else e.sets.count { s->isDone(key(e,s),actualKeys,checked,if(s.actual!=null) setOf(key(e,s)) else emptySet(),reopened) }
+    fun importedKeys(plan:PlannedDay):Set<String> = plan.exercises.flatMap { e->
+        if(e.warmup) listOfNotNull(key(e).takeIf { e.completionMarker })
+        else e.sets.filter { it.completed }.map { key(e,it) }
+    }.toSet()
+    fun done(plan:PlannedDay,actualKeys:Set<String>,checked:Set<String>,reopened:Set<String> = emptySet()):Int {
+        val imported=importedKeys(plan)
+        return plan.exercises.sumOf { e->
+            if(e.warmup) { if(isDone(key(e),actualKeys,checked,imported,reopened)) 1 else 0 }
+            else e.sets.count { s->isDone(key(e,s),actualKeys,checked,imported,reopened) }
+        }
     }
 }

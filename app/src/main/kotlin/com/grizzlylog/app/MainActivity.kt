@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
         if(busy || saving || workoutOpen || sessions.any { it.timing.running } ||
             sheetId!=req.sheet || chosen!=req.tab || SpreadsheetLink.parse(copyLink)!=req.sheet ||
             sessions.none { it.id==req.sessionId && it.fingerprint==req.candidate.fingerprint &&
-                req.actuals.all { (key,a)->it.sets[key]?.actual==a } }) return
+                req.actuals.all { (key,a)->key !in it.reopenedKeys && it.sets[key]?.actual==a } && req.checked.all { key->key in it.checkedItems && key !in it.reopenedKeys && key !in it.sets } }) return
         if(!online()) { toast(R.string.offline_sync);return }
         pendingWrite=req;busy=true
         diagnostics.event("write_test_requested")
@@ -931,8 +931,9 @@ class MainActivity : ComponentActivity() {
                                     val key=WorkoutChecklist.key(e,s)
                                     session.sets[key]?.takeIf { key !in session.reopenedKeys && it.name==e.name && it.number==s.index && it.total==e.sets.size }?.let { key to it.actual }
                                 } }.toMap()
-                                SheetWritePreview.candidates(item.plan,actuals,data.grid).map { c->
-                                    TestWriteRequest(sid,tab,c,session.id,actuals,item.plan.day.title,item.plan.week.label)
+                                val checks=session.checkedItems-session.reopenedKeys-session.sets.keys
+                                SheetWritePreview.candidates(item.plan,actuals,data.grid,checks).map { c->
+                                    TestWriteRequest(sid,tab,c,session.id,actuals,item.plan.day.title,item.plan.week.label,checks)
                                 }
                             }
                         }
