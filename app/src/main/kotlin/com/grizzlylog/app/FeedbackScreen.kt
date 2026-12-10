@@ -35,6 +35,7 @@ fun FeedbackScreen(sessions:List<LocalSession>,saving:Boolean,
     var setEditor by rememberSaveable { mutableStateOf<String?>(null) }
     var exerciseEditor by rememberSaveable { mutableStateOf<String?>(null) }
     var dayEditor by rememberSaveable { mutableStateOf(false) }
+    var reviewBeforeShare by rememberSaveable { mutableStateOf(false) }
     var pendingShare by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingSignature by rememberSaveable { mutableStateOf<String?>(null) }
     var warningPart by rememberSaveable { mutableStateOf<String?>(null) }
@@ -48,9 +49,14 @@ fun FeedbackScreen(sessions:List<LocalSession>,saving:Boolean,
         }
         items(sessions,key={it.id}) { w->
             val q=w.queue()
+            val pending=w.pendingExerciseFeedback(forSharing=true)
+            fun reviewRequired():Boolean {
+                val name=pending.firstOrNull() ?: return false
+                reviewBeforeShare=true;exerciseEditor=name;return true
+            }
             val sent=q.parts.count { q.sent(it,w.receipts) }
             val missing=q.parts.count { it.missing }
-            Card(onClick={expanded=if(expanded==w.id) null else w.id;setEditor=null;exerciseEditor=null;dayEditor=false;pendingShare=null;warningPart=null;warningSignature=null},
+            Card(onClick={expanded=if(expanded==w.id) null else w.id;setEditor=null;exerciseEditor=null;dayEditor=false;reviewBeforeShare=false;pendingShare=null;warningPart=null;warningSignature=null},
                 modifier=Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     Text(w.block+" · "+w.week+" · "+w.day,style=MaterialTheme.typography.titleMedium)
@@ -90,7 +96,7 @@ fun FeedbackScreen(sessions:List<LocalSession>,saving:Boolean,
                                     if(v!=null) TextButton(onClick={onVideo(w,v)},enabled=!saving) {Text(stringResource(if(v.video==null) R.string.pick_video else R.string.replace_video))}
                                 }
                                 if(w.exerciseNotes[name].orEmpty().isNotBlank()) Text(w.exerciseNotes[name].orEmpty())
-                                TextButton(onClick={exerciseEditor=name},enabled=!saving) { Text(stringResource(R.string.exercise_feedback)) }
+                                TextButton(onClick={reviewBeforeShare=name in pending;exerciseEditor=name},enabled=!saving) { Text(stringResource(R.string.exercise_feedback)) }
                             }
                         }
                     }
@@ -98,6 +104,7 @@ fun FeedbackScreen(sessions:List<LocalSession>,saving:Boolean,
                     if(w.notes.isNotBlank()) Text(w.notes)
                     Text(stringResource(R.string.feedback_send_title),style=MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.feedback_share_info),style=MaterialTheme.typography.bodySmall)
+                    if(pending.isNotEmpty()) OutlinedButton(onClick={reviewRequired()},enabled=!saving,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.feedback_review_prompt)) }
                     val next=q.parts.firstOrNull { !q.sent(it,w.receipts) }?.id
                     if(q.parts.isEmpty()) Text(stringResource(R.string.feedback_no_items),style=MaterialTheme.typography.bodySmall)
                     q.parts.forEachIndexed { index,part->
@@ -114,15 +121,17 @@ fun FeedbackScreen(sessions:List<LocalSession>,saving:Boolean,
                                     if(part.missingVideo) Text(stringResource(if(done) R.string.feedback_sent_without_video else R.string.feedback_video_missing),color=weekStatusColor(WeekStatus.IN_PROGRESS),style=MaterialTheme.typography.bodySmall)
                                     Row(verticalAlignment=Alignment.CenterVertically) {
                                         Button(onClick={
+                                            if(reviewRequired()) return@Button
                                             if(part.missingVideo) { warningPart=part.id;warningSignature=part.signature;warningMarkOnly=false }
                                             else if(onShare(part)) { pendingShare=part.id;pendingSignature=part.signature }
                                         },enabled=!saving && (part.id==next || done),modifier=Modifier.weight(1f)) {
                                             Text(stringResource(if(part.video!=null) R.string.share_video else R.string.feedback_share_text))
                                         }
-                                        TextButton(onClick={onCopy(part.text)}) {Text(stringResource(R.string.copy_caption))}
+                                        TextButton(onClick={if(!reviewRequired()) onCopy(part.text)}) {Text(stringResource(R.string.copy_caption))}
                                     }
                                     Row(verticalAlignment=Alignment.CenterVertically) {
                                         Checkbox(checked=done,onCheckedChange={ checked->
+                                            if(checked && reviewRequired()) return@Checkbox
                                             if(checked && part.missingVideo) { warningPart=part.id;warningSignature=part.signature;warningMarkOnly=true }
                                             else onSave(w.copy(receipts=if(checked) w.receipts+(part.id to part.signature) else w.receipts-part.id)) {}
                                         },enabled=!saving && (done || part.id==next))
@@ -154,22 +163,32 @@ fun FeedbackScreen(sessions:List<LocalSession>,saving:Boolean,
                         OutlinedTextField(kg,{kg=it.take(12)},label={Text(stringResource(R.string.weight))},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
                         OutlinedTextField(rpe,{rpe=it.take(6)},label={Text(stringResource(R.string.actual_rpe))},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
                     }
-                    OutlinedTextField(note,{note=it.take(10000)},label={Text(stringResource(R.string.set_feedback))},minLines=3)
+                    if(note.isNotBlank()) Text(note,style=MaterialTheme.typography.bodyMedium)
                 }},confirmButton={TextButton(enabled=value!=null&&!saving,onClick={
                     val v=LocalSet(slot.key,slot.exercise,slot.index,slot.total,requireNotNull(value),note,old?.video,false)
-                    onSave(session.copy(sets=session.sets+(v.key to v))) { if(it) setEditor=null }
+                    onSave(session.confirmSet(v.key,v,slot.exercise)) { if(it) setEditor=null }
                 }){Text(stringResource(R.string.save_local))}},
                 dismissButton={TextButton(onClick={setEditor=null}){Text(stringResource(android.R.string.cancel))}})
         }
         if(exerciseEditor!=null || dayEditor) {
             val name=exerciseEditor
-            var note by rememberSaveable(session.id,name,dayEditor) { mutableStateOf(if(name==null) session.notes else session.exerciseNotes[name].orEmpty()) }
-            AlertDialog(onDismissRequest={exerciseEditor=null;dayEditor=false},title={Text(name ?: stringResource(R.string.day_feedback))},
-                text={OutlinedTextField(note,{note=it.take(10000)},minLines=4)},
-                confirmButton={TextButton(enabled=!saving,onClick={
-                    onSave(if(name==null) session.copy(notes=note) else session.copy(exerciseNotes=session.exerciseNotes+(name to note))) { if(it){exerciseEditor=null;dayEditor=false} }
-                }) {Text(stringResource(R.string.save_local))}},
-                dismissButton={TextButton(onClick={exerciseEditor=null;dayEditor=false}){Text(stringResource(android.R.string.cancel))}})
+            val existing=if(name==null) session.notes else session.exerciseNotes[name].orEmpty()
+            val legacy=name!=null && session.sets.values.any { it.name==name && it.note.isNotBlank() }
+            var note by rememberSaveable(session.id,name,dayEditor) { mutableStateOf(existing) }
+            fun close() { exerciseEditor=null;dayEditor=false;reviewBeforeShare=false }
+            fun persist(status:String?) {
+                val updated=if(name==null) session.copy(notes=note) else session.copy(exerciseNotes=session.exerciseNotes+(name to note),
+                    feedbackReviews=if(status==null) session.feedbackReviews-name else session.feedbackReviews+(name to status))
+                onSave(updated) { if(it) close() }
+            }
+            AlertDialog(onDismissRequest={close()},title={Text(name ?: stringResource(R.string.day_feedback))},
+                text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    if(reviewBeforeShare) Text(stringResource(R.string.feedback_review_prompt))
+                    OutlinedTextField(note,{note=it.take(10000)},minLines=4)
+                    if(reviewBeforeShare && existing.isBlank() && note.isBlank() && !legacy) TextButton(onClick={persist("declined")},enabled=!saving) { Text(stringResource(R.string.feedback_decline)) }
+                }},
+                confirmButton={TextButton(enabled=!saving && (!reviewBeforeShare || note.isNotBlank() || legacy),onClick={persist(if(reviewBeforeShare) "confirmed" else null)}) {Text(stringResource(R.string.save_local))}},
+                dismissButton={TextButton(onClick={close()}){Text(stringResource(android.R.string.cancel))}})
         }
         val warning=queue.parts.firstOrNull { it.id==warningPart && it.signature==warningSignature && it.missingVideo && !it.missing }
         if(warning!=null) AlertDialog(onDismissRequest={warningPart=null;warningSignature=null},

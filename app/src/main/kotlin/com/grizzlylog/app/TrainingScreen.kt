@@ -69,7 +69,7 @@ private fun NumericCell(value:String,onChange:(String)->Unit,label:String,target
 private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSession,saving:Boolean,
                       onSave:(LocalSession,(Boolean)->Unit)->Unit,onRest:()->Unit,
                       onVideo:(LocalSession,LocalSet)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
-                      onEvent:(String)->Unit) {
+                      onEvent:(String)->Unit,priorActual:Actual?=null) {
     val k=setKey(e,s)
     val local=session.sets[k]
     val initial=local?.actual ?: s.actual
@@ -87,21 +87,22 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     val green=weekStatusColor(WeekStatus.COMPLETE)
     val old=plan.prior(e)?.takeIf { ExerciseNames.sameExercise(it.name,e.name) }
     val prev=old?.sets?.getOrNull(s.index-1)
-    val before=prev?.actual?.let { "${it.reps} × ${decimalText(it.kg)} kg @ ${decimalText(it.rpe).ifBlank { "—" }}" } ?: prev?.measurement?.display().orEmpty()
+    val before=(priorActual ?: prev?.actual)?.let { "${it.reps} × ${decimalText(it.kg)} kg @ ${decimalText(it.rpe).ifBlank { "—" }}" } ?: prev?.measurement?.display().orEmpty()
     HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.set_number,s.index),style=MaterialTheme.typography.titleSmall,modifier=Modifier.weight(1f))
         if(s.film) FilmIcon(e.layout==Layout.GROUPED)
-        if(local!=null && (s.film || local.video!=null)) IconButton(onClick={onVideo(session,local)},enabled=!saving) {
+        if(local!=null && (s.film || (e.layout==Layout.GROUPED && e.sets.any { it.film }) || local.video!=null)) IconButton(onClick={onVideo(session,local)},enabled=!saving) {
             Icon(painterResource(R.drawable.ic_workout_camera),stringResource(if(local.video==null) R.string.pick_video else R.string.replace_video),
                 tint=if(local.video!=null) green else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
         val editable=!saving && !checked
-        NumericCell(kg,{kg=it},"kg",s.kg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f))
-        PickerCell(reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(reps),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true)
-        PickerCell(rpe,{rpe=it},"RPE",s.rpe,TrainingInputs.rpeChoices,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true)
+        val emptyChecked=checked && initial==null && session.checked(k)
+        NumericCell(if(emptyChecked) "" else kg,{kg=it},"kg",s.kg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f))
+        PickerCell(if(emptyChecked) "" else reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(reps),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true)
+        PickerCell(if(emptyChecked) "" else rpe,{rpe=it},"RPE",s.rpe,TrainingInputs.rpeChoices,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true)
         FilledIconButton(onClick={
             if(checked) {
                 onSave(session.reopenSet(k,e.name)) { ok->if(ok) onEvent("set_reopened") }
@@ -126,13 +127,14 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
 
 private fun Color.luminanceCompat():Float=red*.2126f+green*.7152f+blue*.0722f
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,List<String>>,
                   persistentNotes:Map<String,PersonalNote>,changed:Boolean,saving:Boolean,
                   onSave:(LocalSession)->Unit,onSaveResult:(LocalSession,(Boolean)->Unit)->Unit,onFinishResult:(LocalSession,(Boolean)->Unit)->Unit,onLink:(String)->Unit,
                   onVideo:(LocalSession,LocalSet)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
                   onEvent:(String)->Unit,onPauseToggle:()->Unit,onFinished:()->Unit,modifier:Modifier=Modifier,
-                  restEnabled:Boolean=true,restAsked:Boolean=true,onRestPreference:(Boolean)->Unit={},history:List<HistoryEntry> = emptyList(),noteHistory:List<LocalSession> = emptyList()) {
+                  restEnabled:Boolean=true,restAsked:Boolean=true,onRestPreference:(Boolean)->Unit={},history:List<HistoryEntry> = emptyList(),noteHistory:List<WorkoutNoteHistory> = emptyList(),priorActuals:Map<String,Actual> = emptyMap()) {
     var feedback by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var personal by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var finish by rememberSaveable(session.id) { mutableStateOf(false) }
@@ -151,11 +153,14 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
         if(saving || session.timing.startedAt==null) return
         onSaveResult(session.copy(restHiddenFor=session.timing.startedAt)) { ok->if(ok) { deadline=0;hideMessage=true } }
     }
+    val currentHide by rememberUpdatedState(newValue={hideRest()})
     LaunchedEffect(hideMessage) { if(hideMessage) { delay(6000);hideMessage=false } }
     LaunchedEffect(restEnabled,restHidden) { if(!restEnabled || restHidden) deadline=0 }
-    LaunchedEffect(session.id,session.sets,session.checkedItems,session.reopenedKeys,session.feedbackReviews,saving) {
-        if(!saving && !session.finished && feedback==null && personal==null) {
-            val name=session.pendingExerciseFeedback().firstOrNull { it!=prompted && session.feedbackReviews[it]!="later" }
+    LaunchedEffect(session.id,session.sets,session.checkedItems,session.reopenedKeys,session.feedbackReviews,saving,feedback,personal) {
+        if(!saving && session.timing.running && feedback==null && personal==null) {
+            val pending=session.pendingExerciseFeedback()
+            if(prompted !in pending) prompted=null
+            val name=pending.firstOrNull { it!=prompted && session.feedbackReviews[it]!="later" }
             if(name!=null) { prompted=name;feedbackReview=true;feedback=name }
         }
     }
@@ -201,7 +206,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
         if(restEnabled && !restHidden && !session.finished) Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant,
             modifier=Modifier.pointerInput(session.id,session.timing.startedAt,saving) {
                 var distance=0f
-                detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={if(kotlin.math.abs(distance)>72.dp.toPx()) hideRest()}) { change,amount->change.consume();distance+=amount }
+                detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={if(kotlin.math.abs(distance)>72.dp.toPx()) currentHide()}) { change,amount->change.consume();distance+=amount }
             }.semantics { customActions=listOf(CustomAccessibilityAction(hideLabel) { hideRest();true }) }) {
             Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -234,7 +239,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                 val different=old!=null && !ExerciseNames.sameExercise(e.name,old.name)
                 val exerciseKey=ExerciseNames.key(e.name)
                 val sourceNotes=(e.sheetNotes()+if(old!=null&&!different) old.sheetNotes() else emptyList()).filter { it.isNotBlank() }.distinct()
-                val note=persistentNotes[exerciseKey]?.text ?: sourceNotes.joinToString("\n")
+                val note=PersonalNote.merged(persistentNotes[exerciseKey],sourceNotes).first
                 val urls=links.filterKeys { (r,col)-> (r==e.row || e.sets.any { it.row==r }) && (col<3 || col==plan.week.startColumn+5) }.values.flatten().distinct()
                 val done=if(e.warmup) session.checked(WorkoutChecklist.key(e)) else e.sets.isNotEmpty() && e.sets.all { s->session.setComplete(setKey(e,s),s.actual!=null) }
                 OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,if(done) weekStatusColor(WeekStatus.COMPLETE).copy(alpha=.55f) else MaterialTheme.colorScheme.outlineVariant),
@@ -285,7 +290,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                         }
                         for(s in e.sets) key(session.id,e.row,s.index) {
                             SetEditor(plan,e,s,session,saving,onSaveResult,
-                                {if(restEnabled && !restHidden) { deadline=SystemClock.elapsedRealtime()+duration*1000L;onEvent("timer_started") }},onVideo,onShare,onCopy,onEvent)
+                                {if(restEnabled && !restHidden) { deadline=SystemClock.elapsedRealtime()+duration*1000L;onEvent("timer_started") }},onVideo,onShare,onCopy,onEvent,priorActuals[setKey(e,s)])
                         }
                         }
                     }
@@ -302,49 +307,53 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
         val k=ExerciseNames.key(name)
         val exercise=plan.exercises.firstOrNull { it.name==name }
         val previous=exercise?.let { plan.prior(it) }?.takeIf { ExerciseNames.sameExercise(it.name,name) }
-        val source=(exercise?.sheetNotes().orEmpty()+previous?.sheetNotes().orEmpty()).filter { it.isNotBlank() }.distinct().joinToString("\n")
-        var content by rememberSaveable(name) { mutableStateOf(persistentNotes[k]?.text ?: source) }
+        val source=exercise?.sheetNotes().orEmpty()+previous?.sheetNotes().orEmpty()
+        val merged=PersonalNote.merged(persistentNotes[k],source)
+        var content by rememberSaveable(name) { mutableStateOf(merged.first) }
         AlertDialog(onDismissRequest={personal=null},title={Text(stringResource(R.string.personal_notes)+" · "+name)},
             text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.personal_note_info),style=MaterialTheme.typography.bodySmall)
                 OutlinedTextField(content,{content=it.take(10000)},modifier=Modifier.fillMaxWidth(),minLines=4)
             }},confirmButton={TextButton(enabled=!saving,onClick={
-                onSaveResult(session.copy(personalNotes=session.personalNotes+(k to PersonalNote(content,System.currentTimeMillis())))) { if(it){personal=null;onEvent("personal_note_saved")} }
+                onSaveResult(session.saveNote(k,PersonalNote(content,System.currentTimeMillis(),merged.second))) { if(it){personal=null;onEvent("personal_note_saved")} }
             }) { Text(stringResource(R.string.save_local)) }},
             dismissButton={TextButton(onClick={personal=null}) { Text(stringResource(android.R.string.cancel)) }})
     }
     historyName?.let { name ->
-        val rows=remember(name,history,session.block,session.week) { history.filter { ExerciseNames.sameExercise(it.name,name) && (it.block!=session.block || it.week!=session.week) }
+        val rows=remember(name,history,session.block,session.week) { history.filter { ExerciseNames.sameExercise(it.name,name) && earlierWorkout(it.block,it.week,session.block,session.week) }
             .sortedWith(compareByDescending<HistoryEntry> { PlanSelection.number(it.block) ?: -1 }.thenByDescending { Regex("[0-9]+").find(it.week)?.value?.toIntOrNull() ?: -1 }) }
-        AlertDialog(onDismissRequest={historyName=null},title={Text(stringResource(R.string.exercise_history)+" · "+name)},text={
-            LazyColumn(Modifier.heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        ModalBottomSheet(onDismissRequest={historyName=null}) {
+            Text(stringResource(R.string.exercise_history)+" · "+name,style=MaterialTheme.typography.titleLarge,modifier=Modifier.padding(16.dp))
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 if(rows.isEmpty()) item { Text(stringResource(R.string.no_local_workouts)) }
                 items(rows,key={it.id}) { entry->
                     Text(entry.block+" · "+entry.week+" · "+entry.day,style=MaterialTheme.typography.labelMedium)
                     Text(stringResource(R.string.set_number,entry.index)+": "+(entry.actual?.display() ?: entry.measurement?.display().orEmpty()))
                 }
             }
-        },confirmButton={TextButton(onClick={historyName=null}) { Text(stringResource(android.R.string.ok)) }})
+        }
     }
     noteHistoryName?.let { name ->
         val key=ExerciseNames.key(name)
-        val rows=noteHistory.filter { it.id!=session.id && it.personalNotes[key]!=null }.sortedByDescending { it.personalNotes[key]?.updated }
-        AlertDialog(onDismissRequest={noteHistoryName=null},title={Text(stringResource(R.string.note_history)+" · "+name)},text={
-            LazyColumn(Modifier.heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        val rows=noteHistory.filter { it.key==key && (it.revision || earlierWorkout(it.block,it.week,session.block,session.week)) }.sortedWith(compareByDescending<WorkoutNoteHistory> { PlanSelection.number(it.block) ?: -1 }.thenByDescending { Regex("[0-9]+").find(it.week)?.value?.toIntOrNull() ?: -1 }.thenByDescending { it.updated ?: 0L })
+        ModalBottomSheet(onDismissRequest={noteHistoryName=null}) {
+            Text(stringResource(R.string.note_history)+" · "+name,style=MaterialTheme.typography.titleLarge,modifier=Modifier.padding(16.dp))
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 if(rows.isEmpty()) item { Text(stringResource(R.string.no_note_history)) }
                 items(rows,key={it.id}) { item->
                     Text(item.block+" · "+item.week+" · "+item.day,style=MaterialTheme.typography.labelMedium)
-                    Text(item.personalNotes[key]?.text.orEmpty().ifBlank { "—" })
+                    Text(item.text.ifBlank { "—" })
                 }
             }
-        },confirmButton={TextButton(onClick={noteHistoryName=null}){Text(stringResource(android.R.string.ok))}})
+        }
     }
     feedback?.let { name ->
         val initial=if(name.isBlank()) session.notes else session.exerciseNotes[name].orEmpty()
+        val legacy=name.isNotBlank() && session.sets.values.any { it.name==name && it.note.isNotBlank() }
         var content by rememberSaveable(name) { mutableStateOf(initial) }
         fun persist(status:String?) {
             val updated=if(name.isBlank()) session.copy(notes=content) else session.copy(exerciseNotes=session.exerciseNotes+(name to content),
-                feedbackReviews=if(status==null) session.feedbackReviews else session.feedbackReviews+(name to status))
+                feedbackReviews=if(status==null) session.feedbackReviews-name else session.feedbackReviews+(name to status))
             onSaveResult(updated) { if(it){feedback=null;feedbackReview=false;onEvent("feedback_saved")} }
         }
         AlertDialog(onDismissRequest={if(!feedbackReview) feedback=null},title={Text(if(name.isBlank()) stringResource(R.string.day_feedback) else name)},
@@ -353,10 +362,10 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                 OutlinedTextField(content,{content=it.take(10000)},modifier=Modifier.fillMaxWidth(),minLines=4)
                 if(feedbackReview) {
                     TextButton(onClick={persist("later")},enabled=!saving){Text(stringResource(R.string.feedback_later))}
-                    if(initial.isBlank() && content.isBlank()) TextButton(onClick={persist("declined")},enabled=!saving){Text(stringResource(R.string.feedback_decline))}
+                    if(initial.isBlank() && content.isBlank() && !legacy) TextButton(onClick={persist("declined")},enabled=!saving){Text(stringResource(R.string.feedback_decline))}
                 }
             }},
-            confirmButton={TextButton(onClick={persist(if(feedbackReview) "confirmed" else null)},enabled=!saving && (!feedbackReview || content.isNotBlank())){Text(stringResource(R.string.save_local))}},
+            confirmButton={TextButton(onClick={persist(if(feedbackReview) "confirmed" else null)},enabled=!saving && (!feedbackReview || content.isNotBlank() || legacy)){Text(stringResource(R.string.save_local))}},
             dismissButton={if(!feedbackReview) TextButton(onClick={feedback=null}){Text(stringResource(android.R.string.cancel))}})
     }
     if(finish) {

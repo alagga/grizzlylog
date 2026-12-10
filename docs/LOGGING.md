@@ -30,3 +30,5 @@ Build 30: review_range_read or review_full_read after successful revalidation, n
 Build 31: review_recheck_started, review_recheck_ms (elapsed ms including auth), review_fix_confirmed 0/1; review_range_fallback 1 block request, 2 cache unavailable/stamp mismatch, 3 unsupported/oversized range, 4 validation fallback. Only numeric aggregate evidence; no cell contents or identifiers.
 
 Build 32: review_requested_cells is total cells requested in the sparse guarded ranges, before fallback; review_range_read/full_read and duration indicate actual path. No names, values, sheet IDs or coordinates added to diagnostics.
+
+Build 37 records set_reopened and local_save_ms (elapsed milliseconds only); no values or identifying content. Device start timing and scrolling measurements pending.

@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
         if(!allowed) toast(R.string.workout_notification_denied)
     }
     private fun ensureWorkoutNotification() {
-        WorkoutNotification.sync(this)
+        sessionExecutor.execute { WorkoutNotification.sync(this) }
         if(Build.VERSION.SDK_INT>=33 && !WorkoutNotification.allowed(this) &&
             !getPreferences(MODE_PRIVATE).getBoolean("workout_notification_asked",false)) {
             getPreferences(MODE_PRIVATE).edit().putBoolean("workout_notification_asked",true).apply()
@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
         if(saving || !s.timing.running) return
         val started=s.timing.startedAt ?: return
         saving=true
-        executor.execute {
+        sessionExecutor.execute {
             val result=runCatching { local.changeTiming(s.id,started,!s.timing.paused);local.all() }
             WorkoutNotification.sync(this)
             runOnUiThread { saving=false;result.onSuccess { sessions=it;diagnostics.event(if(s.timing.paused) "workout_resumed" else "workout_paused") }.onFailure { toast(R.string.local_save_error) } }
@@ -216,9 +216,10 @@ class MainActivity : ComponentActivity() {
         if(saving) { onResult(false);return }
         saving=true
         sessionExecutor.execute {
+            val started=SystemClock.elapsedRealtime()
             val result=runCatching { local.save(s,timingChange);local.all() }
+            runOnUiThread { if(!isDestroyed) { saving=false;result.onSuccess { sessions=it;diagnostics.event("local_session_saved",s.sets.size);diagnostics.event("local_save_ms",(SystemClock.elapsedRealtime()-started).coerceAtMost(Int.MAX_VALUE.toLong()).toInt());onResult(true) }.onFailure { diagnostics.event("local_save_failed");toast(R.string.local_save_error);onResult(false) } } }
             if(result.isSuccess) WorkoutNotification.sync(this)
-            runOnUiThread { saving=false;result.onSuccess { sessions=it;diagnostics.event("local_session_saved",s.sets.size);onResult(true) }.onFailure { diagnostics.event("local_save_failed");toast(R.string.local_save_error);onResult(false) } }
         }
     }
     private fun selectVideo(s:LocalSession,v:LocalSet) { videoTarget=s.id to v.key;pickVideo.launch(arrayOf("video/*")) }
@@ -701,7 +702,6 @@ class MainActivity : ComponentActivity() {
                 val parsed=PlanProjection.build(grid,names)
                 parsed.log(diagnostics)
                 val snapshot=CachedPlan(req.id,target,result,grid,names,fetchedAt)
-                cache.save(snapshot)
                 cacheArchive(snapshot)
                 diagnostics.event("grid_loaded",grid.grid.rows.size)
                 runOnUiThread {
@@ -712,6 +712,7 @@ class MainActivity : ComponentActivity() {
                         archiveAfterRefresh(req.id,result,value)
                         return@runOnUiThread
                     }
+                    executor.execute { runCatching { cache.save(snapshot) }.onFailure { diagnostics.event("cache_save_failed") } }
                     updateBlockNotice(req.id,result,baseline)
                     if(!same || chosen?.id!=target.id) {
                         selectedDay=null;trainingWeek=null;workoutOpen=false;workoutId=null;detailContext=null;workoutColumn=null
@@ -827,14 +828,31 @@ class MainActivity : ComponentActivity() {
                 val fresh=remember(context,plan?.fingerprint) { if(context!=null && plan!=null) LocalSession.fresh(context,chosen!!.name,(discovery!!.days.indexOf(day)+1).coerceAtLeast(1),plan) else null }
                 val active=remember(saved,fresh,workoutId,plan,scope) { (saved ?: fresh?.takeIf { workoutId==null })?.let { if(plan!=null) it.withPlan(plan) else it }?.let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it } }
                 var workoutHistory by remember { mutableStateOf<List<HistoryEntry>>(emptyList()) }
+                var workoutNotes by remember { mutableStateOf<List<WorkoutNoteHistory>>(emptyList()) }
                 LaunchedEffect(workoutOpen,sessions,sheetId,chosen,projection,archiveState.blocks) {
                     if(workoutOpen) {
                         val map=if(archiveState.sheet==sheetId) archiveState.blocks.toMutableMap() else mutableMapOf()
                         val selected=chosen;val projected=projection
                         if(selected!=null && projected!=null) map[selected.id]=ArchivedBlock(selected,projected,0)
                         val snapshot=sessions;val sid=sheetId
-                        workoutHistory=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { historyEntries(snapshot,sid,map.values.toList()) }
-                    } else workoutHistory=emptyList()
+                        val (entries,notes)=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { historyEntries(snapshot,sid,map.values.toList()) to workoutNoteEntries(snapshot,sid,map.values.toList()) }
+                        workoutHistory=entries;workoutNotes=notes
+                    } else { workoutHistory=emptyList();workoutNotes=emptyList() }
+                }
+                val priorActuals=remember(plan,allItems) {
+                    if(plan==null || plan.previous.isEmpty()) emptyMap() else {
+                        val prior=allItems.singleOrNull { it.plan.day.headerRow==plan.day.headerRow && it.plan.week.number==plan.week.number-1 }
+                        val oldSession=prior?.session
+                        if(oldSession==null) emptyMap() else plan.exercises.flatMap { e->
+                            val old=plan.prior(e)?.takeIf { ExerciseNames.sameExercise(it.name,e.name) && it.layout==e.layout && !it.countMismatch && !e.countMismatch }
+                            if(old==null || plan.exercises.count { ExerciseNames.sameExercise(it.name,e.name) }!=1 || plan.previous.count { ExerciseNames.sameExercise(it.name,e.name) }!=1) emptyList()
+                            else e.sets.mapNotNull { s->
+                                val previous=old.sets.getOrNull(s.index-1) ?: return@mapNotNull null
+                                val key=WorkoutChecklist.key(old,previous)
+                                oldSession.sets[key]?.takeIf { key !in oldSession.reopenedKeys && ExerciseNames.sameExercise(it.name,e.name) && it.number==s.index }?.let { WorkoutChecklist.key(e,s) to it.actual }
+                            }
+                        }.toMap()
+                    }
                 }
                 val persistentNotes=remember(sessions,scope,active) {
                     (sessions.filter { scope.isNotBlank() && it.sheetScope==scope }+listOfNotNull(active)).flatMap { it.personalNotes.entries }.groupBy { it.key }.mapValues { (_,entries)->entries.maxBy { it.value.updated }.value }
@@ -982,7 +1000,7 @@ class MainActivity : ComponentActivity() {
                         screen==1 && workoutOpen && plan!=null && active!=null && data!=null -> WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },{ s,done->saveTimingSession(s,done) },
                             ::openExerciseLink,
                             ::selectVideo,{ screen=2;workoutOpen=false },::copyText,{ event->diagnostics.event(event) },{changeWorkoutPause(active)},
-                            {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp),restEnabled,restAsked,::setRestPreference,workoutHistory,sessions.filter { it.sheetScope==scope })
+                            {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp),restEnabled,restAsked,::setRestPreference,workoutHistory,workoutNotes,priorActuals)
                         screen==1 -> TrainingWeekScreen(chosen?.name.orEmpty(),groups,trainingColumn,weekItems,running,saving||busy,
                             {col->trainingWeek=col},
                             {item->detailContext=item.context;workoutOpen=false},

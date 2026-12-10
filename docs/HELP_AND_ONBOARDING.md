@@ -40,3 +40,5 @@ Build 35 user-approved visual refinement: gesture steps 2–4 insert a temporary
 Color legend: red means errors, yellow means warnings, grey means lower-priority notes. Explain the general severity rather than restricting yellow to the currently available main-lift warning category. Keep Help and tour text consistent in both languages.
 
 Build 36 refinement: the synthetic Ignore swipe repeats only while its gesture step is visible. Show the initial card for 1.2 seconds, reveal Ignore, hold for 0.75 seconds, then show the ignored/Undo result for 1.8 seconds and reset. The same stage is used by the inline and fallback views; disabled animation/touch exploration retains the static illustration and text. No real ignore state or data changes; the other steps and tour version are unchanged. Device acceptance pending.
+
+Build 37: clarify import source and severity (other notes, e.g. accessory recognition) and manual sync in step 5. Update DE/EN training/feedback help for set reopen, check-only semantics, timer preference, exercise review, history and local notes. Device verification and comprehensive destination registry remain pending; no new first-use tour rollout.

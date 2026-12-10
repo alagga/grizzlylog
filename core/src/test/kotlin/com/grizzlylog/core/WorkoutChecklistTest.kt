@@ -2,6 +2,13 @@ package com.grizzlylog.core
 import kotlin.test.*
 
 class WorkoutChecklistTest {
+    @Test fun explicitReopenOverridesSavedAndImportedWithoutDeletingEvidence() {
+        val key="16:1"
+        assertTrue(WorkoutChecklist.isDone(key,setOf(key),emptySet(),emptySet(),emptySet()))
+        assertFalse(WorkoutChecklist.isDone(key,setOf(key),emptySet(),setOf(key),setOf(key)))
+        assertTrue(WorkoutChecklist.isDone(key,emptySet(),setOf(key),emptySet(),emptySet()))
+        assertFalse(WorkoutChecklist.isDone(key,emptySet(),emptySet(),emptySet(),emptySet()))
+    }
     @Test fun sharedWeightAndUnweightedSets() {
         val s=PlanSet(1,16,"20","","","",null,false,"")
         val e=PlanExercise("Kettlebell Jumps",16,2,Layout.GROUPED,listOf(s,s.copy(index=2)),raw="8")

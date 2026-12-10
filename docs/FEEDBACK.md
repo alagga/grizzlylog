@@ -21,3 +21,6 @@ A missing required set note blocks that item's send. If a requested video is mis
 - Does the app know delivery status? No. A share handoff is not delivery; manually confirm.
 - Can I change exercise feedback after sharing? Yes. The affected caption becomes pending again.
 - Does feedback write to Google Sheets? No. Local preview is read-only. Safe actual-set synchronization is a separate milestone.
+
+## Build 37 superseding requirement
+New feedback is exercise-level only. Existing per-set text/video/captions preserved; no new per-set text required. After all sets of a filmed exercise are confirmed, ask to review even if draft exists. Save confirms, Later retains text and asks before sharing, No feedback only for empty text; explicit decline allowed, never implies video waived. Review gates send/copy/mark in Feedback; independently retain missing-video confirmation and manual receipts. Required missing actuals remain repairable in Feedback (no invented captions). Reopen/reconfirm invalidates review. Legacy completed receipts migrated conservatively; verify on device.

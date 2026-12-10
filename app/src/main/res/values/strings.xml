@@ -113,7 +113,7 @@
     <string name="personal_notes">Personal notes</string>
     <string name="add_note">Add note</string>
     <string name="edit_note">Edit note</string>
-    <string name="personal_note_info">Kept for this exercise in this spreadsheet across training weeks and blocks. Not included in coach feedback. Clear the text to remove it.</string>
+    <string name="personal_note_info">This note stays local for the exercise. New sheet notes are included; older versions remain in history. Nothing is sent or written to the sheet automatically.</string>
     <string name="current_feedback">Coach feedback: %1$s</string>
     <string name="backup_count">Imported %1$d new sessions; existing sessions unchanged.</string>
     <string name="clear_local_confirm">Remove this locally saved set and its feedback/video link? The sheet remains unchanged.</string>
@@ -158,15 +158,15 @@
     <string name="feedback_missing_count">%1$d required items missing</string>
     <string name="feedback_edit_title">Prepare feedback</string>
     <string name="feedback_legacy_info">The original filming requirements are unavailable. Existing notes can be shared, but completion cannot be verified.</string>
-    <string name="feedback_group_requirement">Film one chosen set for this exercise and add set feedback.</string>
-    <string name="feedback_film_required">Video and set feedback required</string>
+    <string name="feedback_group_requirement">Choose and film one set of this exercise. Feedback applies to the whole exercise.</string>
+    <string name="feedback_film_required">Video required</string>
     <string name="feedback_video_attached">Video attached</string>
     <string name="feedback_send_title">Send feedback</string>
     <string name="feedback_share_info">Share in order. Confirm after sending in WhatsApp; undo the check if sending failed.</string>
     <string name="feedback_no_items">No feedback items yet.</string>
     <string name="feedback_step">Message %1$d</string>
     <string name="feedback_shared">Marked sent</string>
-    <string name="feedback_missing_item">Required set feedback missing.</string>
+    <string name="feedback_missing_item">Required set data is missing.</string>
     <string name="feedback_share_text">Share text</string>
     <string name="feedback_confirm_title">Message sent?</string>
     <string name="feedback_confirm_info">Android cannot confirm delivery. Mark this message sent only after you have sent it.</string>
