@@ -67,14 +67,14 @@ object GrizzlyLayout {
     val chipGap=8.dp
 }
 @Composable
-fun GrizzlyChipStrip(state:LazyListState=rememberLazyListState(),content:LazyListScope.()->Unit) {
-    LazyRow(Modifier.fillMaxWidth(),state=state,
+fun GrizzlyChipStrip(state:LazyListState=rememberLazyListState(),modifier:Modifier=Modifier,content:LazyListScope.()->Unit) {
+    LazyRow(modifier.fillMaxWidth(),state=state,
         contentPadding=PaddingValues(horizontal=GrizzlyLayout.pageInset),
         horizontalArrangement=Arrangement.spacedBy(GrizzlyLayout.chipGap),content=content)
 }
 
 @Composable
-fun GrizzlyHelpDialog(@StringRes overview:Int?=null,includeReview:Boolean=false,onClose:()->Unit) {
+fun GrizzlyHelpDialog(@StringRes overview:Int?=null,includeReview:Boolean=false,onReplay:(()->Unit)?=null,replayEnabled:Boolean=true,onClose:()->Unit) {
     AlertDialog(onDismissRequest=onClose,title={Text(stringResource(R.string.help_title))},
         text={
             Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -89,5 +89,6 @@ fun GrizzlyHelpDialog(@StringRes overview:Int?=null,includeReview:Boolean=false,
                 }
             }
         },
+        dismissButton={if(onReplay!=null) TextButton(onClick=onReplay,enabled=replayEnabled) {Text(stringResource(R.string.tour_replay))}},
         confirmButton={TextButton(onClick=onClose) {Text(stringResource(android.R.string.ok))}})
 }

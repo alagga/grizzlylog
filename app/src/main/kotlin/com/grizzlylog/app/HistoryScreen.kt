@@ -40,7 +40,7 @@ fun historyEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<Archive
     return local+imported
 }
 @Composable
-fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab?,selectedPlan:PlanProjection?,archive:ArchiveState,modifier:Modifier=Modifier,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit) {
+fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab?,selectedPlan:PlanProjection?,archive:ArchiveState,modifier:Modifier=Modifier,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,allowTour:Boolean) {
     var query by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var mode by rememberSaveable { mutableIntStateOf(0) }
@@ -63,7 +63,7 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
             }
             OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.search_history))},singleLine=true,modifier=Modifier.fillMaxWidth())
             Text(stringResource(R.string.history_scope),style=MaterialTheme.typography.bodySmall)
-            if(archive.sheet==sheet) ArchiveSummary(archive,selectedTab?.id,recheck,onRecheck,onExternal)
+            if(archive.sheet==sheet) ArchiveSummary(archive,selectedTab?.id,recheck,onRecheck,onExternal,allowTour)
         }
         if(mode==0) {
             if(grouped==null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
