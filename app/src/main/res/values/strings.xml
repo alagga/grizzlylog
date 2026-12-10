@@ -332,7 +332,7 @@
     <string name="review_ignored_feedback">Finding ignored</string>
     <string name="review_restored_feedback">Finding restored</string>
     <string name="review_undo">Undo</string>
-    <string name="help_review_categories">Open Import review from Plan or History. Red filters show errors, yellow shows main-lift warnings, and grey shows lower-priority notes and ignored findings. Choose a block to narrow the list. Historical warnings are optional; prioritize plan mapping.</string>
+    <string name="help_review_categories">Open Import review from Plan or History. Red filters show errors, yellow shows warnings, and grey shows lower-priority notes and ignored findings. Choose a block to narrow the list. Historical warnings are optional; prioritize plan mapping.</string>
     <string name="help_review_actions">Tap a card to open its cell in Google Sheets. Long-press to copy the finding. Swipe from right to left to ignore an optional finding; Undo restores it. In Ignored, swipe again to restore. Critical plan findings cannot be ignored.</string>
     <string name="help_review_recheck">After correcting a cell, return to GrizzlyLog. It checks the affected area again. Use the sync icon on a card to retry that finding, or the top sync icon for the last relevant finding or a block. A confirmed correction is shown briefly in green. If a check fails, the finding remains.</string>
     <string name="help_review_support">If a valid, recurring way of recording sets is not recognized, contact the developer with a copied finding and an anonymized example. You do not need to rewrite your entire training history.</string>
@@ -346,7 +346,7 @@
     <string name="tour_reset_action">Reset all introductions</string>
     <string name="tour_reset_done">Introductions reset</string>
     <string name="tour_filter_title">Find what matters</string>
-    <string name="tour_filter_text">Choose a colored category or a block. Red means errors, yellow means important main-lift warnings, grey means optional notes.</string>
+    <string name="tour_filter_text">Choose a colored category or a block. Red means errors, yellow means warnings, grey means optional notes.</string>
     <string name="tour_open_title">Open and correct</string>
     <string name="tour_open_text">Tap a finding to jump to its Google Sheets cell. Correct the entry there, then return to GrizzlyLog.</string>
     <string name="tour_copy_title">Copy a finding</string>
@@ -361,4 +361,5 @@
     <string name="tour_demo_tap">Tap once</string>
     <string name="tour_demo_hold">Touch and hold</string>
     <string name="tour_demo_undo">Ignored • Undo</string>
+    <string name="tour_demo_swipe">Swipe left · example</string>
 </resources>

@@ -178,13 +178,15 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
     val listState=rememberLazyListState()
     val steps=remember { listOf(
         GuidedStep("filters",R.string.tour_filter_title,R.string.tour_filter_text),
-        GuidedStep("card",R.string.tour_open_title,R.string.tour_open_text),
-        GuidedStep("card",R.string.tour_copy_title,R.string.tour_copy_text),
-        GuidedStep(null,R.string.tour_swipe_title,R.string.tour_swipe_text),
+        GuidedStep("gesture-card",R.string.tour_open_title,R.string.tour_open_text),
+        GuidedStep("gesture-card",R.string.tour_copy_title,R.string.tour_copy_text),
+        GuidedStep("gesture-card",R.string.tour_swipe_title,R.string.tour_swipe_text),
         GuidedStep("sync",R.string.tour_sync_title,R.string.tour_sync_text)
     ) }
     val safe=allowTour && !state.syncing && !checking && !showFixed && blocks.isNotEmpty()
     val tourActive=tourStep in steps.indices
+    val gesture=when(tourStep) { 1->TourGesture.TAP;2->TourGesture.HOLD;3->TourGesture.SWIPE;else->null }
+    val inlineDemo=tourActive && safe && gesture!=null
     fun startTour() {
         if(!safe) return
         restoreIndex=listState.firstVisibleItemIndex
@@ -213,10 +215,15 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
     LaunchedEffect(listState.isScrollInProgress) {
         if(listState.isScrollInProgress && !tourActive) interacted=true
     }
-    LaunchedEffect(tourStep) {
+    LaunchedEffect(tourStep,inlineDemo) {
         when(tourStep) {
             0,4 -> listState.scrollToItem(0)
-            1,2 -> if(visible.isNotEmpty()) listState.scrollToItem(if(fixed!=null) 2 else 1)
+            1,2,3 -> if(inlineDemo) {
+                // The transient sample is always the first item after the controls.
+                // Wait for the lazy list to include it before scrolling.
+                withFrameNanos { }
+                listState.scrollToItem(1)
+            }
         }
     }
     LaunchedEffect(fixed) {
@@ -303,6 +310,9 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                             }
                         }
                     }
+                    if(inlineDemo && gesture!=null) item(key="tour-gesture-example") {
+                        ReviewTourSample(gesture,Modifier.padding(horizontal=GrizzlyLayout.pageInset).tourAnchor(anchors,"gesture-card"))
+                    }
                     if(fixed!=null) item(key="review_fixed") {
                         AnimatedVisibility(visible=showFixed,exit=shrinkVertically(animationSpec=tween(300))+fadeOut(animationSpec=tween(250))) {
                             val f=fixed.target!!
@@ -347,7 +357,7 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                             enabled=!checking,onClickLabel=stringResource(R.string.review_open_cell),onLongClickLabel=stringResource(R.string.review_copy),
                             onClick={open(target)},onLongClick={interacted=true;clipboard.setText(AnnotatedString(copyText));coroutineScope.launch { snackbar.showSnackbar(copied,duration=SnackbarDuration.Short) }})) {
                             Column(Modifier.padding(start=12.dp,end=8.dp,top=6.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                                Row(modifier=if(row.key==visible.firstOrNull()?.key) Modifier.tourAnchor(anchors,"card") else Modifier,verticalAlignment=Alignment.CenterVertically) {
+                                Row(verticalAlignment=Alignment.CenterVertically) {
                                     Text(location,style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f))
                                     IconButton(onClick={check(target)},enabled=!checking && !state.syncing) { Icon(painterResource(R.drawable.ic_review_sync),stringResource(R.string.review_recheck_cell),modifier=Modifier.size(20.dp)) }
                                 }
@@ -378,18 +388,39 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
             }
             if(tourActive && safe) {
                 val step=steps[tourStep]
-                val demo: (@Composable ()->Unit)? = when(tourStep) {
-                    1 -> { { TourGestureDemo(TourGesture.TAP) } }
-                    2 -> { { TourGestureDemo(TourGesture.HOLD) } }
-                    3 -> { { TourGestureDemo(TourGesture.SWIPE) } }
-                    else -> null
-                }
+                val demo: (@Composable ()->Unit)? = gesture?.let { g -> { ReviewTourSample(g) } }
                 GuidedTourOverlay(step,tourStep,steps.size,tourRoot,anchors[step.anchor],
                     onBack={if(tourStep>0) tourStep--},onNext={
                         val next=TourPolicy.next(tourStep,steps.size)
                         if(next<0) closeTour(true) else tourStep=next
-                    },onSkip={closeTour(true)},demonstration=demo)
+                    },onSkip={closeTour(true)},fallbackDemonstration=demo)
             }
+            }
+        }
+    }
+}
+
+/** Synthetic row, visually aligned with real review cards, but no source identity,
+ * gesture handler, sync action or mutation callback. */
+@Composable
+private fun ReviewTourSample(gesture:TourGesture,modifier:Modifier=Modifier) {
+    TourGestureStage(gesture=gesture,modifier=modifier,
+        swipeAction=stringResource(R.string.review_ignore),
+        swipeDone=stringResource(R.string.tour_demo_undo)) {
+        OutlinedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(start=12.dp,end=12.dp,top=10.dp,bottom=12.dp),
+                verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text(stringResource(R.string.tour_sample),style=MaterialTheme.typography.labelMedium,
+                        color=MaterialTheme.colorScheme.primary,modifier=Modifier.weight(1f))
+                    Icon(painterResource(R.drawable.ic_review_sync),null,Modifier.size(20.dp),
+                        tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(stringResource(R.string.tour_sample_exercise),style=MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.tour_sample_finding),style=MaterialTheme.typography.titleSmall,
+                    color=ReviewFilter.MAIN_WARNING.accent())
+                Text(stringResource(R.string.review_original),style=MaterialTheme.typography.labelMedium)
+                Text("8@8",style=MaterialTheme.typography.bodyMedium)
             }
         }
     }
