@@ -196,7 +196,7 @@
     <string name="shared_weight_hint">Shared sheet weight: %1$s kg (suggestion only)</string>
     <string name="help_title">Help</string>
     <string name="help_plan">Select a block, then a week. The plan updates automatically when the app is opened and periodically while it is in use. Pull down in the overview or select Refresh now from the menu.</string>
-    <string name="help_training">Start an imported day. Use the check button to confirm or reopen a set. A check without measurements counts only as completion. Previous week values refer to the same exercise on the same day; switch to Entire history for other sessions. Notes are editable locally. Swipe away the rest timer or disable it in Settings. Finish with Session RPE.</string>
+    <string name="help_training">Start an imported day. Columns show kg, reps and RPE; targets and previous week are below each set. Use the check button to confirm or reopen a set. A check without measurements counts only as completion. History initially shows the same exercise on the same training day. Notes are editable locally. The rest timer appears only after consent and can be swiped away or disabled in Settings. Finish with Session RPE.</string>
     <string name="help_feedback">Review exercise feedback after completing its sets, defer it or explicitly decline. Video requirements are independent. Share messages one at a time and confirm sending.</string>
     <string name="help_history">Browse recorded sets by exercise or session.</string>
     <string name="refresh_plan">Refresh now</string>
@@ -386,4 +386,5 @@
     <string name="history_entire">Entire history</string>
     <string name="history_current_block_info">Previous weeks of this exercise on the same training day. Ambiguous matches are excluded.</string>
     <string name="history_entire_info">Earlier sessions of this exercise variant across available blocks and training days.</string>
+    <string name="set_short">Set</string>
 </resources>

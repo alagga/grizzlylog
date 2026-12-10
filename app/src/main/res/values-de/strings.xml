@@ -196,7 +196,7 @@
     <string name="shared_weight_hint">Gemeinsames Tabellengewicht: %1$s kg (Vorschlag)</string>
     <string name="help_title">Hilfe</string>
     <string name="help_plan">Wähle einen Block und eine Woche. Der Plan wird beim Öffnen und während der Nutzung automatisch aktualisiert. Ziehe die Übersicht nach unten oder wähle Jetzt aktualisieren im Menü.</string>
-    <string name="help_training">Starte einen importierten Tag. Mit dem Haken bestätigst du einen Satz oder öffnest ihn zur Bearbeitung. Ein Haken ohne Messwerte zählt nur als Abschluss. Vorwochenwerte beziehen sich auf dieselbe Übung am selben Tag; im Verlauf kannst du zu Gesamte Historie wechseln. Notizen sind lokal editierbar. Der Pausentimer lässt sich seitlich ausblenden oder in Einstellungen deaktivieren. Beende mit Session-RPE.</string>
+    <string name="help_training">Starte einen importierten Tag. Die Spalten zeigen kg, Wiederholungen und RPE; Sollwerte und Vorwoche stehen unter dem jeweiligen Satz. Mit dem Haken bestätigst du einen Satz oder öffnest ihn zur Bearbeitung. Ein Haken ohne Messwerte zählt nur als Abschluss. Die Historie zeigt zunächst dieselbe Übung am selben Trainingstag. Notizen sind lokal editierbar. Der Pausentimer erscheint erst nach deiner Zustimmung und kann seitlich ausgeblendet oder in Einstellungen deaktiviert werden. Beende mit Session-RPE.</string>
     <string name="help_feedback">Übungsfeedback kannst du nach der letzten Bestätigung prüfen, später ergänzen oder bewusst auslassen. Videos bleiben unabhängig erforderlich. Teile Nachrichten einzeln und bestätige den Versand.</string>
     <string name="help_history">Durchsuche aufgezeichnete Sätze nach Übung oder Training.</string>
     <string name="refresh_plan">Jetzt aktualisieren</string>
@@ -386,4 +386,5 @@
     <string name="history_entire">Gesamte Historie</string>
     <string name="history_current_block_info">Vorwochen dieser Übung am selben Trainingstag. Mehrdeutige Zuordnungen werden nicht übernommen.</string>
     <string name="history_entire_info">Frühere Einheiten dieser Übungsvariante aus allen verfügbaren Blöcken und Trainingstagen.</string>
+    <string name="set_short">Satz</string>
 </resources>

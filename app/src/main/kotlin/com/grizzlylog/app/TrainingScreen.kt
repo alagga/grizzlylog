@@ -7,6 +7,8 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.BorderStroke
@@ -44,24 +46,24 @@ private fun setKey(e:PlanExercise,s:PlanSet)=e.row.toString()+":"+s.index
 private fun PlanExercise.sheetNotes()=listOf(notes)+sets.map { it.notes }
 
 @Composable
-private fun NumericCell(value:String,onChange:(String)->Unit,label:String,target:String,integer:Boolean,enabled:Boolean,modifier:Modifier=Modifier) {
+private fun NumericCell(value:String,onChange:(String)->Unit,label:String,target:String,integer:Boolean,enabled:Boolean,modifier:Modifier=Modifier,compact:Boolean=false) {
     val colors=MaterialTheme.colorScheme
     Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
-        Text(label,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
+        if(!compact) Text(label,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
         BasicTextField(value=value,onValueChange={ v ->
             if(v.length<=12 && v.all { it.isDigit() || (!integer && (it==',' || it=='.')) }) onChange(v)
         },enabled=enabled,singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=if(integer) KeyboardType.Number else KeyboardType.Decimal),
-            textStyle=MaterialTheme.typography.titleMedium.copy(color=if(enabled) colors.onSurface else colors.onSurfaceVariant.copy(alpha=.65f),textAlign=TextAlign.Center),
+            textStyle=(if(compact) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium).copy(color=if(enabled) colors.onSurface else colors.onSurfaceVariant.copy(alpha=.65f),textAlign=TextAlign.Center),
             cursorBrush=SolidColor(colors.primary),modifier=Modifier.fillMaxWidth().semantics { contentDescription=label },
             decorationBox={ inner ->
-                Box(Modifier.fillMaxWidth().heightIn(min=46.dp).background(if(enabled) colors.surface else colors.surfaceVariant,RoundedCornerShape(9.dp))
-                    .border(1.dp,colors.outlineVariant,RoundedCornerShape(9.dp)).padding(horizontal=3.dp,vertical=10.dp),
+                Box(Modifier.fillMaxWidth().heightIn(min=48.dp).background(if(enabled) colors.surface else colors.surfaceVariant,RoundedCornerShape(9.dp))
+                    .border(1.dp,colors.outlineVariant,RoundedCornerShape(9.dp)).padding(horizontal=3.dp,vertical=if(compact) 6.dp else 10.dp),
                     contentAlignment=Alignment.Center) {
                     if(value.isBlank()) Text("—",color=colors.onSurfaceVariant,style=MaterialTheme.typography.titleMedium)
                     inner()
                 }
             })
-        Text(if(target.isBlank()) "—" else stringResource(R.string.target_field,target),style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant,textAlign=TextAlign.Center)
+        if(!compact) Text(if(target.isBlank()) "—" else stringResource(R.string.target_field,target),style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant,textAlign=TextAlign.Center)
     }
 }
 
@@ -69,7 +71,7 @@ private fun NumericCell(value:String,onChange:(String)->Unit,label:String,target
 private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSession,saving:Boolean,
                       onSave:(LocalSession,(Boolean)->Unit)->Unit,onRest:()->Unit,
                       onVideo:(LocalSession,LocalSet)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
-                      onEvent:(String)->Unit,priorActual:Actual?=null,priorSuppressed:Boolean=false) {
+                      onEvent:(String)->Unit,priorActual:Actual?=null,priorSuppressed:Boolean=false,compact:Boolean=false) {
     val k=setKey(e,s)
     val local=session.sets[k]
     val initial=local?.actual ?: s.actual
@@ -89,21 +91,27 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     val old=plan.prior(e)?.takeIf { ExerciseNames.sameExercise(it.name,e.name) && it.layout==e.layout && !it.countMismatch && !e.countMismatch && plan.exercises.count { x->ExerciseNames.sameExercise(x.name,e.name) }==1 && plan.previous.count { x->ExerciseNames.sameExercise(x.name,e.name) }==1 }
     val prev=old?.sets?.getOrNull(s.index-1)
     val before=if(priorSuppressed) "" else (priorActual ?: prev?.actual)?.let { "${it.reps} × ${decimalText(it.kg)} kg @ ${decimalText(it.rpe).ifBlank { "—" }}" } ?: prev?.measurement?.takeIf { it.hasKnownValues }?.display().orEmpty()
-    HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+    if(s.index>1 || !compact) HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+    val videoAction=local!=null && (s.film || (e.layout==Layout.GROUPED && e.sets.any { it.film }) || local.video!=null)
+    if(!compact) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.set_number,s.index),style=MaterialTheme.typography.titleSmall,modifier=Modifier.weight(1f))
         if(s.film) FilmIcon(e.layout==Layout.GROUPED)
-        if(local!=null && (s.film || (e.layout==Layout.GROUPED && e.sets.any { it.film }) || local.video!=null)) IconButton(onClick={onVideo(session,local)},enabled=!saving) {
+        if(videoAction && local!=null) IconButton(onClick={onVideo(session,local)},enabled=!saving) {
             Icon(painterResource(R.drawable.ic_workout_camera),stringResource(if(local.video==null) R.string.pick_video else R.string.replace_video),
                 tint=if(local.video!=null) green else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(compact) 4.dp else 7.dp)) {
+        val setLabel=stringResource(R.string.set_number,s.index)
+        if(compact) Column(Modifier.width(38.dp).semantics { contentDescription=setLabel },horizontalAlignment=Alignment.CenterHorizontally) {
+            Text(s.index.toString(),style=MaterialTheme.typography.labelLarge)
+            if(s.film) FilmIcon(e.layout==Layout.GROUPED)
+        }
         val editable=!saving && !checked
         val emptyChecked=checked && initial==null && sourceMarker==null && session.checked(k)
-        NumericCell(if(emptyChecked) "" else kg,{kg=it},"kg",s.kg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f))
-        PickerCell(if(emptyChecked) "" else reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(reps),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true)
-        PickerCell(if(emptyChecked) "" else rpe,{rpe=it},"RPE",s.rpe,TrainingInputs.rpeChoices,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true)
+        NumericCell(if(emptyChecked) "" else kg,{kg=it},"kg",s.kg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),compact)
+        PickerCell(if(emptyChecked) "" else reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(reps),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact)
+        PickerCell(if(emptyChecked) "" else rpe,{rpe=it},"RPE",s.rpe,TrainingInputs.rpeChoices,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact)
         FilledIconButton(onClick={
             if(checked) {
                 onSave(session.reopenSet(k,e.name)) { ok->if(ok) onEvent("set_reopened") }
@@ -121,7 +129,21 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
             Icon(painterResource(R.drawable.ic_done),stringResource(if(checked) R.string.reopen_set else R.string.save_set))
         }
     }
-    if(before.isNotBlank()) Text(stringResource(R.string.previous_value,before),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    if(compact) {
+        Row(Modifier.fillMaxWidth().padding(start=42.dp),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                if(listOf(s.reps,s.kg,s.rpe).any { it.isNotBlank() }) {
+                    val target=stringResource(if(s.durationSeconds!=null) R.string.targets_duration else R.string.targets,s.reps.ifBlank{"—"},s.kg.ifBlank{"—"},s.rpe.ifBlank{"—"})
+                    Text(stringResource(R.string.target_field,target),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if(before.isNotBlank()) Text(stringResource(R.string.previous_value,before),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if(videoAction && local!=null) IconButton(onClick={onVideo(session,local)},enabled=!saving) {
+                Icon(painterResource(R.drawable.ic_workout_camera),stringResource(if(local.video==null) R.string.pick_video else R.string.replace_video),
+                    tint=if(local.video!=null) green else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    } else if(before.isNotBlank()) Text(stringResource(R.string.previous_value,before),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(local?.note?.isNotBlank()==true) Text(local.note,style=MaterialTheme.typography.bodySmall)
 
 }
@@ -144,20 +166,21 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     var duration by rememberSaveable { mutableIntStateOf(120) }
     var timerMenu by remember { mutableStateOf(false) }
     var hideMessage by rememberSaveable(session.id) { mutableStateOf(false) }
-    var askTimer by rememberSaveable(session.id) { mutableStateOf(!restAsked) }
     var historyRow by rememberSaveable(session.id) { mutableStateOf<Int?>(null) }
     var entireHistory by rememberSaveable(session.id) { mutableStateOf(false) }
     var noteHistoryName by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var feedbackReview by rememberSaveable(session.id) { mutableStateOf(false) }
     var prompted by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     val restHidden=session.restHiddenFor!=null && session.restHiddenFor==session.timing.startedAt
+    val restDisplay=RestTimerPolicy.display(restAsked,restEnabled,session.timing.running,session.finished,restHidden)
+    val canStartRest by rememberUpdatedState(restDisplay==RestTimerDisplay.TIMER)
     fun hideRest() {
         if(saving || session.timing.startedAt==null) return
         onSaveResult(session.copy(restHiddenFor=session.timing.startedAt)) { ok->if(ok) { deadline=0;hideMessage=true } }
     }
     val currentHide by rememberUpdatedState(newValue={hideRest()})
     LaunchedEffect(hideMessage) { if(hideMessage) { delay(6000);hideMessage=false } }
-    LaunchedEffect(restEnabled,restHidden) { if(!restEnabled || restHidden) deadline=0 }
+    LaunchedEffect(restDisplay) { if(restDisplay!=RestTimerDisplay.TIMER) { deadline=0;seconds=0;timerMenu=false } }
     LaunchedEffect(session.id,session.sets,session.checkedItems,session.reopenedKeys,session.feedbackReviews,saving,feedback,personal) {
         if(!saving && session.timing.running && feedback==null && personal==null) {
             val pending=session.pendingExerciseFeedback()
@@ -181,7 +204,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     }
     val total=WorkoutChecklist.total(plan)
     val completed=WorkoutChecklist.done(plan,session.sets.keys,session.checkedItems,session.reopenedKeys)
-    Column(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text(session.block+" · "+session.week,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f))
             if(session.timing.running) TextButton(onClick=onPauseToggle,enabled=!saving) {
@@ -199,13 +222,15 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
         }
         LinearProgressIndicator(progress={if(total==0) 0f else completed.toFloat()/total},modifier=Modifier.fillMaxWidth())
         if(changed) Text(stringResource(R.string.changed_plan),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
-        if(!restAsked && askTimer && session.timing.running) Row(verticalAlignment=Alignment.CenterVertically) {
-            Text(stringResource(R.string.rest_ask),modifier=Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
-            TextButton(onClick={askTimer=false;onRestPreference(true)}) { Text(stringResource(R.string.rest_enable)) }
-            TextButton(onClick={askTimer=false;onRestPreference(false)}) { Text(stringResource(R.string.rest_disable)) }
+        if(restDisplay==RestTimerDisplay.ASK) Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
+            Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text(stringResource(R.string.rest_ask),modifier=Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
+                TextButton(onClick={onRestPreference(false)}) { Text(stringResource(R.string.rest_disable)) }
+                TextButton(onClick={onRestPreference(true)}) { Text(stringResource(R.string.rest_enable)) }
+            }
         }
         val hideLabel=stringResource(R.string.rest_hide)
-        if(restEnabled && !restHidden && !session.finished) Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant,
+        if(restDisplay==RestTimerDisplay.TIMER) Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant,
             modifier=Modifier.pointerInput(session.id,session.timing.startedAt,saving) {
                 var distance=0f
                 detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={if(kotlin.math.abs(distance)>72.dp.toPx()) currentHide()}) { change,amount->change.consume();distance+=amount }
@@ -235,7 +260,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                 }
             }
         }
-        LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(16.dp),contentPadding=PaddingValues(bottom=12.dp)) {
+        LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=12.dp)) {
             items(plan.exercises,key={it.row}) { e ->
                 val old=plan.prior(e)
                 val different=old!=null && !ExerciseNames.sameExercise(e.name,old.name)
@@ -244,15 +269,15 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                 val note=PersonalNote.merged(persistentNotes[exerciseKey],sourceNotes).first
                 val urls=links.filterKeys { (r,col)-> (r==e.row || e.sets.any { it.row==r }) && (col<3 || col==plan.week.startColumn+5) }.values.flatten().distinct()
                 val done=if(e.warmup) session.setComplete(WorkoutChecklist.key(e),e.completionMarker) else e.sets.isNotEmpty() && e.sets.all { s->session.setComplete(setKey(e,s),s.completed) }
-                OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,if(done) weekStatusColor(WeekStatus.COMPLETE).copy(alpha=.55f) else MaterialTheme.colorScheme.outlineVariant),
+                OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),border=BorderStroke(1.dp,if(done) weekStatusColor(WeekStatus.COMPLETE).copy(alpha=.55f) else MaterialTheme.colorScheme.outlineVariant),
                     colors=CardDefaults.outlinedCardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         Surface(color=MaterialTheme.colorScheme.primary.copy(alpha=.09f),modifier=Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.padding(horizontal=8.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(0.dp)) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(e.label.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
-                                    if(e.label.detail.isNotBlank()) Text(e.label.detail,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(if(e.warmup) stringResource(R.string.warmup) else stringResource(R.string.set_count,e.count),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(e.label.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+                                    if(e.label.detail.isNotBlank()) Text(e.label.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if(e.warmup) Text(stringResource(R.string.warmup),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if(done) Icon(painterResource(R.drawable.ic_done),stringResource(R.string.finished_local),tint=weekStatusColor(WeekStatus.COMPLETE))
                                 IconButton(onClick={entireHistory=false;historyRow=e.row}) { Icon(painterResource(R.drawable.ic_nav_history),stringResource(R.string.exercise_history)) }
@@ -290,13 +315,13 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                                 }
                             }
                         }
-                        Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.padding(horizontal=8.dp,vertical=2.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
                         if(e.warmup) Row(verticalAlignment=Alignment.CenterVertically) {
                             Checkbox(checked=done,onCheckedChange={onSaveResult(session.toggleCheck(WorkoutChecklist.key(e))) { ok->if(ok) onEvent("warmup_checked") }},enabled=!saving)
                             Text(stringResource(R.string.warmup_done))
                         }
                         Row(verticalAlignment=Alignment.CenterVertically) {
-                            Text(note.ifBlank { stringResource(R.string.personal_notes) },style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f).clickable { personal=e.name })
+                            Text(note.ifBlank { stringResource(R.string.personal_notes) },style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).clickable { personal=e.name })
                             IconButton(onClick={personal=e.name},enabled=!saving) { Icon(painterResource(R.drawable.ic_edit_note),stringResource(R.string.edit_note)) }
                             IconButton(onClick={noteHistoryName=e.name}) { Icon(painterResource(R.drawable.ic_nav_history),stringResource(R.string.note_history)) }
                         }
@@ -312,9 +337,19 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                                 }
                             }
                         }
-                        for(s in e.sets) key(session.id,e.row,s.index) {
-                            SetEditor(plan,e,s,session,saving,onSaveResult,
-                                {if(restEnabled && !restHidden) { deadline=SystemClock.elapsedRealtime()+duration*1000L;onEvent("timer_started") }},onVideo,onShare,onCopy,onEvent,priorActuals[setKey(e,s)],setKey(e,s) in priorActuals && priorActuals[setKey(e,s)]==null)
+                        if(e.sets.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val compact=maxWidth>=280.dp && LocalDensity.current.fontScale<=1.2f
+                            Column(verticalArrangement=Arrangement.spacedBy(if(compact) 3.dp else 6.dp)) {
+                                if(compact) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                    Text(stringResource(R.string.set_short),style=MaterialTheme.typography.labelSmall,modifier=Modifier.width(38.dp),textAlign=TextAlign.Center)
+                                    for(label in listOf("kg",stringResource(R.string.reps_short),"RPE")) Text(label,style=MaterialTheme.typography.labelSmall,modifier=Modifier.weight(1f),textAlign=TextAlign.Center,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.width(48.dp))
+                                }
+                                for(s in e.sets) key(session.id,e.row,s.index) {
+                                    SetEditor(plan,e,s,session,saving,onSaveResult,
+                                        {if(canStartRest) { deadline=SystemClock.elapsedRealtime()+duration*1000L;onEvent("timer_started") }},onVideo,onShare,onCopy,onEvent,priorActuals[setKey(e,s)],setKey(e,s) in priorActuals && priorActuals[setKey(e,s)]==null,compact)
+                                }
+                            }
                         }
                         }
                     }
