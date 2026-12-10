@@ -332,7 +332,7 @@
     <string name="review_ignored_feedback">Hinweis ignoriert</string>
     <string name="review_restored_feedback">Hinweis wiederhergestellt</string>
     <string name="review_undo">Rückgängig</string>
-    <string name="help_review_categories">Öffne die Import-Prüfung im Plan oder Verlauf. Rote Filter zeigen Fehler, Gelb zeigt Mainlift-Warnungen, Grau weniger wichtige und ignorierte Hinweise. Wähle einen Block, um die Liste einzugrenzen. Historische Warnungen sind optional; die aktuelle Planzuordnung hat Vorrang.</string>
+    <string name="help_review_categories">Öffne die Import-Prüfung im Plan oder Verlauf. Rote Filter zeigen Fehler, Gelb zeigt Warnungen, Grau weniger wichtige und ignorierte Hinweise. Wähle einen Block, um die Liste einzugrenzen. Historische Warnungen sind optional; die aktuelle Planzuordnung hat Vorrang.</string>
     <string name="help_review_actions">Tippe auf eine Karte, um die Zelle in Google Sheets zu öffnen. Halte sie gedrückt, um den Hinweis zu kopieren. Wische von rechts nach links, um einen optionalen Hinweis zu ignorieren. Mit Rückgängig oder erneutem Wischen unter Ignoriert stellst du ihn wieder her. Kritische Planfehler lassen sich nicht ignorieren.</string>
     <string name="help_review_recheck">Kehre nach einer Zellkorrektur zu GrizzlyLog zurück. Der betroffene Bereich wird erneut geprüft. Mit dem Synchronisierungssymbol auf einer Karte prüfst du diesen Hinweis; oben prüfst du den zuletzt relevanten Hinweis oder einen Block. Eine bestätigte Korrektur erscheint kurz grün. Bei fehlgeschlagener Prüfung bleibt der Hinweis erhalten.</string>
     <string name="help_review_support">Wenn eine gültige, wiederkehrende Schreibweise nicht erkannt wird, wende dich mit einem kopierten Hinweis und einem anonymisierten Beispiel an den Entwickler. Du musst dafür nicht deine gesamte Trainingshistorie umschreiben.</string>
@@ -346,7 +346,7 @@
     <string name="tour_reset_action">Alle Einführungen zurücksetzen</string>
     <string name="tour_reset_done">Einführungen zurückgesetzt</string>
     <string name="tour_filter_title">Das Wichtige finden</string>
-    <string name="tour_filter_text">Wähle eine farbige Kategorie oder einen Block. Rot steht für Fehler, Gelb für wichtige Mainlift-Warnungen, Grau für optionale Hinweise.</string>
+    <string name="tour_filter_text">Wähle eine farbige Kategorie oder einen Block. Rot steht für Fehler, Gelb für Warnungen, Grau für optionale Hinweise.</string>
     <string name="tour_open_title">Öffnen und beheben</string>
     <string name="tour_open_text">Tippe auf einen Hinweis, um die Zelle in Google Sheets zu öffnen. Korrigiere den Eintrag dort und kehre zu GrizzlyLog zurück.</string>
     <string name="tour_copy_title">Hinweis kopieren</string>

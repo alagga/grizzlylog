@@ -218,3 +218,5 @@ Final feature commit 1bbac676c58175f3d21dac931b9cb20a4f1294c7 passed push CI 484
 
 ## Build 35 candidate (2026-12-10)
 User likes build 34 but wants whole card highlighted in steps 2/3 and gesture animation in actual menu instead of explanation panel. Implement synthetic inline review row for steps 2–4, full-stage anchor, scroll to it, tap/hold pulse and swipe to reveal Ignore then simulated Undo. Shared TourGestureStage; text-only panel when spotlight fits, same inert demo in centered fallback when insufficient room/anchor. No data, network or ignore changes; keep version 1 and replay/reset; code35. CI/device acceptance pending. This is a bounded refinement to approved prototype, no other tour rollout or change in P0/P1 priority.
+
+Build 35 wording refinement: user requests general severity legend in Help and tour (red errors, yellow warnings, grey optional notes), without restricting yellow to main lifts. DE/EN resources and design/help documentation updated; classification unchanged. Final CI must cover this commit before APK delivery.
