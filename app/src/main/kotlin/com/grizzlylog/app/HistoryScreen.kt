@@ -16,27 +16,40 @@ import kotlinx.coroutines.withContext
 
 data class HistoryEntry(val id:String,val name:String,val block:String,val week:String,val day:String,
                         val index:Int,val total:Int,val actual:Actual?,val date:Long?,val local:Boolean,
-                        val measurement:ImportedMeasurement?=null,val label:ExerciseLabel=ExerciseNames.presentation(name))
+                        val measurement:ImportedMeasurement?=null,val label:ExerciseLabel=ExerciseNames.presentation(name),
+                        val position:HistoryPosition=HistoryPosition(block,week,day,null,null,null),val occurrenceId:String=id.substringBeforeLast(':'))
 
 /** Current connected spreadsheet only for imported exercise statistics. Unmatched old
  * local drafts remain accessible in the workouts tab; no invented dates or merged variants. */
 fun historyEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<ArchivedBlock>):List<HistoryEntry> {
     val scope=sheet?.let(PlanParser::digest)
-    val contexts=if(sheet==null) emptySet() else blocks.flatMap { b->b.projection.days.map { (_,p)->LocalSession.context(sheet,b.tab.id,p) } }.toSet()
-    val eligible=if(scope==null) sessions else sessions.filter { it.sheetScope==scope || (it.sheetScope.isBlank() && it.context in contexts) }
-    val local=eligible.flatMap { w->w.sets.values.map { s->HistoryEntry(w.id+":"+s.key,s.name,w.block,w.week,w.day,s.number,s.total,s.actual,w.timing.endedAt ?: w.timing.startedAt,true) } }
+    data class Source(val tab:SheetTab,val dayNumber:Int,val plan:PlannedDay)
+    val sources=if(sheet==null) emptyMap() else blocks.flatMap { b->b.projection.days.map { (n,p)->LocalSession.context(sheet,b.tab.id,p) to Source(b.tab,n,p) } }.toMap()
+    val eligible=if(scope==null) sessions else sessions.filter { it.sheetScope==scope || (it.sheetScope.isBlank() && it.context in sources) }
+    val local=eligible.flatMap { w->
+        val source=sources[w.context]?.takeIf { it.plan.fingerprint==w.fingerprint }
+        w.sets.values.filter { it.key !in w.reopenedKeys }.map { s->
+            val row=s.key.substringBefore(':').toIntOrNull()
+            val e=source?.plan?.exercises?.singleOrNull { it.row==row && ExerciseNames.sameExercise(it.name,s.name) && it.sets.any { slot->WorkoutChecklist.key(it,slot)==s.key } }
+            val unique=e!=null && source!=null && source.plan.exercises.count { ExerciseNames.sameExercise(it.name,e.name) }==1
+            HistoryEntry(w.id+":"+s.key,s.name,w.block,w.week,w.day,s.number,s.total,s.actual,w.timing.endedAt ?: w.timing.startedAt,true,
+                position=HistoryPosition(w.block,w.week,w.day,w.dayNumber,source?.plan?.day?.headerRow,e?.row,unique,source?.tab?.id),occurrenceId=w.id+":"+row)
+        }
+    }
     val matched=eligible.groupBy { it.context to it.fingerprint }
-    val imported=if(sheet==null) emptyList() else blocks.flatMap { b->b.projection.days.flatMap { (_,p)->
-        val context=LocalSession.context(sheet,b.tab.id,p)
+    val imported=if(sheet==null) emptyList() else sources.flatMap { (context,source)->
+        val p=source.plan
         val drafts=matched[context to p.fingerprint].orEmpty()
         p.exercises.flatMap { e->e.sets.mapNotNull { s->
             val k=WorkoutChecklist.key(e,s)
             val a=s.actual
-            val exists=drafts.any { w->w.sets[k]?.let { v->v.name==e.name && v.number==s.index && v.total==e.sets.size }==true }
-            if((a==null && s.measurement==null) || exists) null
-            else HistoryEntry("import:"+context+":"+k,e.name,b.tab.name,p.week.label,p.day.title,s.index,e.sets.size,a,null,false,s.measurement,e.label)
+            val m=s.measurement
+            val exists=drafts.any { w->k in w.reopenedKeys || w.sets[k]?.let { v->v.name==e.name && v.number==s.index && v.total==e.sets.size }==true }
+            if((a==null && (m==null || (m.completionMarker && !m.hasKnownValues))) || exists) null
+            else HistoryEntry("import:"+context+":"+k,e.name,source.tab.name,p.week.label,p.day.title,s.index,e.sets.size,a,null,false,m,e.label,
+                HistoryPosition(source.tab.name,p.week.label,p.day.title,source.dayNumber,p.day.headerRow,e.row,p.exercises.count { ExerciseNames.sameExercise(it.name,e.name) }==1,source.tab.id),"import:"+context+":"+e.row)
         } }
-    } }
+    }
     return local+imported
 }
 data class WorkoutNoteHistory(val id:String,val key:String,val block:String,val week:String,val day:String,val text:String,val updated:Long?=null,val revision:Boolean=false,val sessionId:String?=null)
@@ -100,7 +113,7 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
                             val complete=remember(entry.value) { entry.value.count { it.actual!=null } }
                             Text(stringResource(R.string.history_set_count,complete),style=MaterialTheme.typography.bodySmall)
                             if(entry.value.size>complete) Text(stringResource(R.string.history_partial_count,entry.value.size-complete),style=MaterialTheme.typography.bodySmall)
-                            val best=remember(entry.value) { entry.value.mapNotNull { if(it.measurement?.recordEligible!=false && (it.actual?.reps ?: 0)>0) it.actual?.kg else null }.maxOrNull()?.stripTrailingZeros()?.toPlainString() }
+                            val best=remember(entry.value) { entry.value.mapNotNull { if(it.measurement?.annotation.isNullOrBlank()) (it.actual?.kg ?: it.measurement?.kg)?.takeIf { kg->kg.signum()>=0 } else null }.maxOrNull()?.stripTrailingZeros()?.toPlainString() }
                             if(best!=null) Text(stringResource(R.string.history_heaviest,best),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
                         }
                     }

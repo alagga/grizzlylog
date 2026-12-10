@@ -30,7 +30,7 @@ data class PlanExercise(
 ) {
     val label:ExerciseLabel by lazy(LazyThreadSafetyMode.PUBLICATION) { ExerciseNames.presentation(name,techniqueSuffix) }
     val sharedWeight:BigDecimal? get()=if(layout==Layout.GROUPED && sets.all { it.measurement==null && it.actual==null }) PlanParser.decimal(raw) else null
-    val completionMarker:Boolean get()=CompletionMarkers.isMarker(raw) || sets.any { it.measurement?.completionMarker==true }
+    val completionMarker:Boolean get()=(warmup && CompletionMarkers.isMarker(raw)) || sets.any { it.measurement?.completionMarker==true }
 }
 data class PlannedDay(
     val day:DayPreview,val week:WeekPreview,val exercises:List<PlanExercise>,

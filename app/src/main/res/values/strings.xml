@@ -196,7 +196,7 @@
     <string name="shared_weight_hint">Shared sheet weight: %1$s kg (suggestion only)</string>
     <string name="help_title">Help</string>
     <string name="help_plan">Select a block, then a week. The plan updates automatically when the app is opened and periodically while it is in use. Pull down in the overview or select Refresh now from the menu.</string>
-    <string name="help_training">Start an imported day. Use the check button to confirm or reopen a set. A set without measurements counts only as a checklist item. Previous week values appear below the set; the history icon opens older values. Notes are editable locally. Swipe away the rest timer or disable it in Settings. Finish with Session RPE.</string>
+    <string name="help_training">Start an imported day. Use the check button to confirm or reopen a set. A check without measurements counts only as completion. Previous week values refer to the same exercise on the same day; switch to Entire history for other sessions. Notes are editable locally. Swipe away the rest timer or disable it in Settings. Finish with Session RPE.</string>
     <string name="help_feedback">Review exercise feedback after completing its sets, defer it or explicitly decline. Video requirements are independent. Share messages one at a time and confirm sending.</string>
     <string name="help_history">Browse recorded sets by exercise or session.</string>
     <string name="refresh_plan">Refresh now</string>
@@ -382,4 +382,8 @@
     <string name="feedback_status_pending">Exercise feedback pending review</string>
     <string name="feedback_status_draft">Exercise feedback draft</string>
     <string name="help_settings">The rest timer starts after confirming a set. Swipe it away for one workout or switch it off here. In-app browser opens exercise links in a browser tab inside the app; otherwise the external default browser opens. Diagnostics and backups contain local data; check exports before sharing.</string>
+    <string name="history_current_block">This block</string>
+    <string name="history_entire">Entire history</string>
+    <string name="history_current_block_info">Previous weeks of this exercise on the same training day. Ambiguous matches are excluded.</string>
+    <string name="history_entire_info">Earlier sessions of this exercise variant across available blocks and training days.</string>
 </resources>

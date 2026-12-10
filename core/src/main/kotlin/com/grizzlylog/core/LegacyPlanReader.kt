@@ -99,7 +99,7 @@ object LegacyPlanReader {
                             m.firstRow !in g.hiddenRows && m.contains(r,c+2)
                     }?.firstRow ?: r
                 }
-                val weight=weightRow?.let { g.cell(it,c+2) }.orEmpty()
+                val weight=weightRow?.let { g.cell(it,c+2) }.orEmpty().takeUnless { weightRow!=sr && CompletionMarkers.isMarker(it) }.orEmpty()
                 val performedReps=sr?.let { g.cell(it,c+4) }.orEmpty()
                 val actualRpe=sr?.let { g.cell(it,c+5) }.orEmpty()
                 val measurement=ImportMeasurements.legacy(performedReps,weight,actualRpe,

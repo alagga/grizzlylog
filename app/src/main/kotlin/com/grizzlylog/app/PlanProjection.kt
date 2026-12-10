@@ -14,7 +14,7 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
         Audit(exercises.count { it.countMismatch },unparsedCount(),
             discovery.warnings.size+discovery.days.sumOf { d->d.weeks.count { it.publication==Publication.NEEDS_REVIEW } },
             evidence.count { !it.completionMarker && it.weightText.isBlank() && (it.reps!=null || it.rpe!=null || it.rpeRange!=null) },
-            evidence.count { it.fractional },evidence.count { it.actual==null },evidence.count { it.rpeRange!=null || it.rpeSides!=null },
+            evidence.count { it.fractional },evidence.count { it.actual==null && (!it.completionMarker || it.hasKnownValues) },evidence.count { it.rpeRange!=null || it.rpeSides!=null },
             exercises.count { it.prescriptionText.isNotBlank() },
             plans.sumOf { p->p.week.visibleExerciseRows.count { row->p.exercises.none { it.row==row } } },
             evidence.count { it.actual!=null },evidence.count { it.durationLoad },
