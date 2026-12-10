@@ -853,7 +853,8 @@ class MainActivity : ComponentActivity() {
                             else e.sets.mapNotNull { s->
                                 val previous=old.sets.getOrNull(s.index-1) ?: return@mapNotNull null
                                 val key=WorkoutChecklist.key(old,previous)
-                                oldSession.sets[key]?.takeIf { key !in oldSession.reopenedKeys && ExerciseNames.sameExercise(it.name,e.name) && it.number==s.index }?.let { WorkoutChecklist.key(e,s) to it.actual }
+                                if(key in oldSession.reopenedKeys) WorkoutChecklist.key(e,s) to null
+                                else oldSession.sets[key]?.takeIf { ExerciseNames.sameExercise(it.name,e.name) && it.number==s.index && it.total==old.sets.size }?.let { WorkoutChecklist.key(e,s) to it.actual }
                             }
                         }.toMap()
                     }

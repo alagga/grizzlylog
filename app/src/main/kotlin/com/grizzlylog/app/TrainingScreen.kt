@@ -69,7 +69,7 @@ private fun NumericCell(value:String,onChange:(String)->Unit,label:String,target
 private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSession,saving:Boolean,
                       onSave:(LocalSession,(Boolean)->Unit)->Unit,onRest:()->Unit,
                       onVideo:(LocalSession,LocalSet)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
-                      onEvent:(String)->Unit,priorActual:Actual?=null) {
+                      onEvent:(String)->Unit,priorActual:Actual?=null,priorSuppressed:Boolean=false) {
     val k=setKey(e,s)
     val local=session.sets[k]
     val initial=local?.actual ?: s.actual
@@ -88,7 +88,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     val green=weekStatusColor(WeekStatus.COMPLETE)
     val old=plan.prior(e)?.takeIf { ExerciseNames.sameExercise(it.name,e.name) && it.layout==e.layout && !it.countMismatch && !e.countMismatch && plan.exercises.count { x->ExerciseNames.sameExercise(x.name,e.name) }==1 && plan.previous.count { x->ExerciseNames.sameExercise(x.name,e.name) }==1 }
     val prev=old?.sets?.getOrNull(s.index-1)
-    val before=(priorActual ?: prev?.actual)?.let { "${it.reps} × ${decimalText(it.kg)} kg @ ${decimalText(it.rpe).ifBlank { "—" }}" } ?: prev?.measurement?.takeIf { it.hasKnownValues }?.display().orEmpty()
+    val before=if(priorSuppressed) "" else (priorActual ?: prev?.actual)?.let { "${it.reps} × ${decimalText(it.kg)} kg @ ${decimalText(it.rpe).ifBlank { "—" }}" } ?: prev?.measurement?.takeIf { it.hasKnownValues }?.display().orEmpty()
     HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.set_number,s.index),style=MaterialTheme.typography.titleSmall,modifier=Modifier.weight(1f))
@@ -135,7 +135,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                   onSave:(LocalSession)->Unit,onSaveResult:(LocalSession,(Boolean)->Unit)->Unit,onFinishResult:(LocalSession,(Boolean)->Unit)->Unit,onLink:(String)->Unit,
                   onVideo:(LocalSession,LocalSet)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
                   onEvent:(String)->Unit,onPauseToggle:()->Unit,onFinished:()->Unit,modifier:Modifier=Modifier,
-                  restEnabled:Boolean=true,restAsked:Boolean=true,onRestPreference:(Boolean)->Unit={},history:List<HistoryEntry> = emptyList(),noteHistory:List<WorkoutNoteHistory> = emptyList(),priorActuals:Map<String,Actual> = emptyMap(),tabId:Int?=null) {
+                  restEnabled:Boolean=true,restAsked:Boolean=true,onRestPreference:(Boolean)->Unit={},history:List<HistoryEntry> = emptyList(),noteHistory:List<WorkoutNoteHistory> = emptyList(),priorActuals:Map<String,Actual?> = emptyMap(),tabId:Int?=null) {
     var feedback by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var personal by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var finish by rememberSaveable(session.id) { mutableStateOf(false) }
@@ -314,7 +314,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                         }
                         for(s in e.sets) key(session.id,e.row,s.index) {
                             SetEditor(plan,e,s,session,saving,onSaveResult,
-                                {if(restEnabled && !restHidden) { deadline=SystemClock.elapsedRealtime()+duration*1000L;onEvent("timer_started") }},onVideo,onShare,onCopy,onEvent,priorActuals[setKey(e,s)])
+                                {if(restEnabled && !restHidden) { deadline=SystemClock.elapsedRealtime()+duration*1000L;onEvent("timer_started") }},onVideo,onShare,onCopy,onEvent,priorActuals[setKey(e,s)],setKey(e,s) in priorActuals && priorActuals[setKey(e,s)]==null)
                         }
                         }
                     }
@@ -347,7 +347,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
         val exercise=plan.exercises.singleOrNull { it.row==row }
         if(exercise!=null) {
             val current=HistoryPosition(session.block,session.week,session.day,session.dayNumber,plan.day.headerRow,exercise.row,
-                plan.exercises.count { ExerciseNames.sameExercise(it.name,exercise.name) }==1,tabId)
+                plan.exercises.count { ExerciseNames.sameExercise(it.name,exercise.name) }==1,tabId,plan.week.startColumn,plan.day.weeks.count { it.number==plan.week.number }==1)
             val groups=remember(current,history,entireHistory) {
                 history.filter { ExerciseNames.sameExercise(it.name,exercise.name) && ExerciseHistoryScope.includes(it.position,current,entireHistory) }
                     .sortedWith(compareByDescending<HistoryEntry> { PlanSelection.number(it.block) ?: -1 }

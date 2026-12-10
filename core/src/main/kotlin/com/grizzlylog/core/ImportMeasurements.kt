@@ -143,7 +143,7 @@ object ImportMeasurements {
                 var comment=note?.value?.trim().orEmpty()
                 val tail=input.substring(i).trim()
                 // A clearly delimited terminal annotation is not an extra set.
-                if(tail.startsWith("- ") && '@' !in tail && ';' !in tail) {
+                if(tail.startsWith("- ") && '@' !in tail && ';' !in tail && CompletionMarkers.CHECK !in tail && tail.split(Regex("\\s+")).none(CompletionMarkers::isMarker)) {
                     comment=listOf(comment,tail).filter { it.isNotBlank() }.joinToString(" ")
                     i=input.length
                 }
