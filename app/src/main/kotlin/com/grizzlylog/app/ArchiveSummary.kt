@@ -3,6 +3,7 @@ package com.grizzlylog.app
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -15,7 +16,7 @@ import com.grizzlylog.core.*
 @Composable
 fun ArchiveSummary(state:ArchiveState,selected:Int?,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,allowTour:Boolean) {
     if(state.total==0) return
-    var reviewOpen by remember(state.sheet) { mutableStateOf(false) }
+    var reviewOpen by rememberSaveable(state.sheet) { mutableStateOf(false) }
     if(reviewOpen) ImportReviewDialog(state,recheck,onRecheck,onExternal,allowTour) { reviewOpen=false }
     val count=state.blocks.size.coerceAtMost(state.total)
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {

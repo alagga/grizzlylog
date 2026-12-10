@@ -117,7 +117,8 @@ fun GuidedTourOverlay(step:GuidedStep,index:Int,count:Int,root:Rect?,anchor:Rect
             .heightIn(max=available).semantics { paneTitle=pane },
             shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface,
             tonalElevation=6.dp,shadowElevation=12.dp) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            val scroll=key(index) { rememberScrollState() }
+            Column(Modifier.verticalScroll(scroll).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text(pane,style=MaterialTheme.typography.labelLarge,color=accent,modifier=Modifier.weight(1f))
                     TextButton(onClick=onSkip) { Text(stringResource(R.string.tour_skip)) }

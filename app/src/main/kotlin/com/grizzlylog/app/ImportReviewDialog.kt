@@ -210,6 +210,9 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
             else interacted=true
         }
     }
+    LaunchedEffect(listState.isScrollInProgress) {
+        if(listState.isScrollInProgress && !tourActive) interacted=true
+    }
     LaunchedEffect(tourStep) {
         when(tourStep) {
             0,4 -> listState.scrollToItem(0)
@@ -231,6 +234,7 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                 GrizzlyTopBar(stringResource(R.string.review_title),onUp=onClose,branded=true,blockName=stringResource(R.string.review_title)) {
                     Box {
                         IconButton(modifier=Modifier.tourAnchor(anchors,"sync"),enabled=!checking && !state.syncing,onClick={
+                            interacted=true
                             val retry=lastTarget?.takeIf { block==null || it.tab==block }
                             val selected=block
                             when {
@@ -341,7 +345,7 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                             if(canIgnore) customActions=listOf(CustomAccessibilityAction(ignoreAction) { toggleIgnored(row);true })
                         }.combinedClickable(
                             enabled=!checking,onClickLabel=stringResource(R.string.review_open_cell),onLongClickLabel=stringResource(R.string.review_copy),
-                            onClick={open(target)},onLongClick={clipboard.setText(AnnotatedString(copyText));coroutineScope.launch { snackbar.showSnackbar(copied,duration=SnackbarDuration.Short) }})) {
+                            onClick={open(target)},onLongClick={interacted=true;clipboard.setText(AnnotatedString(copyText));coroutineScope.launch { snackbar.showSnackbar(copied,duration=SnackbarDuration.Short) }})) {
                             Column(Modifier.padding(start=12.dp,end=8.dp,top=6.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                 Row(modifier=if(row.key==visible.firstOrNull()?.key) Modifier.tourAnchor(anchors,"card") else Modifier,verticalAlignment=Alignment.CenterVertically) {
                                     Text(location,style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f))
