@@ -137,6 +137,18 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                                 Text(stringResource(if(s.durationSeconds!=null) R.string.targets_duration else R.string.targets,s.reps.ifBlank{"—"},s.kg.ifBlank{"—"},s.rpe.ifBlank{"—"}),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(2f))
                                 Box(Modifier.width(20.dp)) { if(s.film) FilmIcon(e.layout==Layout.GROUPED) }
                             }
+                            // Preserve historical/recorded evidence without the redundant "from sheet" label.
+                            val key=WorkoutChecklist.key(e,s)
+                            val reopened=key in item.session?.reopenedKeys.orEmpty()
+                            val actual=if(reopened) null else item.session?.sets?.get(key)?.actual ?: s.actual
+                            val measured=if(reopened) "" else actual?.let { a->
+                                "${a.reps} × ${a.kg.stripTrailingZeros().toPlainString()} kg @ ${a.rpe?.stripTrailingZeros()?.toPlainString() ?: "—"}"
+                            } ?: s.measurement?.display().orEmpty()
+                            if(measured.isNotBlank()) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Spacer(Modifier.weight(1f))
+                                Text(measured,style=MaterialTheme.typography.bodySmall,modifier=Modifier.weight(2f),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(painterResource(R.drawable.ic_done),stringResource(R.string.actual_values_label),Modifier.size(20.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             // Unrecognized raw entries remain in Import review.
                         }
                         (listOf(e.notes)+e.sets.map { it.notes }).filter { it.isNotBlank() }.distinct().forEach { Text(it,style=MaterialTheme.typography.bodySmall) }

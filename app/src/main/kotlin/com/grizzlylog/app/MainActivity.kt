@@ -30,12 +30,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
@@ -828,8 +831,8 @@ class MainActivity : ComponentActivity() {
                 val saved=if(context!=null && plan!=null) sessions.firstOrNull { it.context==context && it.fingerprint==plan.fingerprint && (workoutId==null || it.id==workoutId) } else null
                 val fresh=remember(context,plan?.fingerprint) { if(context!=null && plan!=null) LocalSession.fresh(context,chosen!!.name,(discovery!!.days.indexOf(day)+1).coerceAtLeast(1),plan) else null }
                 val active=remember(saved,fresh,workoutId,plan,scope) { (saved ?: fresh?.takeIf { workoutId==null })?.let { if(plan!=null) it.withPlan(plan) else it }?.let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it } }
-                var workoutHistory by remember { mutableStateOf<List<HistoryEntry>>(emptyList()) }
-                var workoutNotes by remember { mutableStateOf<List<WorkoutNoteHistory>>(emptyList()) }
+                var workoutHistory by remember(sheetId) { mutableStateOf<List<HistoryEntry>>(emptyList()) }
+                var workoutNotes by remember(sheetId) { mutableStateOf<List<WorkoutNoteHistory>>(emptyList()) }
                 LaunchedEffect(workoutOpen,sessions,sheetId,chosen,projection,archiveState.blocks) {
                     if(workoutOpen) {
                         val map=if(archiveState.sheet==sheetId) archiveState.blocks.toMutableMap() else mutableMapOf()
@@ -1125,11 +1128,13 @@ class MainActivity : ComponentActivity() {
             }),onUp=onUp) { IconButton(onClick={settingsHelp=true}) { Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title)) } }
             if(settingsSection==SettingsSection.ROOT) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Text(stringResource(R.string.rest_timer),modifier=Modifier.weight(1f));Switch(checked=restEnabled,onCheckedChange=::setRestPreference)
+                    val label=stringResource(R.string.rest_timer)
+                    Text(label,modifier=Modifier.weight(1f));Switch(checked=restEnabled,onCheckedChange=::setRestPreference,modifier=Modifier.semantics { contentDescription=label })
                 }
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text(stringResource(R.string.browser_internal));Text(stringResource(R.string.browser_external_default),style=MaterialTheme.typography.bodySmall) }
-                    Switch(checked=customTabs,onCheckedChange={customTabs=it;getPreferences(MODE_PRIVATE).edit().putBoolean("custom_tabs",it).apply()})
+                    val label=stringResource(R.string.browser_internal)
+                    Switch(checked=customTabs,onCheckedChange={customTabs=it;getPreferences(MODE_PRIVATE).edit().putBoolean("custom_tabs",it).apply()},modifier=Modifier.semantics { contentDescription=label })
                 }
                 SettingsDestination(stringResource(R.string.diagnostics),stringResource(R.string.settings_diagnostics_summary),R.drawable.ic_nav_feedback) { settingsSection=SettingsSection.DIAGNOSTICS }
                 SettingsDestination(stringResource(R.string.backup_title),stringResource(R.string.settings_backup_summary),R.drawable.ic_nav_plan) { settingsSection=SettingsSection.BACKUP }
