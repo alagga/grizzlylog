@@ -17,9 +17,8 @@ import com.grizzlylog.core.SpreadsheetLink
 
 @Composable
 fun SheetWriteTestDialog(options:List<TestWriteRequest>,currentLink:String,blocked:Boolean,
-                         onDismiss:()->Unit,onConfirm:(TestWriteRequest,String)->Unit) {
+                         onDismiss:()->Unit,onConfirm:(TestWriteRequest)->Unit) {
     var selected by remember { mutableStateOf<TestWriteRequest?>(null) }
-    var copyLink by remember { mutableStateOf("") }
     var confirmed by remember { mutableStateOf(false) }
     val choice=selected?.takeIf { it in options }
     AlertDialog(onDismissRequest=onDismiss,title={Text(stringResource(R.string.write_test_title))},
@@ -52,14 +51,13 @@ fun SheetWriteTestDialog(options:List<TestWriteRequest>,currentLink:String,block
                         }
                     }
                 }
-                OutlinedTextField(copyLink,{copyLink=it;confirmed=false},label={Text(stringResource(R.string.write_test_copy_link))},singleLine=true,modifier=Modifier.fillMaxWidth())
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Checkbox(checked=confirmed,onCheckedChange={confirmed=it})
                     Text(stringResource(R.string.write_test_confirm_copy),style=MaterialTheme.typography.bodySmall)
                 }
             }
         }},
-        confirmButton={TextButton(enabled=!blocked && choice!=null && confirmed && SpreadsheetLink.parse(copyLink)==choice?.sheet &&
-            SpreadsheetLink.parse(currentLink)==choice?.sheet,onClick={choice?.let { onConfirm(it,copyLink) }}) {Text(stringResource(R.string.write_test_execute))}},
+        confirmButton={TextButton(enabled=!blocked && choice!=null && confirmed &&
+            SpreadsheetLink.parse(currentLink)==choice?.sheet,onClick={choice?.let(onConfirm)}) {Text(stringResource(R.string.write_test_execute))}},
         dismissButton={TextButton(onClick=onDismiss){Text(stringResource(android.R.string.cancel))}})
 }

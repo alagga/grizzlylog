@@ -97,3 +97,5 @@ User-approved GL-013: synchronize unified exercise notes separately from coach f
 Build 39 approved GL-013/014: compact exercise rows with fallback, no rest timer before explicit Yes, and reversible exercise note distribution with explicit copy-only old/new-cell preview and conflict-safe test writer. Notes remain local, separate from feedback; never automatic production writes. Capture baseline at edit, re-read exact matching values and structure, all-cell verification. User device and disposable-copy acceptance pending.
 
 Build 40: compact target captions within fields, neutral compact selection dialog, prior-week line retained; user asks to start actual write testing next. No change to write permissions or automatic synchronization.
+
+Build 41 approved: narrow picker opens near prescription, actual selection unchanged; remove redundant link entry for manual write tests on connected disposable plan. Retain explicit preview and confirmation, identity and conflict safeguards. No new automatic writes.

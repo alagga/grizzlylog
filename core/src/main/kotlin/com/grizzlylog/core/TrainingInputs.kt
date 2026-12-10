@@ -23,6 +23,14 @@ object TrainingInputs {
     }
     val rpeChoices:List<String> = (0..20).map { if(it%2==0) (it/2).toString() else (it/2).toString()+",5" }
     fun repsChoices(current:String):List<String> = (0..maxOf(50,current.toIntOrNull()?.coerceIn(0,1000) ?: 0)).map(Int::toString)
+    /** Scroll to a numeric prescription, or the midpoint of an explicit range.
+     * Text/unknown prescriptions fall back to the current editor value. Never change selection. */
+    fun pickerStartIndex(choices:List<String>,target:String,current:String):Int {
+        val range=NumericInterval.parse(target,BigDecimal.ZERO,BigDecimal("1000"))
+        val anchor=numeric(target) ?: range?.let { it.low.add(it.high).divide(BigDecimal("2")) } ?: numeric(current) ?: return 0
+        return choices.indices.mapNotNull { i->numeric(choices[i])?.let { n->i to n.subtract(anchor).abs() } }
+            .minByOrNull { it.second }?.first ?: 0
+    }
     fun notes(current:List<String>,previous:List<String>,sameExercise:Boolean):Pair<List<String>,List<String>> {
         fun key(v:String)=v.trim().replace(Regex("\\s+")," ")
         val now=current.filter { it.isNotBlank() }.distinctBy(::key)

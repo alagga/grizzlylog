@@ -196,7 +196,7 @@
     <string name="shared_weight_hint">Shared sheet weight: %1$s kg (suggestion only)</string>
     <string name="help_title">Help</string>
     <string name="help_plan">Select a block, then a week. The plan updates automatically when the app is opened and periodically while it is in use. Pull down in the overview or select Refresh now from the menu.</string>
-    <string name="help_training">Start an imported day. Columns show kg, reps and RPE; targets appear in small text inside the fields; previous week values are below each set. Tap reps or RPE to choose a value. The check marks the current selection; Not entered clears the field. Use the check button to confirm or reopen a set. A check without measurements counts only as completion. History initially shows the same exercise on the same training day. Notes are editable locally. The rest timer appears only after consent and can be swiped away or disabled in Settings. Finish with Session RPE.</string>
+    <string name="help_training">Start an imported day. Columns show kg, reps and RPE; targets appear in small text inside the fields; previous week values are below each set. Tap reps or RPE to choose a value. The list opens at the target (or the current value if there is no numeric target). The check marks the current selection; Not entered clears the field. Use the check button to confirm or reopen a set. A check without measurements counts only as completion. History initially shows the same exercise on the same training day. Notes are editable locally. The rest timer appears only after consent and can be swiped away or disabled in Settings. Finish with Session RPE.</string>
     <string name="help_feedback">Review exercise feedback after completing its sets, defer it or explicitly decline. Video requirements are independent. Share messages one at a time and confirm sending.</string>
     <string name="help_history">Browse recorded sets by exercise or session.</string>
     <string name="refresh_plan">Refresh now</string>
@@ -215,9 +215,8 @@
     <string name="refresh_deferred">Plan checked. Changes will be loaded after your workout.</string>
     <string name="offline_short">Offline</string>
     <string name="write_test_title">Sheet write test</string>
-    <string name="write_test_info">Actual-value test: fill one blank cell. Note test: change the displayed note cells of one exercise. Only on the confirmed test copy, after preflight and with readback.</string>
+    <string name="write_test_info">Actual-value test: fill one blank cell. Note test: change the displayed note cells of one exercise. The write test uses the connected plan. Confirm it is a test copy. All changes are checked and read back.</string>
     <string name="write_test_no_candidates">No eligible actual-value or note cells in this block. For notes, open the exercise and save the note again. Grouped actual values require all sets.</string>
-    <string name="write_test_copy_link">Link to the connected test copy</string>
     <string name="write_test_confirm_copy">I confirm this is a disposable test copy, not the original plan.</string>
     <string name="write_test_execute">Write test</string>
     <string name="write_test_auth_error">Write permission not granted. No write performed.</string>

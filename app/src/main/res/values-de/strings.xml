@@ -196,7 +196,7 @@
     <string name="shared_weight_hint">Gemeinsames Tabellengewicht: %1$s kg (Vorschlag)</string>
     <string name="help_title">Hilfe</string>
     <string name="help_plan">Wähle einen Block und eine Woche. Der Plan wird beim Öffnen und während der Nutzung automatisch aktualisiert. Ziehe die Übersicht nach unten oder wähle Jetzt aktualisieren im Menü.</string>
-    <string name="help_training">Starte einen importierten Tag. Die Spalten zeigen kg, Wiederholungen und RPE; Sollwerte stehen klein im Eingabefeld, Vorwochenwerte unter dem Satz. Tippe auf Wiederholungen oder RPE, um einen Wert auszuwählen. Der Haken markiert die aktuelle Auswahl; Keine Angabe leert das Feld. Mit dem Haken bestätigst du einen Satz oder öffnest ihn zur Bearbeitung. Ein Haken ohne Messwerte zählt nur als Abschluss. Die Historie zeigt zunächst dieselbe Übung am selben Trainingstag. Notizen sind lokal editierbar. Der Pausentimer erscheint erst nach deiner Zustimmung und kann seitlich ausgeblendet oder in Einstellungen deaktiviert werden. Beende mit Session-RPE.</string>
+    <string name="help_training">Starte einen importierten Tag. Die Spalten zeigen kg, Wiederholungen und RPE; Sollwerte stehen klein im Eingabefeld, Vorwochenwerte unter dem Satz. Tippe auf Wiederholungen oder RPE, um einen Wert auszuwählen. Die Liste startet am Sollwert (ohne numerischen Sollwert beim aktuellen Wert). Der Haken markiert die aktuelle Auswahl; Keine Angabe leert das Feld. Mit dem Haken bestätigst du einen Satz oder öffnest ihn zur Bearbeitung. Ein Haken ohne Messwerte zählt nur als Abschluss. Die Historie zeigt zunächst dieselbe Übung am selben Trainingstag. Notizen sind lokal editierbar. Der Pausentimer erscheint erst nach deiner Zustimmung und kann seitlich ausgeblendet oder in Einstellungen deaktiviert werden. Beende mit Session-RPE.</string>
     <string name="help_feedback">Übungsfeedback kannst du nach der letzten Bestätigung prüfen, später ergänzen oder bewusst auslassen. Videos bleiben unabhängig erforderlich. Teile Nachrichten einzeln und bestätige den Versand.</string>
     <string name="help_history">Durchsuche aufgezeichnete Sätze nach Übung oder Training.</string>
     <string name="refresh_plan">Jetzt aktualisieren</string>
@@ -215,9 +215,8 @@
     <string name="refresh_deferred">Plan geprüft. Änderungen werden nach deinem Training geladen.</string>
     <string name="offline_short">Offline</string>
     <string name="write_test_title">Sheets-Schreibtest</string>
-    <string name="write_test_info">Istwert-Test: eine leere Zelle füllen. Notiztest: die angezeigten Notizzellen einer Übung ändern. Nur auf der bestätigten Testkopie, nach Prüfung und mit Rücklesen.</string>
+    <string name="write_test_info">Istwert-Test: eine leere Zelle füllen. Notiztest: die angezeigten Notizzellen einer Übung ändern. Der Schreibtest verwendet den verbundenen Plan. Bestätige, dass er eine Testkopie ist. Alle Änderungen werden geprüft und rückgelesen.</string>
     <string name="write_test_no_candidates">Keine geeigneten Istwert- oder Notizzellen in diesem Block. Für Notizen öffne die Übung und speichere die Notiz erneut. Bei gruppierten Istwerten müssen alle Sätze erfasst sein.</string>
-    <string name="write_test_copy_link">Link zur verbundenen Testkopie</string>
     <string name="write_test_confirm_copy">Ich bestätige, dass dies eine entbehrliche Testkopie und nicht der Originalplan ist.</string>
     <string name="write_test_execute">Schreibtest ausführen</string>
     <string name="write_test_auth_error">Schreibberechtigung nicht erteilt. Nichts geschrieben.</string>

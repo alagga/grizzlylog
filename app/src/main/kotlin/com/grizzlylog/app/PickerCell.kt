@@ -22,6 +22,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.grizzlylog.core.PlanParser
+import com.grizzlylog.core.TrainingInputs
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 @Composable
 fun FilmIcon(grouped:Boolean) {
@@ -56,11 +61,15 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
                 (choices+value).sortedBy { PlanParser.decimal(it) }
             else choices
         }
-        val index=options.indexOfFirst { PlanParser.decimal(it)?.let { n->PlanParser.decimal(value)?.compareTo(n)==0 }==true }.coerceAtLeast(0)
-        val state=rememberLazyListState((index-2).coerceAtLeast(0))
-        AlertDialog(onDismissRequest={open=false},title={Text(stringResource(R.string.picker_select,label),style=MaterialTheme.typography.titleMedium)},
-            containerColor=colors.surface,text={
-            Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
+        val index=TrainingInputs.pickerStartIndex(options,target,value)
+        val state=rememberLazyListState((index-2).coerceIn(0,(options.size-5).coerceAtLeast(0)))
+        Dialog(onDismissRequest={open=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
+            Surface(modifier=Modifier.padding(horizontal=16.dp).widthIn(max=224.dp).fillMaxWidth(),
+                shape=MaterialTheme.shapes.extraLarge,color=colors.surface,tonalElevation=0.dp) {
+                Column(Modifier.padding(horizontal=12.dp,vertical=10.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.picker_select,label),style=MaterialTheme.typography.titleMedium,
+                        modifier=Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=4.dp),textAlign=TextAlign.Center)
+                    FieldTarget(target)
                 if(allowBlank) TextButton(onClick={onChange("");open=false},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
                     contentPadding=PaddingValues(horizontal=8.dp,vertical=4.dp),colors=ButtonDefaults.textButtonColors(contentColor=colors.onSurfaceVariant)) {
                     Text(stringResource(R.string.picker_clear),style=MaterialTheme.typography.bodyMedium)
@@ -82,8 +91,12 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
                         }
                     }
                 }
+                    TextButton(onClick={open=false},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
+                        Text(stringResource(android.R.string.cancel),style=MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
-        },confirmButton={TextButton(onClick={open=false}){Text(stringResource(android.R.string.cancel),style=MaterialTheme.typography.bodyMedium)}})
+        }
     }
 }
 /** Shared target label: only a real prescription is displayed, never a placeholder. */

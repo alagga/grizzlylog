@@ -85,9 +85,9 @@ class MainActivity : ComponentActivity() {
         diagnostics.event("write_test_auth_failed")
         toast(R.string.write_test_auth_error)
     }
-    private fun beginWrite(req:TestWriteRequest,copyLink:String) {
+    private fun beginWrite(req:TestWriteRequest) {
         if(busy || saving || workoutOpen || sessions.any { it.timing.running } ||
-            sheetId!=req.sheet || chosen!=req.tab || SpreadsheetLink.parse(copyLink)!=req.sheet ||
+            sheetId!=req.sheet || chosen!=req.tab || SpreadsheetLink.parse(link)!=req.sheet ||
             sessions.none { it.id==req.sessionId && it.fingerprint==req.candidate.fingerprint &&
                 req.actuals.all { (key,a)->key !in it.reopenedKeys && it.sets[key]?.actual==a } && req.checked.all { key->key in it.checkedItems && key !in it.reopenedKeys && key !in it.sets } &&
                 (req.note==null || it.personalNotes[req.note.key]?.let { n->n.text==req.note.text && n.writeBaseline==req.note.baseline }==true) }) return
@@ -950,8 +950,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     SheetWriteTestDialog(options,link,busy||saving||running.isNotEmpty()||workoutOpen,
-                        onDismiss={writeTestOpen=false},onConfirm={req,copyLink->
-                            writeTestOpen=false;beginWrite(req,copyLink)
+                        onDismiss={writeTestOpen=false},onConfirm={req->
+                            writeTestOpen=false;beginWrite(req)
                         })
                 }
                 if(connectionDialog) AlertDialog(onDismissRequest={connectionDialog=false},title={Text(stringResource(R.string.plan_connection))},
