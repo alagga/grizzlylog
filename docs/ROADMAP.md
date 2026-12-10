@@ -30,3 +30,5 @@ GL-008: [Help and onboarding](HELP_AND_ONBOARDING.md). Maintain Help in every fe
 2026-12-10 explicit user-approved exception: build 34 implements only the GL-008 import-review onboarding prototype early for design evaluation. Broader rollout remains after stable flows; no change to P0/P1 safety or foundation audit sequence.
 
 GL-010 build 37 candidate is current-training P0 refinement plus bounded GL-008 wording. After device acceptance return to P1 safe test-copy sync, then GL-009 foundation audit and P2 analytics.
+
+GL-011 and GL-012: [BACKLOG.md](BACKLOG.md), user-requested check-only completion marker and contextual exercise history. Read/parser and contextual history fit P0, outbound completion marker fits P1 safe test-copy synchronization. Marker notation proposed, pending approval. No priority deviation or implementation yet.
