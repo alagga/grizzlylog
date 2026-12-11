@@ -61,6 +61,12 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     val progressKeys:Set<String>?=null,val importedKeys:Set<String> = emptySet(),
     val reopenedKeys:Set<String> = emptySet(),val restHiddenFor:Long?=null,
     val feedbackReviews:Map<String,String> = emptyMap(),val noteRevisions:Map<String,List<PersonalNote>> = emptyMap()) {
+    // Only confirmed outbound data participates in sync scheduling; timer, media
+    // and feedback changes must not restart the debounce or trigger a write scan.
+    val writeIntent by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        listOf(context,fingerprint,sheetScope,sets.mapValues { (_,v)->listOf(v.name,v.number,v.total,v.actual) },
+            checkedItems,reopenedKeys,personalNotes.mapValues { (_,v)->v.text to v.writeBaseline })
+    }
     fun saveNote(key:String,note:PersonalNote):LocalSession {
         val prior=personalNotes[key]
         val revisions=if(prior!=null && prior.text!=note.text) noteRevisions+(key to (noteRevisions[key].orEmpty()+prior)) else noteRevisions
@@ -170,15 +176,25 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
 /** Each saved session is a standalone snapshot. A changed plan creates a new draft rather than replacing old records. */
 class LocalTraining(context:Context) {
     private val prefs=context.getSharedPreferences("local_training_v1",Context.MODE_PRIVATE)
-    companion object { private val lock=Any() }
+    companion object {
+        private val lock=Any()
+        // Shared by Activity and notification receiver; bounded to current stored IDs.
+        private val decoded=mutableMapOf<String,Pair<String,LocalSession>>()
+        private fun decode(id:String,raw:String):LocalSession {
+            decoded[id]?.takeIf { it.first==raw }?.let { return it.second }
+            return LocalSession.read(JSONObject(raw)).also { decoded[id]=raw to it }
+        }
+    }
     fun observe(listener:android.content.SharedPreferences.OnSharedPreferenceChangeListener)=prefs.registerOnSharedPreferenceChangeListener(listener)
     fun unobserve(listener:android.content.SharedPreferences.OnSharedPreferenceChangeListener)=prefs.unregisterOnSharedPreferenceChangeListener(listener)
     fun <T> withActive(block:(LocalSession?)->T):T=synchronized(lock) { block(all().firstOrNull { it.timing.running }) }
-    fun all():List<LocalSession> = synchronized(lock) { prefs.all.values.mapNotNull { v ->
-        (v as? String)?.let { LocalSession.read(JSONObject(it)) }
-    }.sortedByDescending { it.changed } }
+    fun all():List<LocalSession> = synchronized(lock) {
+        val stored=prefs.all
+        decoded.keys.retainAll(stored.keys)
+        stored.mapNotNull { (id,v)->(v as? String)?.let { decode(id,it) } }.sortedByDescending { it.changed }
+    }
     fun save(s:LocalSession,timingChange:Boolean=false):LocalSession = synchronized(lock) {
-        val old=prefs.getString(s.id,null)?.let { LocalSession.read(JSONObject(it)) }
+        val old=prefs.getString(s.id,null)?.let { decode(s.id,it) }
         val current=when {
             old==null -> s
             !timingChange -> s.copy(timing=old.timing,finished=old.finished,rpe=old.rpe)
@@ -188,8 +204,9 @@ class LocalTraining(context:Context) {
         if(current.timing.running) check(all().none { it.id!=current.id && it.timing.running })
         val updated=current.copy(changed=System.currentTimeMillis())
         val raw=updated.json().toString()
-        LocalSession.read(JSONObject(raw))
+        val validated=LocalSession.read(JSONObject(raw))
         check(prefs.edit().putString(updated.id,raw).commit())
+        decoded[updated.id]=raw to validated
         updated
     }
     fun changeTiming(id:String,started:Long,pause:Boolean):LocalSession? = synchronized(lock) {

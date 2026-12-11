@@ -79,6 +79,12 @@ class MainActivity : ComponentActivity() {
     private var autoFailures=0
     private var autoRetryAt=0L
     private var autoDirtySince=0L
+    private var writeRevision=0L
+    private var cleanRevision=-1L
+    private var cleanGrid:ImportedGrid?=null
+    private var cleanTab:Int?=null
+    private var cleanSheet:String?=null
+    private var cleanStatus=R.string.auto_sync_idle
     private val syncLedger by lazy { AutoSyncLedger(this) }
     private val autoEnabled:Boolean get()=sheetId?.let { autoScope==PlanParser.digest(it) }==true
     private data class AutoJob(val sheet:String,val tab:SheetTab,val session:LocalSession,val plan:PlannedDay,
@@ -147,8 +153,15 @@ class MainActivity : ComponentActivity() {
             if(value.isNullOrBlank()) autoAuthFailed() else autoAuthorized(value)
         }
     }
-    private fun autoAuthFailed() {
-        autoJob=null;autoWriting=false;autoStatus=R.string.auto_sync_auth
+    private fun autoAuthFailed(transient:Boolean=false) {
+        autoJob=null;autoWriting=false
+        if(transient) {
+            autoFailures++;autoRetryAt=SystemClock.elapsedRealtime()+AutoSyncSchedule.retryDelay(autoFailures)
+            autoStatus=R.string.auto_sync_wait;autoDirtySince=0;autoDeferred=false
+            scheduleAutoRetry()
+            return
+        }
+        autoStatus=R.string.auto_sync_auth
         autoAuthRequired=true;autoDirtySince=0;autoDeferred=false
         refreshHandler.removeCallbacks(autoTask)
         diagnostics.event("auto_sync_auth_needed")
@@ -160,6 +173,7 @@ class MainActivity : ComponentActivity() {
             toast(R.string.local_save_error);return
         }
         autoScope=scope;autoFailures=0;autoRetryAt=0;autoDirtySince=0;autoAuthRequired=false;autoDeferred=false
+        cleanGrid=null
         refreshHandler.removeCallbacks(autoTask)
         if(enabled) observeAutoNetwork() else stopAutoNetwork()
         autoStatus=if(enabled) R.string.auto_sync_pending else null
@@ -185,7 +199,7 @@ class MainActivity : ComponentActivity() {
         // User explicitly inspected Sheets/refreshed. Never automatically clear uncertain attempts.
         try { rows.forEach { (s,_)->syncLedger.retry(sid,tab.id,s) } }
         catch(_:Exception) { toast(R.string.local_save_error);return }
-        autoRetryAt=0;autoFailures=0;autoDirtySince=0
+        autoRetryAt=0;autoFailures=0;autoDirtySince=0;cleanGrid=null
         runAutoSync(interactive=true)
     }
     private fun autoSessions(sid:String,tab:SheetTab):List<Pair<LocalSession,PlannedDay>> {
@@ -214,6 +228,11 @@ class MainActivity : ComponentActivity() {
         val sid=sheetId ?: return;val tab=chosen ?: return;val data=imported ?: return
         if(SpreadsheetLink.parse(link)!=sid) return
         autoDirtySince=0
+        // Navigation/lifecycle triggers with an unchanged desired state and cache
+        // reuse the previous no-work result, rather than reparsing all days.
+        if(!interactive && cleanGrid===data && cleanRevision==writeRevision && cleanTab==tab.id && cleanSheet==sid) {
+            autoStatus=cleanStatus;return
+        }
         val matched=autoSessions(sid,tab)
         val contexts=projection?.days.orEmpty().map { LocalSession.context(sid,tab.id,it.second) }.toSet()
         val matchedIds=matched.map { it.first.id }.toSet()
@@ -233,7 +252,12 @@ class MainActivity : ComponentActivity() {
             if(batch.conflicts>0) conflicts=true
             if(batch.changes.isNotEmpty()) { job=AutoJob(sid,tab,s,p,data,batch,tabs,selectedFetchedAt);break }
         }
-        if(job==null) { autoStatus=if(conflicts) R.string.auto_sync_conflict else R.string.auto_sync_idle;return }
+        if(job==null) {
+            cleanGrid=data;cleanRevision=writeRevision;cleanTab=tab.id;cleanSheet=sid
+            cleanStatus=if(conflicts) R.string.auto_sync_conflict else R.string.auto_sync_idle
+            autoStatus=cleanStatus;return
+        }
+        cleanGrid=null
         if(!validatedOnline()) { autoStatus=R.string.auto_sync_offline;return }
         supersedeBackgroundRead();pauseArchiveForWrite()
         val current:AutoJob=job
@@ -254,7 +278,10 @@ class MainActivity : ComponentActivity() {
                     if(value.isNullOrBlank()) autoAuthFailed() else autoAuthorized(value)
                 }
             }
-        }.addOnFailureListener { runOnUiThread { if(!isDestroyed && autoJob===current) autoAuthFailed() } }
+        }.addOnFailureListener { failure-> runOnUiThread {
+            if(!isDestroyed && autoJob===current) autoAuthFailed(!validatedOnline() ||
+                (failure as? com.google.android.gms.common.api.ApiException)?.statusCode in setOf(7,8,15))
+        } }
     }
     private fun autoAuthorized(value:String) {
         val j=autoJob ?: return
@@ -453,10 +480,19 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+    private fun publishSessions(rows:List<LocalSession>,schedule:Boolean=true):Boolean {
+        val changed=sessions.associate { it.id to it.writeIntent }!=rows.associate { it.id to it.writeIntent }
+        if(sessions!=rows) sessions=rows
+        if(changed) {
+            writeRevision++;cleanGrid=null
+            if(schedule && resumed) scheduleAutoSync()
+        }
+        return changed
+    }
     private val sessionObserver=SharedPreferences.OnSharedPreferenceChangeListener { _,_->
         if(!isDestroyed) sessionExecutor.execute {
             val result=runCatching { local.all() }
-            runOnUiThread { if(!isDestroyed) result.onSuccess { sessions=it; if(resumed) scheduleAutoSync() } }
+            runOnUiThread { if(!isDestroyed) result.onSuccess { publishSessions(it) } }
         }
     }
     private fun receiveWorkoutIntent(intent:Intent?) {
@@ -477,7 +513,7 @@ class MainActivity : ComponentActivity() {
         sessionExecutor.execute {
             val result=runCatching { local.changeTiming(s.id,started,!s.timing.paused);local.all() }
             WorkoutNotification.sync(this)
-            runOnUiThread { saving=false;result.onSuccess { sessions=it;diagnostics.event(if(s.timing.paused) "workout_resumed" else "workout_paused") }.onFailure { toast(R.string.local_save_error) } }
+            runOnUiThread { saving=false;result.onSuccess { publishSessions(it);diagnostics.event(if(s.timing.paused) "workout_resumed" else "workout_paused") }.onFailure { toast(R.string.local_save_error) } }
         }
     }
     private val pickVideo=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -507,7 +543,7 @@ class MainActivity : ComponentActivity() {
                 val raw=contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(12000001) }
                 require(raw.size<=12000000);val count=local.restore(raw.toString(Charsets.UTF_8));diagnostics.event("backup_imported",count);count to local.all()
             }
-            runOnUiThread { result.onSuccess { (count,rows)->sessions=rows;WorkoutNotification.sync(this);Toast.makeText(this,getString(R.string.backup_count,count),Toast.LENGTH_LONG).show() }.onFailure { diagnostics.event("backup_import_failed");toast(R.string.backup_error) } }
+            runOnUiThread { result.onSuccess { (count,rows)->publishSessions(rows);sessionExecutor.execute { WorkoutNotification.sync(this) };Toast.makeText(this,getString(R.string.backup_count,count),Toast.LENGTH_LONG).show() }.onFailure { diagnostics.event("backup_import_failed");toast(R.string.backup_error) } }
         }
     }
     private fun java.io.InputStream.readNBytesCompat(max:Int):ByteArray {
@@ -527,7 +563,7 @@ class MainActivity : ComponentActivity() {
         sessionExecutor.execute {
             val started=SystemClock.elapsedRealtime()
             val result=runCatching { local.save(s,timingChange);local.all() }
-            runOnUiThread { if(!isDestroyed) { saving=false;result.onSuccess { sessions=it;diagnostics.event("local_session_saved",s.sets.size);diagnostics.event("local_save_ms",(SystemClock.elapsedRealtime()-started).coerceAtMost(Int.MAX_VALUE.toLong()).toInt());onResult(true);scheduleAutoSync(flush=timingChange && !s.timing.running) }.onFailure { diagnostics.event("local_save_failed");toast(R.string.local_save_error);onResult(false) } } }
+            runOnUiThread { if(!isDestroyed) { saving=false;result.onSuccess { val changed=publishSessions(it,schedule=false);diagnostics.event("local_session_saved",s.sets.size);diagnostics.event("local_save_ms",(SystemClock.elapsedRealtime()-started).coerceAtMost(Int.MAX_VALUE.toLong()).toInt());onResult(true);if(changed || (timingChange && !s.timing.running)) scheduleAutoSync(flush=timingChange && !s.timing.running) }.onFailure { diagnostics.event("local_save_failed");toast(R.string.local_save_error);onResult(false) } } }
             if(result.isSuccess) WorkoutNotification.sync(this)
         }
     }
@@ -894,7 +930,7 @@ class MainActivity : ComponentActivity() {
             val cached=cachedPair?.first
             runOnUiThread {
                 if(isDestroyed) return@runOnUiThread
-                saved.onSuccess { sessions=it }.onFailure { toast(R.string.local_save_error) }
+                saved.onSuccess { publishSessions(it,schedule=false) }.onFailure { toast(R.string.local_save_error) }
                 if(cached!=null && (link.isBlank() || SpreadsheetLink.parse(link)==cached.sheet)) {
                     sheetId=cached.sheet;chosen=cached.tab;tabs=cached.tabs;imported=cached.data;historicalNames=cached.names;projection=cachedPair?.second;selectedFetchedAt=cached.fetchedAt;offline=!online()
                     if(link.isBlank()) link="https://docs.google.com/spreadsheets/d/"+cached.sheet+"/edit"
@@ -903,7 +939,7 @@ class MainActivity : ComponentActivity() {
                 }
                 cacheReady=true
                 sheetId?.let { loadArchive(it,tabs,null) }
-                WorkoutNotification.sync(this)
+                sessionExecutor.execute { WorkoutNotification.sync(this) }
                 if(resumed) { if(sessions.any { it.timing.running }) ensureWorkoutNotification();if(autoEnabled) { observeAutoNetwork();scheduleAutoSync(flush=true) };refresh() }
             }
         }
@@ -913,7 +949,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         resumed=true
         refreshHandler.removeCallbacks(refreshTick)
-        if(cacheReady) WorkoutNotification.sync(this)
+        if(cacheReady) sessionExecutor.execute { WorkoutNotification.sync(this) }
         val pending=pendingReviewLink
         pendingReviewLink=null
         if(pending!=null && pending.first==sheetId) recheckReview(pending.second) else refresh()
@@ -947,6 +983,11 @@ class MainActivity : ComponentActivity() {
         }
         val now=SystemClock.elapsedRealtime()
         if(!interactive && lastAttempt>0 && now-lastAttempt<refreshIntervalMs) return
+        // Active workouts intentionally use a frozen plan. Defer routine coach reads
+        // until finish/abort; explicit refresh can still inspect the tab catalog.
+        if(!interactive && id==sheetId && imported!=null && (workoutOpen || sessions.any { it.timing.running })) {
+            deferredRefresh=true;return
+        }
         if(!online()) { fullArchiveRequested=false;offline=imported!=null;status=R.string.offline_sync;return }
         if(interactive) supersedeBackgroundRead()
         lastAttempt=now
@@ -1094,6 +1135,8 @@ class MainActivity : ComponentActivity() {
                     manualBlockId=tab.id;blockPicker=false;offline=true;status=null
                     getPreferences(MODE_PRIVATE).edit().putString(preferenceKey(sid,"manual_block"),tab.id.toString()).apply()
                     diagnostics.event("archive_block_opened_offline")
+                    cleanGrid=null
+                    if(autoEnabled) scheduleAutoSync()
                     loadArchive(sid,tabs,null)
                 }.onFailure { toast(R.string.archive_not_cached) }
             }
@@ -1135,22 +1178,28 @@ class MainActivity : ComponentActivity() {
                 val discovery=projection?.discovery
                 val groups=remember(discovery) { discovery?.days?.flatMap { it.weeks }?.groupBy { it.startColumn }?.values?.map { list->list.firstOrNull { it.publication==Publication.AVAILABLE } ?: list.first() }.orEmpty() }
                 val allDays=projection?.days.orEmpty()
-                val allItems=remember(allDays,sessions,chosen,sheetId) {
+                val sessionIndex=remember(sessions) { sessions.groupBy { it.context to it.fingerprint } }
+                val allItems=remember(allDays,sessionIndex,chosen,sheetId) {
                     val sid=sheetId;val tab=chosen
                     if(sid==null || tab==null) emptyList() else allDays.map { (n,p)->
                         val ctx=LocalSession.context(sid,tab.id,p)
-                        TrainingDayItem(p,ctx,n,sessions.firstOrNull { it.context==ctx && it.fingerprint==p.fingerprint }?.withPlan(p))
+                        TrainingDayItem(p,ctx,n,sessionIndex[ctx to p.fingerprint]?.firstOrNull()?.withPlan(p))
                     }
                 }
-                val feedbackSessions=remember(sessions,allItems) { sessions.map { s->allItems.firstOrNull { it.session?.id==s.id }?.session ?: s } }
+                val feedbackSessions=remember(sessions,allItems) {
+                    val index=allItems.mapNotNull { it.session }.associateBy { it.id }
+                    sessions.map { index[it.id] ?: it }
+                }
                 val defaultWeek=remember(groups) { PlanSelection.newestWeek(groups) }
                 val activeNumber=groups.firstOrNull { it.startColumn==defaultWeek }?.number
-                val weekStatuses=remember(groups,discovery,allItems,chosen,tabs,activeNumber) { groups.associate { w->
+                val weekStatuses=remember(groups,discovery,allItems,chosen,tabs,activeNumber) {
+                    val items=allItems.associateBy { it.plan.day.headerRow to it.plan.week.startColumn }
+                    val olderBlock=PlanSelection.number(chosen?.name.orEmpty())?.let { n->catalog(tabs).mapNotNull { PlanSelection.number(it.name) }.any { it>n } } ?: false
+                    groups.associate { w->
                     val evidence=discovery?.days.orEmpty().map { d->
                         val pub=d.weeks.firstOrNull { it.startColumn==w.startColumn }?.publication ?: Publication.NOT_RELEASED
-                        allItems.firstOrNull { it.plan.day.headerRow==d.headerRow && it.plan.week.startColumn==w.startColumn }?.evidence ?: DayEvidence(pub)
+                        items[d.headerRow to w.startColumn]?.evidence ?: DayEvidence(pub)
                     }
-                    val olderBlock=PlanSelection.number(chosen?.name.orEmpty())?.let { n->catalog(tabs).mapNotNull { PlanSelection.number(it.name) }.any { it>n } } ?: false
                     w.startColumn to WeekStatusPolicy.status(evidence,olderBlock || (activeNumber!=null && w.number<activeNumber))
                 }
                 }

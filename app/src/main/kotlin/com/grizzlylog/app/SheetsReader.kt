@@ -126,14 +126,21 @@ class SheetsReader(private val token: String,private val timing:(String,Int)->Un
         fun consume(batch:List<GridReadWindow>) {
             val sheet=get(id,mapOf("fields" to fields),ranges=batch.map { range+"!"+it.a1() }).getJSONArray("sheets").getJSONObject(0)
             check(sheet.getJSONObject("properties").getInt("sheetId")==tab.id)
-            val data=sheet.optJSONArray("data") ?: return
+            val data=sheet.optJSONArray("data") ?: throw IOException("Missing grid ranges")
+            check(data.length()==batch.size)
+            val remaining=batch.associateBy { it.firstRow to it.firstColumn }.toMutableMap()
             for(i in 0 until data.length()) {
                 val d=data.getJSONObject(i); val sr=d.optInt("startRow"); val sc=d.optInt("startColumn")
+                val window=remaining.remove(sr to sc) ?: throw IOException("Unexpected grid range")
+                check((d.optJSONArray("rowMetadata")?.length() ?: 0)<=window.lastRow-sr &&
+                    (d.optJSONArray("columnMetadata")?.length() ?: 0)<=window.lastColumn-sc &&
+                    (d.optJSONArray("rowData")?.length() ?: 0)<=window.lastRow-sr)
                 hiddenRows+=hidden(d.optJSONArray("rowMetadata"),sr); hiddenCols+=hidden(d.optJSONArray("columnMetadata"),sc)
                 val rd=d.optJSONArray("rowData") ?: continue
                 for (r in 0 until rd.length()) {
                     while(rows.size<=sr+r) rows.add(mutableListOf())
                     val target=rows[sr+r]; val cells=rd.optJSONObject(r)?.optJSONArray("values") ?: continue
+                    check(cells.length()<=window.lastColumn-sc)
                     for (col in 0 until cells.length()) {
                         val cell=cells.optJSONObject(col) ?: continue
                         while(target.size<=sc+col) target.add("")
