@@ -158,8 +158,6 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
     var exerciseEditor by rememberSaveable { mutableStateOf<String?>(null) }
     var dayEditor by rememberSaveable { mutableStateOf(false) }
     var reviewBeforeShare by rememberSaveable { mutableStateOf(false) }
-    var pendingShare by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingSignature by rememberSaveable { mutableStateOf<String?>(null) }
     var warningPart by rememberSaveable { mutableStateOf<String?>(null) }
     var warningSignature by rememberSaveable { mutableStateOf<String?>(null) }
     var warningMarkOnly by rememberSaveable { mutableStateOf(false) }
@@ -172,6 +170,14 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
         val local=w.sets[slot.key]
         if(video && local!=null && slot.key !in w.reopenedKeys) onVideo(w,local)
         else { pickAfterRepair=video;setEditor=slot.key }
+    }
+    fun mark(part:FeedbackPart,checked:Boolean) {
+        onSave(w.copy(receipts=if(checked) w.receipts+(part.id to part.signature) else w.receipts-part.id)) {}
+    }
+    fun share(part:FeedbackPart) {
+        // User-approved optimistic share progress: Android chooser launch is not delivery.
+        // Persist the exact content signature; the same check icon can undo it.
+        if(onShare(part)) mark(part,true)
     }
     val next=q.parts.firstOrNull { !q.sent(it,w.receipts) }?.id
     val names=w.exerciseNotes.keys+slots.map { it.exercise }
@@ -216,7 +222,19 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Text(stringResource(R.string.feedback_step,index+1),style=MaterialTheme.typography.labelLarge,modifier=Modifier.weight(1f))
-                        if(done) Icon(painterResource(R.drawable.ic_done),stringResource(R.string.feedback_shared),tint=weekStatusColor(WeekStatus.COMPLETE))
+                        if(!part.missing) {
+                            val green=weekStatusColor(WeekStatus.COMPLETE)
+                            FilledIconButton(onClick={
+                                if(!done && reviewRequired()) return@FilledIconButton
+                                if(!done && part.missingVideo) { warningPart=part.id;warningSignature=part.signature;warningMarkOnly=true }
+                                else mark(part,!done)
+                            },enabled=!saving && (done || part.id==next),
+                                colors=IconButtonDefaults.filledIconButtonColors(
+                                    containerColor=if(done) green.copy(alpha=.20f) else MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor=if(done) green else MaterialTheme.colorScheme.onSurfaceVariant)) {
+                                Icon(painterResource(R.drawable.ic_done),stringResource(if(done) R.string.feedback_undo_mark else R.string.feedback_mark_done))
+                            }
+                        }
                     }
                     Text(part.text)
                     if(part.missing) {
@@ -243,20 +261,13 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
                             Button(onClick={
                                 if(reviewRequired()) return@Button
                                 if(part.missingVideo) { warningPart=part.id;warningSignature=part.signature;warningMarkOnly=false }
-                                else if(onShare(part)) { pendingShare=part.id;pendingSignature=part.signature }
+                                else share(part)
                             },enabled=!saving && (part.id==next || done),modifier=Modifier.weight(1f)) {
                                 Text(stringResource(if(part.video!=null) R.string.share_video else R.string.feedback_share_text))
                             }
                             TextButton(onClick={if(!reviewRequired()) onCopy(part.text)},enabled=!saving) {Text(stringResource(R.string.copy_caption))}
                         }
-                        Row(verticalAlignment=Alignment.CenterVertically) {
-                            Checkbox(checked=done,onCheckedChange={ checked->
-                                if(checked && reviewRequired()) return@Checkbox
-                                if(checked && part.missingVideo) { warningPart=part.id;warningSignature=part.signature;warningMarkOnly=true }
-                                else onSave(w.copy(receipts=if(checked) w.receipts+(part.id to part.signature) else w.receipts-part.id)) {}
-                            },enabled=!saving && (done || part.id==next))
-                            Text(stringResource(R.string.feedback_shared),style=MaterialTheme.typography.bodySmall)
-                        }
+
                     }
                 }
             }
@@ -330,16 +341,9 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
                     }
                 } else {
                     warningPart=null;warningSignature=null
-                    if(onShare(warning)) { pendingShare=warning.id;pendingSignature=warning.signature }
+                    share(warning)
                 }
             }) {Text(stringResource(if(warningMarkOnly) R.string.feedback_shared else R.string.feedback_share_without_video))}},
             dismissButton={TextButton(onClick={warningPart=null;warningSignature=null}) {Text(stringResource(android.R.string.cancel))}})
-        val part=queue.parts.firstOrNull { it.id==pendingShare && it.signature==pendingSignature && !it.missing }
-        if(part!=null) AlertDialog(onDismissRequest={pendingShare=null;pendingSignature=null},
-            title={Text(stringResource(R.string.feedback_confirm_title))},text={Text(stringResource(R.string.feedback_confirm_info))},
-            confirmButton={TextButton(enabled=!saving,onClick={
-                onSave(session.copy(receipts=session.receipts+(part.id to part.signature))) { if(it){pendingShare=null;pendingSignature=null} }
-            }) {Text(stringResource(R.string.feedback_shared))}},
-            dismissButton={TextButton(onClick={pendingShare=null;pendingSignature=null}) {Text(stringResource(R.string.feedback_not_sent))}})
     }
 }

@@ -154,7 +154,7 @@
     <string name="feedback_done">Feedback complete</string>
     <string name="feedback_unknown">Feedback requirements unknown</string>
     <string name="feedback_pending">Feedback pending</string>
-    <string name="feedback_progress">%1$d / %2$d messages marked sent</string>
+    <string name="feedback_progress">%1$d / %2$d messages done</string>
     <string name="feedback_missing_count">%1$d required items missing</string>
     <string name="feedback_edit_title">Prepare feedback</string>
     <string name="feedback_legacy_info">The original filming requirements are unavailable. Existing notes can be shared, but completion cannot be verified.</string>
@@ -162,10 +162,10 @@
     <string name="feedback_film_required">Video required</string>
     <string name="feedback_video_attached">Video attached</string>
     <string name="feedback_send_title">Send feedback</string>
-    <string name="feedback_share_info">Share in order. Confirm after sending in WhatsApp; undo the check if sending failed.</string>
+    <string name="feedback_share_info">Share in order. Opening the share dialog sets the check automatically. Tap the check again if you did not send the message.</string>
     <string name="feedback_no_items">No feedback items yet.</string>
     <string name="feedback_step">Message %1$d</string>
-    <string name="feedback_shared">Marked sent</string>
+    <string name="feedback_shared">Marked done</string>
     <string name="feedback_missing_item">Required set data is missing.</string>
     <string name="feedback_share_text">Share text</string>
     <string name="feedback_confirm_title">Message sent?</string>
@@ -179,8 +179,8 @@
     <string name="history_set_count">%1$d sets</string>
     <string name="history_heaviest">Heaviest logged weight: %1$s kg</string>
     <string name="feedback_video_missing">Requested video missing</string>
-    <string name="feedback_sent_without_video">Marked sent without video</string>
-    <string name="feedback_waive_mark_info">The coach requested a video. Confirm that you sent this feedback without a video.</string>
+    <string name="feedback_sent_without_video">Marked done without video</string>
+    <string name="feedback_waive_mark_info">The coach requested a video. Mark the feedback done anyway?</string>
     <string name="feedback_waive_share_info">The coach requested a video for this set. Do you want to share the written feedback without it?</string>
     <string name="feedback_share_without_video">Share without video</string>
     <string name="training_blocks">Training blocks</string>
@@ -197,7 +197,7 @@
     <string name="help_title">Help</string>
     <string name="help_plan">Select a block, then a week. The plan updates automatically when the app is opened and periodically while it is in use. Pull down in the overview or select Refresh now from the menu.</string>
     <string name="help_training">Start an imported day. Columns show kg, reps and RPE; targets appear in small text inside the fields; previous week values are below each set. Tap reps or RPE to choose a value. The list opens at the target (or the current value if there is no numeric target). The check marks the current selection; Not entered clears the field. Use the check button to confirm or reopen a set. A check without measurements counts only as completion. History initially shows the same exercise on the same training day. Notes are editable locally. The rest timer appears only after consent and can be swiped away or disabled in Settings. Finish with Session RPE. Use the three-dot menu to enable or disable automatic writes for the test copy. Confirmed sets and exercise notes are batched. The status shows pending changes, transfer or conflicts. Write now flushes immediately; on conflict check Sheets and refresh first. When the app is closed, local entries remain saved and are checked again on next launch. Session RPE and feedback remain local.</string>
-    <string name="help_feedback">Enter exercise feedback during training whenever possible. Open a workout in Feedback to see only existing messages and outstanding required items. Add forgotten required feedback or explicitly decline. Video requirements remain independent. Share messages in order and confirm actual sending. Swipe a non-running workout left or tap Archive to hide it. In Archive, swipe right or select Restore; Undo is briefly available. Archiving changes no training data and does not mark messages sent. Fully completed feedback appears under Complete.</string>
+    <string name="help_feedback">Enter exercise feedback during training whenever possible. Open a workout in Feedback to see only existing messages and outstanding required items. Add forgotten required feedback or explicitly decline. Video requirements remain independent. Share messages in order. Opening the share dialog marks the message done; Android does not verify delivery. Tap the check to change the mark if you did not send it. Swipe a non-running workout left or tap Archive to hide it. In Archive, swipe right or select Restore; Undo is briefly available. Archiving changes no training data and does not mark messages sent. Fully completed feedback appears under Complete.</string>
     <string name="help_history">Browse recorded sets by exercise or session.</string>
     <string name="refresh_plan">Refresh now</string>
     <string name="workout_running_title">Workout running</string>
@@ -380,7 +380,7 @@
     <string name="feedback_status_declined">Exercise feedback explicitly declined</string>
     <string name="feedback_status_pending">Exercise feedback pending review</string>
     <string name="feedback_status_draft">Exercise feedback draft</string>
-    <string name="help_settings">The rest timer starts after confirming a set. Swipe it away for one workout or switch it off here. In-app browser opens exercise links in a browser tab inside the app; otherwise the external default browser opens. Diagnostics and backups contain local data; check exports before sharing.</string>
+    <string name="help_settings">Open a category: Training for the rest timer, General for exercise links, Diagnostics for logs, Backup for local exports and Developer options for technical controls. Review exports before sharing.</string>
     <string name="history_current_block">This block</string>
     <string name="history_entire">Entire history</string>
     <string name="history_current_block_info">Previous weeks of this exercise on the same training day. Ambiguous matches are excluded.</string>
@@ -417,4 +417,11 @@
     <string name="feedback_review_title">Review needed</string>
     <string name="feedback_choose_required_set">Choose set</string>
     <string name="feedback_repair_in_training">Confirm this set in Training first.</string>
+    <string name="settings_general">General</string>
+    <string name="settings_training_summary">Rest timer and workout options</string>
+    <string name="settings_general_summary">Opening exercise links</string>
+    <string name="help_settings_training">The rest timer starts after confirming a set. Swipe it away during training or disable it here.</string>
+    <string name="help_settings_general">Exercise links open in the external browser by default. Enable the in-app browser for a browser tab inside the app.</string>
+    <string name="feedback_mark_done">Mark message done</string>
+    <string name="feedback_undo_mark">Undo done mark</string>
 </resources>
