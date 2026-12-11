@@ -20,8 +20,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
-enum class SettingsSection { ROOT, DIAGNOSTICS, BACKUP, DEVELOPER }
+enum class SettingsSection { ROOT, TRAINING, GENERAL, DIAGNOSTICS, BACKUP, DEVELOPER }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,8 +58,17 @@ fun SettingsDestination(title:String,description:String,icon:Int,onOpen:()->Unit
         leadingContent={Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.primary.copy(alpha=.12f)) { Icon(painterResource(icon),null,Modifier.padding(10.dp).size(24.dp),tint=MaterialTheme.colorScheme.primary) }},
         trailingContent={Icon(painterResource(R.drawable.ic_chevron_right),null)},
         modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick=onOpen),
-        colors=ListItemDefaults.colors(containerColor=MaterialTheme.colorScheme.background)
+        colors=ListItemDefaults.colors(containerColor=MaterialTheme.colorScheme.surfaceContainer)
     )
+}
+
+@Composable
+fun SettingsToggle(title:String,description:String,checked:Boolean,onChange:(Boolean)->Unit) {
+    ListItem(headlineContent={Text(title)},supportingContent={Text(description)},
+        trailingContent={Switch(checked=checked,onCheckedChange=onChange,
+            modifier=Modifier.semantics { contentDescription=title })},
+        modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
+        colors=ListItemDefaults.colors(containerColor=MaterialTheme.colorScheme.surfaceContainer))
 }
 
 // Canonical full-width strip: only the scroll content has start/end gutters.

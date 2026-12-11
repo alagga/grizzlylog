@@ -154,7 +154,7 @@
     <string name="feedback_done">Feedback abgeschlossen</string>
     <string name="feedback_unknown">Feedbackpflicht unbekannt</string>
     <string name="feedback_pending">Feedback offen</string>
-    <string name="feedback_progress">%1$d / %2$d Nachrichten als gesendet markiert</string>
+    <string name="feedback_progress">%1$d / %2$d Nachrichten erledigt</string>
     <string name="feedback_missing_count">%1$d Pflichtpunkte fehlen</string>
     <string name="feedback_edit_title">Feedback vorbereiten</string>
     <string name="feedback_legacy_info">Die ursprüngliche Filmpflicht ist nicht verfügbar. Vorhandenes Feedback kann geteilt werden, der Abschluss ist aber nicht sicher feststellbar.</string>
@@ -162,10 +162,10 @@
     <string name="feedback_film_required">Video erforderlich</string>
     <string name="feedback_video_attached">Video hinzugefügt</string>
     <string name="feedback_send_title">Feedback versenden</string>
-    <string name="feedback_share_info">Der Reihe nach teilen. Nach dem Senden in WhatsApp bestätigen; bei Fehlern den Haken wieder entfernen.</string>
+    <string name="feedback_share_info">Der Reihe nach teilen. Beim Öffnen des Teilen-Dialogs wird der Haken automatisch gesetzt. Falls du nicht gesendet hast, tippe erneut auf den Haken.</string>
     <string name="feedback_no_items">Noch keine Feedbackpunkte.</string>
     <string name="feedback_step">Nachricht %1$d</string>
-    <string name="feedback_shared">Als gesendet markiert</string>
+    <string name="feedback_shared">Als erledigt markiert</string>
     <string name="feedback_missing_item">Erforderliche Satzdaten fehlen.</string>
     <string name="feedback_share_text">Text teilen</string>
     <string name="feedback_confirm_title">Nachricht gesendet?</string>
@@ -179,8 +179,8 @@
     <string name="history_set_count">%1$d Sätze</string>
     <string name="history_heaviest">Höchstes erfasstes Gewicht: %1$s kg</string>
     <string name="feedback_video_missing">Angefordertes Video fehlt</string>
-    <string name="feedback_sent_without_video">Ohne Video als gesendet markiert</string>
-    <string name="feedback_waive_mark_info">Dein Coach hat ein Video angefordert. Bestätige, dass du das Feedback ohne Video gesendet hast.</string>
+    <string name="feedback_sent_without_video">Ohne Video als erledigt markiert</string>
+    <string name="feedback_waive_mark_info">Dein Coach hat ein Video angefordert. Möchtest du das Feedback trotzdem als erledigt markieren?</string>
     <string name="feedback_waive_share_info">Dein Coach hat für diesen Satz ein Video angefordert. Möchtest du das schriftliche Feedback trotzdem ohne Video teilen?</string>
     <string name="feedback_share_without_video">Ohne Video teilen</string>
     <string name="training_blocks">Trainingsblöcke</string>
@@ -197,7 +197,7 @@
     <string name="help_title">Hilfe</string>
     <string name="help_plan">Wähle einen Block und eine Woche. Der Plan wird beim Öffnen und während der Nutzung automatisch aktualisiert. Ziehe die Übersicht nach unten oder wähle Jetzt aktualisieren im Menü.</string>
     <string name="help_training">Starte einen importierten Tag. Die Spalten zeigen kg, Wiederholungen und RPE; Sollwerte stehen klein im Eingabefeld, Vorwochenwerte unter dem Satz. Tippe auf Wiederholungen oder RPE, um einen Wert auszuwählen. Die Liste startet am Sollwert (ohne numerischen Sollwert beim aktuellen Wert). Der Haken markiert die aktuelle Auswahl; Keine Angabe leert das Feld. Mit dem Haken bestätigst du einen Satz oder öffnest ihn zur Bearbeitung. Ein Haken ohne Messwerte zählt nur als Abschluss. Die Historie zeigt zunächst dieselbe Übung am selben Trainingstag. Notizen sind lokal editierbar. Der Pausentimer erscheint erst nach deiner Zustimmung und kann seitlich ausgeblendet oder in Einstellungen deaktiviert werden. Beende mit Session-RPE. Über das Drei-Punkte-Menü kannst du die automatische Schreibsynchronisierung für deine Testkopie aktivieren oder deaktivieren. Bestätigte Sätze und Übungsnotizen werden gebündelt übertragen. Die Statuszeile zeigt offene Änderungen, laufende Übertragung oder Konflikte. Jetzt schreiben überträgt sofort; bei Konflikten zuerst Sheets prüfen und den Plan aktualisieren. Bei geschlossener App bleiben die Eingaben lokal und werden beim nächsten Öffnen erneut geprüft. Session-RPE und Feedback bleiben lokal.</string>
-    <string name="help_feedback">Übungsfeedback kannst du nach der letzten Bestätigung prüfen, später ergänzen oder bewusst auslassen. Videos bleiben unabhängig erforderlich. Teile Nachrichten einzeln und bestätige den Versand.</string>
+    <string name="help_feedback">Gib Übungsfeedback möglichst während des Trainings ein. Öffne im Feedback-Tab einen Trainingstag, um nur vorhandene Nachrichten und offene Pflichtpunkte zu sehen. Ergänze vergessenes Pflichtfeedback oder wähle bewusst Kein Feedback. Videoanforderungen bleiben unabhängig bestehen. Teile die Nachrichten der Reihe nach. Beim Öffnen des Teilen-Dialogs wird der Haken automatisch gesetzt; Android bestätigt keine Zustellung. Tippe auf den Haken, um die Markierung zu ändern, falls du nicht gesendet hast. Wische einen nicht laufenden Trainingstag nach links oder tippe Archivieren, um ihn auszublenden. Im Archiv kannst du ihn nach rechts wischen oder Wiederherstellen wählen; Rückgängig ist kurz verfügbar. Archivieren ändert keine Trainingsdaten und markiert keine Nachricht als gesendet. Vollständig bearbeitete Tage erscheinen unter Erledigt.</string>
     <string name="help_history">Durchsuche aufgezeichnete Sätze nach Übung oder Training.</string>
     <string name="refresh_plan">Jetzt aktualisieren</string>
     <string name="workout_running_title">Training läuft</string>
@@ -380,7 +380,7 @@
     <string name="feedback_status_declined">Bewusst kein Übungsfeedback</string>
     <string name="feedback_status_pending">Übungsfeedback noch zu bestätigen</string>
     <string name="feedback_status_draft">Übungsfeedback-Entwurf</string>
-    <string name="help_settings">Der Pausentimer startet nach dem Bestätigen eines Satzes und kann für ein Training weggewischt oder hier dauerhaft ausgeschaltet werden. Mit dem In-App-Browser öffnest du Übungslinks als Browser-Tab in der App; ohne diese Einstellung öffnet sich der externe Standardbrowser. Diagnose und Backup enthalten lokale Daten; prüfe Exporte vor dem Teilen.</string>
+    <string name="help_settings">Öffne eine Kategorie: Training für den Pausentimer, Allgemein für Übungslinks, Diagnose für Logs, Backup für lokale Sicherungen und Entwickleroptionen für technische Funktionen. Prüfe Exporte vor dem Teilen.</string>
     <string name="history_current_block">Dieser Block</string>
     <string name="history_entire">Gesamte Historie</string>
     <string name="history_current_block_info">Vorwochen dieser Übung am selben Trainingstag. Mehrdeutige Zuordnungen werden nicht übernommen.</string>
@@ -406,4 +406,22 @@
     <string name="auto_sync_offline">Schreibsync: offline · Eingaben lokal gespeichert</string>
     <string name="auto_sync_wait">Schreibsync: Verbindung gestört · erneuter Versuch folgt</string>
     <string name="auto_sync_auth">Schreibsync: Schreibberechtigung nötig · Jetzt schreiben</string>
+    <string name="feedback_folder_open">Offen</string>
+    <string name="feedback_folder_complete">Erledigt</string>
+    <string name="feedback_folder_archive">Archiv</string>
+    <string name="feedback_folder_empty">Keine Trainingstage in dieser Ansicht.</string>
+    <string name="feedback_archive_action">Archivieren</string>
+    <string name="feedback_restore">Wiederherstellen</string>
+    <string name="feedback_archived_message">Trainingstag archiviert</string>
+    <string name="feedback_restored_message">Trainingstag wiederhergestellt</string>
+    <string name="feedback_review_title">Noch zu prüfen</string>
+    <string name="feedback_choose_required_set">Satz auswählen</string>
+    <string name="feedback_repair_in_training">Bestätige diesen Satz zuerst im Training.</string>
+    <string name="settings_general">Allgemein</string>
+    <string name="settings_training_summary">Pausentimer und Trainingsoptionen</string>
+    <string name="settings_general_summary">Öffnen von Übungslinks</string>
+    <string name="help_settings_training">Der Pausentimer startet nach einem bestätigten Satz. Du kannst ihn im Training wegwischen oder hier dauerhaft deaktivieren.</string>
+    <string name="help_settings_general">Übungslinks öffnen standardmäßig im externen Browser. Aktiviere den In-App-Browser für einen Browser-Tab innerhalb der App.</string>
+    <string name="feedback_mark_done">Nachricht als erledigt markieren</string>
+    <string name="feedback_undo_mark">Erledigt-Markierung zurücknehmen</string>
 </resources>

@@ -58,3 +58,7 @@ Build 43: write dialog explains targeted checks/readback and manual refresh on c
 Build 44: DE/EN training help describes copy-scoped consent, confirmation-only sync, pending/running/conflict status, Write now, manual conflict review, local persistence across close, Session RPE/feedback local-only. Onboarding consent text explains existing matching sessions of selected block, 15s quiet/60s max while active, offline, stop. No guarantee of execution after Android kills the process; resume checks persistent state. Full destination registry audit pending.
 
 Build 44 refinement: reconnect during foreground triggers pending sync via validated network event rather than periodic scan. On close durable local changes wait until resume; failed requests use one-shot backoff while online. Explicit Write now is required for authorization. Existing consent/help wording remains valid.
+
+Build 45 feedback topic (DE/EN) covers root folder filters, dedicated day detail, training-first entry, actual messages and required repair only, manual send confirmation, left archive/right restore and Undo, no mutation or sent claim. Same Help available in detail via shared overflow; picker/repair dialogs explain their scope. No new tour.
+
+Build 45 refinement: DE/EN settings root category navigation and Training/General child Help; feedback Help explains optimistic auto-mark on chooser opening, no delivery verification, tap check to undo, missing-video warning and archive unchanged. No new tours.

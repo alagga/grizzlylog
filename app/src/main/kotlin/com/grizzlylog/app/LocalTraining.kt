@@ -60,7 +60,8 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     val feedbackSlots:List<FeedbackSlot>?=null,val receipts:Map<String,String> = emptyMap(),val checkedItems:Set<String> = emptySet(),
     val progressKeys:Set<String>?=null,val importedKeys:Set<String> = emptySet(),
     val reopenedKeys:Set<String> = emptySet(),val restHiddenFor:Long?=null,
-    val feedbackReviews:Map<String,String> = emptyMap(),val noteRevisions:Map<String,List<PersonalNote>> = emptyMap()) {
+    val feedbackReviews:Map<String,String> = emptyMap(),val noteRevisions:Map<String,List<PersonalNote>> = emptyMap(),
+    val feedbackArchived:Boolean=false) {
     // Only confirmed outbound data participates in sync scheduling; timer, media
     // and feedback changes must not restart the debounce or trigger a write scan.
     val writeIntent by lazy(LazyThreadSafetyMode.PUBLICATION) {
@@ -111,7 +112,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
         .put("progressKeys",progressKeys?.let { JSONArray(it.toList()) } ?: JSONObject.NULL).put("importedKeys",JSONArray(importedKeys.toList()))
         .put("reopenedKeys",JSONArray(reopenedKeys.toList())).put("restHiddenFor",restHiddenFor ?: JSONObject.NULL)
         .put("noteRevisions",JSONObject(noteRevisions.mapValues { (_,v)->JSONArray(v.map { it.json() }) }))
-        .put("feedbackReviews",JSONObject(feedbackReviews)).put("feedbackSlots",feedbackSlots?.let { slots->JSONArray(slots.map { s->
+        .put("feedbackArchived",feedbackArchived).put("feedbackReviews",JSONObject(feedbackReviews)).put("feedbackSlots",feedbackSlots?.let { slots->JSONArray(slots.map { s->
             JSONObject().put("key",s.key).put("exercise",s.exercise).put("index",s.index).put("total",s.total)
                 .put("group",s.group).put("film",s.film).put("grouped",s.grouped)
                 .put("actual",s.actual?.let { EntryCodec.encode(it,Prescription(null,null,null),Layout.GROUPED) } ?: JSONObject.NULL)
@@ -148,7 +149,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
                 e.keys().asSequence().associateWith { e.getString(it) },o.optString("rpe"),o.optBoolean("finished"),o.getLong("changed"),o.optString("sheetScope"),p.keys().asSequence().associateWith { PersonalNote.read(p.getJSONObject(it)) },
                 WorkoutTiming(o.optLong("startedAt",0).takeIf { it>0 },o.optLong("endedAt",0).takeIf { it>0 },o.optLong("pausedAt",0).takeIf { it>0 },o.optLong("pausedMillis",0)),slots,receipts.keys().asSequence().associateWith { receipts.getString(it) },checked,keys("progressKeys"),keys("importedKeys").orEmpty(),keys("reopenedKeys").orEmpty(),o.optLong("restHiddenFor",0).takeIf { it>0 },reviews.keys().asSequence().associateWith { reviews.getString(it) },revisions.keys().asSequence().associateWith { k->
                     val a=revisions.getJSONArray(k);require(a.length()<=1000);(0 until a.length()).map { PersonalNote.read(a.getJSONObject(it)) }
-                }).also {
+                },o.optBoolean("feedbackArchived",false)).also {
                     require(it.id.length in 1..100 && it.dayNumber in 1..100 && it.notes.length<=20000)
                     require(it.context.matches(Regex("[0-9a-f]{64}")) && it.fingerprint.matches(Regex("[0-9a-f]{64}")))
                     require(it.sheetScope.isBlank() || it.sheetScope.matches(Regex("[0-9a-f]{64}")))
@@ -202,12 +203,25 @@ class LocalTraining(context:Context) {
             else -> s
         }
         if(current.timing.running) check(all().none { it.id!=current.id && it.timing.running })
-        val updated=current.copy(changed=System.currentTimeMillis())
+        val updated=current.copy(changed=System.currentTimeMillis(),feedbackArchived=old?.feedbackArchived ?: current.feedbackArchived)
         val raw=updated.json().toString()
         val validated=LocalSession.read(JSONObject(raw))
         check(prefs.edit().putString(updated.id,raw).commit())
         decoded[updated.id]=raw to validated
         updated
+    }
+    /** UI-only disposition: preserve actuals, timing, timestamps and sent receipts. */
+    fun setFeedbackArchived(id:String,archived:Boolean):Boolean = synchronized(lock) {
+        val raw=prefs.getString(id,null) ?: return@synchronized false
+        val current=decode(id,raw)
+        if(archived && current.timing.running) return@synchronized false
+        if(current.feedbackArchived==archived) return@synchronized true
+        val updated=current.copy(feedbackArchived=archived)
+        val encoded=updated.json().toString()
+        val validated=LocalSession.read(JSONObject(encoded))
+        check(prefs.edit().putString(id,encoded).commit())
+        decoded[id]=encoded to validated
+        true
     }
     fun changeTiming(id:String,started:Long,pause:Boolean):LocalSession? = synchronized(lock) {
         val current=all().singleOrNull { it.id==id && it.timing.running && it.timing.startedAt==started } ?: return@synchronized null
