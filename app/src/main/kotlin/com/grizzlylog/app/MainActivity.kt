@@ -75,7 +75,8 @@ class MainActivity : ComponentActivity() {
     private var request by mutableStateOf<RefreshRequest?>(null)
     private var pendingWrite by mutableStateOf<TestWriteRequest?>(null)
     private var refreshJob:java.util.concurrent.Future<*>?=null
-    private val refreshExecutor=Executors.newSingleThreadExecutor()
+    // A cancelled HTTP read may still be unwinding; one replacement can start independently.
+    private val refreshExecutor=Executors.newFixedThreadPool(2)
     private val writeExecutor=Executors.newSingleThreadExecutor()
     private val backgroundRead:Boolean get()=request?.let {
         RefreshInteraction.interruptible(busy,true,it.interactive,it.id==sheetId,it.target!=null,imported!=null && projection!=null)
@@ -541,7 +542,8 @@ class MainActivity : ComponentActivity() {
                         val parsed=PlanProjection.build(grid,names)
                         diagnostics.event("archive_projection_ready",ordinal)
                         if(cancelled()) return@submit
-                        archive.save(CachedPlan(sheet,tab,available,grid,names,started))
+                        archive.save(CachedPlan(sheet,tab,available,grid,names,started)) { !cancelled() }
+                        if(cancelled()) return@submit
                         results[tab.id]=ArchivedBlock(tab,parsed,started)
                         failed.remove(tab.id)
                         parsed.log(diagnostics,ordinal)
@@ -791,7 +793,10 @@ class MainActivity : ComponentActivity() {
                     diagnostics.event("refresh_completed")
                     archiveAfterRefresh(req.id,result,value)
                 }
-            } catch(e:InterruptedException) { diagnostics.event("refresh_cancelled") }
+            } catch(e:InterruptedException) {
+                diagnostics.event("refresh_cancelled")
+                runOnUiThread { if(!isDestroyed && request===req) failRefresh(R.string.network_error) }
+            }
               catch(e:OutOfMemoryError) {
                 diagnostics.event("load_oom")
                 runOnUiThread { if(!isDestroyed && request===req) failRefresh(R.string.network_error) }

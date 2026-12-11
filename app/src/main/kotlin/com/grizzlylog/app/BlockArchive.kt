@@ -15,10 +15,11 @@ class BlockArchive(context:Context) {
     @Synchronized fun read(sheet:String,tab:SheetTab):CachedPlan? =
         try { cache(sheet,tab.id).read()?.takeIf { it.sheet==sheet && it.tab==tab } }
         catch(_:Exception) { null }
-    @Synchronized fun save(plan:CachedPlan) {
+    @Synchronized fun save(plan:CachedPlan,stillCurrent:()->Boolean={true}) {
+        if(!stillCurrent()) return
         val store=cache(plan.sheet,plan.tab.id)
         val old=try { store.fetchedAt() } catch(_:Exception) { null }
-        if(old==null || old<=plan.fetchedAt) store.save(plan)
+        if(stillCurrent() && (old==null || old<=plan.fetchedAt)) store.save(plan)
     }
     /** A verified cell write is authoritative for the selected snapshot, but must not
      * upgrade the freshness of the rest of the block. The archive job is cancelled first. */
