@@ -37,7 +37,6 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
         }
     }
     private fun base(req:TestWriteRequest)="https://sheets.googleapis.com/v4/spreadsheets/"+req.sheet
-    private data class Target(val cell:NoteCell,val after:String,val field:AthleteField)
     private data class Observed(val snapshot:CellSnapshot,val formatted:String)
     private data class Block(val window:GridReadWindow,val json:JSONObject) {
         fun cell(row:Int,col:Int):JSONObject = json.optJSONArray("rowData")?.optJSONObject(row-window.firstRow)
@@ -52,7 +51,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
 
     /** All guards and all raw target snapshots come from a single GET per preflight.
      * Returned GridData must match every requested range, never infer missing ranges. */
-    private fun read(req:TestWriteRequest,windows:List<GridReadWindow>,targets:List<Target>,cached:Grid?):List<Observed>? {
+    private fun read(req:TestWriteRequest,windows:List<GridReadWindow>,targets:List<SyncCell>,cached:Grid?):List<Observed>? {
         val fields="sheets(properties(sheetId,title,sheetType,hidden,gridProperties(rowCount,columnCount)),protectedRanges(range,namedRangeId),merges(startRowIndex,endRowIndex,startColumnIndex,endColumnIndex),data(startRow,startColumn,rowData(values(userEnteredValue,effectiveValue,formattedValue,textFormatRuns,hyperlink,dataValidation,pivotTable,dataSourceTable,dataSourceFormula,effectiveFormat(numberFormat(type),textFormat(link)),userEnteredFormat(textFormat(link)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
         val prefix="'"+req.tab.name.replace("'","''")+"'!"
         val started=android.os.SystemClock.elapsedRealtime()
@@ -163,7 +162,6 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
     }
 
     fun execute(req:TestWriteRequest,cached:ImportedGrid):TestWriteResult {
-        var sent=false
         verifiedGrid=null
         return try {
             val c=req.candidate
@@ -174,13 +172,36 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
                 NoteWritePreview.candidate(plan,req.note.key,req.note.text,req.note.baseline,cached.grid)==req.note
                 else SheetWritePreview.candidates(plan,req.actuals,cached.grid,req.checked).count { it==c }==1
             if(!matches) return TestWriteResult.CONFLICT
+            val targets=if(req.note!=null) req.note.baseline.cells.mapIndexed { i,n->SyncCell(n,req.note.values[i],AthleteField.NOTES) }
+                else listOf(SyncCell(NoteCell(c.row,c.column,""),c.value,AthleteField.ACTUAL))
+            return executeTargets(req,cached,plan,targets) {}
+        } catch(_:Exception) { TestWriteResult.FAILED }
+    }
+
+    /** Same guarded transport, but several verified destinations of one day/week in one batch. */
+    internal fun executeAutomatic(req:TestWriteRequest,cached:ImportedGrid,plan:PlannedDay,targets:List<SyncCell>,
+                                  beforeSend:()->Unit):TestWriteResult =
+        executeTargets(req,cached,plan,targets,beforeSend)
+
+    private fun executeTargets(req:TestWriteRequest,cached:ImportedGrid,plan:PlannedDay,targets:List<SyncCell>,
+                               beforeSend:()->Unit):TestWriteResult {
+        var sent=false
+        verifiedGrid=null
+        return try {
+            val c=req.candidate
+            if(plan.fingerprint!=c.fingerprint || plan.day.headerRow!=c.dayRow || plan.week.startColumn!=c.weekColumn ||
+                plan.week.legacy || targets.isEmpty() || targets.map { it.cell.row to it.cell.column }.distinct().size!=targets.size ||
+                targets.any { it.field !in setOf(AthleteField.ACTUAL,AthleteField.NOTES) ||
+                    it.cell.column!=plan.week.startColumn+(if(it.field==AthleteField.ACTUAL) 2 else 5) ||
+                    (it.field==AthleteField.ACTUAL && it.cell.merge!=null) }) return TestWriteResult.CONFLICT
             val windows=WriteGuard.windows(cached.grid,plan) ?: return TestWriteResult.CONFLICT
-            val targets=if(req.note!=null) req.note.baseline.cells.mapIndexed { i,n->Target(n,req.note.values[i],AthleteField.NOTES) }
-                else listOf(Target(NoteCell(c.row,c.column,""),c.value,AthleteField.ACTUAL))
             if(targets.any { !WriteGuard.contains(windows,it.cell.row,it.cell.column) }) return TestWriteResult.CONFLICT
-            val readback=WriteGuard.readback(targets.map { it.cell }) ?: return TestWriteResult.CONFLICT
-            fun before(t:Target,s:CellSnapshot)=if(t.field==AthleteField.NOTES) NoteWritePreview.matchesExpected(s,t.cell.before)
-                else SheetWritePreview.canFill(s,s)
+            val readback=targets.groupBy { it.cell.column }.values.map { group->
+                WriteGuard.readback(group.map { it.cell }) ?: return TestWriteResult.CONFLICT
+            }
+            fun before(t:SyncCell,s:CellSnapshot)=if(t.field==AthleteField.NOTES) NoteWritePreview.matchesExpected(s,t.cell.before)
+                else if(t.cell.before.isEmpty()) SheetWritePreview.canFill(s,s)
+                else s.field==AthleteField.ACTUAL && s.rawType=="string" && s.rawValue==t.cell.before && preflight(s,s)==WriteDecision.ALLOW
             val baseline=read(req,windows,targets,cached.grid) ?: return TestWriteResult.CONFLICT
             if(targets.indices.any { !before(targets[it],baseline[it].snapshot) }) return TestWriteResult.CONFLICT
             val fresh=read(req,windows,targets,cached.grid) ?: return TestWriteResult.CONFLICT
@@ -198,10 +219,11 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
                     .put("fields","userEnteredValue")
                 requests.put(JSONObject().put("updateCells",update))
             }
+            beforeSend()
             sent=true
             request(base(req)+":batchUpdate",JSONObject().put("requests",requests))
             // One GET of the affected destination column only, never a full-sheet reimport.
-            val after=read(req,listOf(readback),targets,null) ?: return TestWriteResult.UNCONFIRMED
+            val after=read(req,readback,targets,null) ?: return TestWriteResult.UNCONFIRMED
             val ok=targets.indices.all { i->
                 val t=targets[i];val s=after[i].snapshot
                 if(t.field==AthleteField.NOTES) NoteWritePreview.matchesExpected(s,t.after)
