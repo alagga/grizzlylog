@@ -555,6 +555,18 @@ class MainActivity : ComponentActivity() {
     }
     private fun toast(id:Int) { Toast.makeText(this,getString(id),Toast.LENGTH_SHORT).show() }
     private fun copyText(value:String) { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("GrizzlyLog",value));toast(R.string.copied) }
+    private fun archiveFeedback(id:String,archived:Boolean,onResult:(Boolean)->Unit) {
+        if(saving || pendingWrite!=null) { onResult(false);return }
+        saving=true
+        sessionExecutor.execute {
+            val result=runCatching { check(local.setFeedbackArchived(id,archived));local.all() }
+            runOnUiThread { if(!isDestroyed) {
+                saving=false
+                result.onSuccess { publishSessions(it,schedule=false);onResult(true) }
+                    .onFailure { toast(R.string.local_save_error);onResult(false) }
+            } }
+        }
+    }
     private fun saveSession(s:LocalSession,onResult:(Boolean)->Unit={})=persistSession(s,false,onResult)
     private fun saveTimingSession(s:LocalSession,onResult:(Boolean)->Unit={})=persistSession(s,true,onResult)
     private fun persistSession(s:LocalSession,timingChange:Boolean,onResult:(Boolean)->Unit) {
@@ -1162,9 +1174,11 @@ class MainActivity : ComponentActivity() {
         MaterialTheme(colorScheme=scheme) {
             Surface(modifier=Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
                 val stateHolder=rememberSaveableStateHolder()
+                var feedbackDay by rememberSaveable { mutableStateOf<String?>(null) }
                 fun navigateUp() {
                     when {
                         settings -> if(settingsSection==SettingsSection.ROOT) settings=false else settingsSection=SettingsSection.ROOT
+                        screen==2 && feedbackDay!=null -> feedbackDay=null
                         detailContext!=null -> detailContext=null
                         screen==1 && workoutOpen -> workoutOpen=false
                         screen==0 && blockPicker -> blockPicker=false
@@ -1362,8 +1376,10 @@ class MainActivity : ComponentActivity() {
                     val isWorkout=screen==1 && workoutOpen && plan!=null && active!=null && data!=null
                     val isDetail=screen==1 && detail!=null
                     val isBlockPicker=screen==0 && blockPicker
-                    val nested=isWorkout || isDetail || isBlockPicker
+                    val feedbackDetail=if(screen==2) feedbackSessions.firstOrNull { it.id==feedbackDay } else null
+                    val nested=isWorkout || isDetail || isBlockPicker || feedbackDetail!=null
                     val title=when {
+                        feedbackDetail!=null -> feedbackDetail.day
                         isDetail -> detail!!.plan.day.title
                         isWorkout -> plan!!.day.title
                         isBlockPicker -> stringResource(R.string.training_blocks)
@@ -1426,7 +1442,7 @@ class MainActivity : ComponentActivity() {
                             {startItem(detail)})
                         screen==1 && workoutOpen && plan!=null && active!=null && data!=null -> WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },{ s,done->saveTimingSession(s,done) },
                             ::openExerciseLink,
-                            ::selectVideo,{ screen=2;workoutOpen=false;scheduleAutoSync(flush=true) },::copyText,{ event->diagnostics.event(event) },{changeWorkoutPause(active)},
+                            ::selectVideo,{ feedbackDay=active.id;screen=2;workoutOpen=false;scheduleAutoSync(flush=true) },::copyText,{ event->diagnostics.event(event) },{changeWorkoutPause(active)},
                             {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp),restEnabled,restAsked,::setRestPreference,workoutHistory,workoutNotes,priorActuals,chosen?.id,data.grid)
                         screen==1 -> TrainingWeekScreen(chosen?.name.orEmpty(),groups,trainingColumn,weekItems,running,saving||actionsBlocked,
                             {col->trainingWeek=col},
@@ -1434,7 +1450,7 @@ class MainActivity : ComponentActivity() {
                             {screen=0},
                             {s,rpe->saveTimingSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) {diagnostics.event("session_finished");refreshAfterWorkout()} }},
                             {s->abortTarget=s},Modifier.fillMaxSize(),weekStatuses)
-                        screen==2 -> FeedbackScreen(feedbackSessions,saving||pendingWrite!=null,{ s,done->saveSession(s,done) },::selectVideo,::shareFeedback,::copyText,Modifier.fillMaxSize().padding(horizontal=12.dp))
+                        screen==2 -> FeedbackScreen(feedbackSessions,saving||pendingWrite!=null,feedbackDay,{feedbackDay=it},::archiveFeedback,{ s,done->saveSession(s,done) },::selectVideo,::shareFeedback,::copyText,Modifier.fillMaxSize())
                         screen==3 -> HistoryScreen(sessions,sheetId,chosen,projection,archiveState,Modifier.fillMaxSize().padding(horizontal=12.dp),reviewRecheck,::recheckReview,::reviewLinkOpened,!autoWriting && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
                         else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
                             if(data==null && tabs.isEmpty()) item {
@@ -1498,7 +1514,7 @@ class MainActivity : ComponentActivity() {
                         val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.history)
                         val icons=listOf(R.drawable.ic_nav_plan,R.drawable.ic_nav_training,R.drawable.ic_nav_feedback,R.drawable.ic_nav_history)
                         labels.forEachIndexed { index,id ->
-                            NavigationBarItem(selected=screen==index,onClick={detailContext=null;if(index==1 && screen==1) workoutOpen=false;if(index==0){if(screen!=0){blockPicker=false};acknowledgeBlocks();workoutOpen=false};screen=index;diagnostics.event("navigation_changed",index);scheduleAutoSync(flush=true)},
+                            NavigationBarItem(selected=screen==index,onClick={detailContext=null;feedbackDay=null;if(index==1 && screen==1) workoutOpen=false;if(index==0){if(screen!=0){blockPicker=false};acknowledgeBlocks();workoutOpen=false};screen=index;diagnostics.event("navigation_changed",index);scheduleAutoSync(flush=true)},
                                 icon={BadgedBox(badge={if(index==0 && newBlocks.isNotEmpty()) Badge {Text(newBlocks.size.toString())}}) { Icon(painterResource(icons[index]),contentDescription=null,modifier=Modifier.size(24.dp)) }},
                                 label={Text(stringResource(id),maxLines=1,style=MaterialTheme.typography.labelSmall)},
                                 colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.primary,

@@ -197,7 +197,7 @@
     <string name="help_title">Help</string>
     <string name="help_plan">Select a block, then a week. The plan updates automatically when the app is opened and periodically while it is in use. Pull down in the overview or select Refresh now from the menu.</string>
     <string name="help_training">Start an imported day. Columns show kg, reps and RPE; targets appear in small text inside the fields; previous week values are below each set. Tap reps or RPE to choose a value. The list opens at the target (or the current value if there is no numeric target). The check marks the current selection; Not entered clears the field. Use the check button to confirm or reopen a set. A check without measurements counts only as completion. History initially shows the same exercise on the same training day. Notes are editable locally. The rest timer appears only after consent and can be swiped away or disabled in Settings. Finish with Session RPE. Use the three-dot menu to enable or disable automatic writes for the test copy. Confirmed sets and exercise notes are batched. The status shows pending changes, transfer or conflicts. Write now flushes immediately; on conflict check Sheets and refresh first. When the app is closed, local entries remain saved and are checked again on next launch. Session RPE and feedback remain local.</string>
-    <string name="help_feedback">Review exercise feedback after completing its sets, defer it or explicitly decline. Video requirements are independent. Share messages one at a time and confirm sending.</string>
+    <string name="help_feedback">Enter exercise feedback during training whenever possible. Open a workout in Feedback to see only existing messages and outstanding required items. Add forgotten required feedback or explicitly decline. Video requirements remain independent. Share messages in order and confirm actual sending. Swipe a non-running workout left or tap Archive to hide it. In Archive, swipe right or select Restore; Undo is briefly available. Archiving changes no training data and does not mark messages sent. Fully completed feedback appears under Complete.</string>
     <string name="help_history">Browse recorded sets by exercise or session.</string>
     <string name="refresh_plan">Refresh now</string>
     <string name="workout_running_title">Workout running</string>
@@ -406,4 +406,15 @@
     <string name="auto_sync_offline">Write sync: offline · entries saved locally</string>
     <string name="auto_sync_wait">Write sync: connection issue · will retry</string>
     <string name="auto_sync_auth">Write sync: authorization required · Write now</string>
+    <string name="feedback_folder_open">Open</string>
+    <string name="feedback_folder_complete">Complete</string>
+    <string name="feedback_folder_archive">Archive</string>
+    <string name="feedback_folder_empty">No workouts in this view.</string>
+    <string name="feedback_archive_action">Archive</string>
+    <string name="feedback_restore">Restore</string>
+    <string name="feedback_archived_message">Workout archived</string>
+    <string name="feedback_restored_message">Workout restored</string>
+    <string name="feedback_review_title">Review needed</string>
+    <string name="feedback_choose_required_set">Choose set</string>
+    <string name="feedback_repair_in_training">Confirm this set in Training first.</string>
 </resources>

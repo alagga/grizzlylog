@@ -197,7 +197,7 @@
     <string name="help_title">Hilfe</string>
     <string name="help_plan">Wähle einen Block und eine Woche. Der Plan wird beim Öffnen und während der Nutzung automatisch aktualisiert. Ziehe die Übersicht nach unten oder wähle Jetzt aktualisieren im Menü.</string>
     <string name="help_training">Starte einen importierten Tag. Die Spalten zeigen kg, Wiederholungen und RPE; Sollwerte stehen klein im Eingabefeld, Vorwochenwerte unter dem Satz. Tippe auf Wiederholungen oder RPE, um einen Wert auszuwählen. Die Liste startet am Sollwert (ohne numerischen Sollwert beim aktuellen Wert). Der Haken markiert die aktuelle Auswahl; Keine Angabe leert das Feld. Mit dem Haken bestätigst du einen Satz oder öffnest ihn zur Bearbeitung. Ein Haken ohne Messwerte zählt nur als Abschluss. Die Historie zeigt zunächst dieselbe Übung am selben Trainingstag. Notizen sind lokal editierbar. Der Pausentimer erscheint erst nach deiner Zustimmung und kann seitlich ausgeblendet oder in Einstellungen deaktiviert werden. Beende mit Session-RPE. Über das Drei-Punkte-Menü kannst du die automatische Schreibsynchronisierung für deine Testkopie aktivieren oder deaktivieren. Bestätigte Sätze und Übungsnotizen werden gebündelt übertragen. Die Statuszeile zeigt offene Änderungen, laufende Übertragung oder Konflikte. Jetzt schreiben überträgt sofort; bei Konflikten zuerst Sheets prüfen und den Plan aktualisieren. Bei geschlossener App bleiben die Eingaben lokal und werden beim nächsten Öffnen erneut geprüft. Session-RPE und Feedback bleiben lokal.</string>
-    <string name="help_feedback">Übungsfeedback kannst du nach der letzten Bestätigung prüfen, später ergänzen oder bewusst auslassen. Videos bleiben unabhängig erforderlich. Teile Nachrichten einzeln und bestätige den Versand.</string>
+    <string name="help_feedback">Gib Übungsfeedback möglichst während des Trainings ein. Öffne im Feedback-Tab einen Trainingstag, um nur vorhandene Nachrichten und offene Pflichtpunkte zu sehen. Ergänze vergessenes Pflichtfeedback oder wähle bewusst Kein Feedback. Videoanforderungen bleiben unabhängig bestehen. Teile die Nachrichten der Reihe nach und bestätige den tatsächlichen Versand. Wische einen nicht laufenden Trainingstag nach links oder tippe Archivieren, um ihn auszublenden. Im Archiv kannst du ihn nach rechts wischen oder Wiederherstellen wählen; Rückgängig ist kurz verfügbar. Archivieren ändert keine Trainingsdaten und markiert keine Nachricht als gesendet. Vollständig bearbeitete Tage erscheinen unter Erledigt.</string>
     <string name="help_history">Durchsuche aufgezeichnete Sätze nach Übung oder Training.</string>
     <string name="refresh_plan">Jetzt aktualisieren</string>
     <string name="workout_running_title">Training läuft</string>
@@ -406,4 +406,15 @@
     <string name="auto_sync_offline">Schreibsync: offline · Eingaben lokal gespeichert</string>
     <string name="auto_sync_wait">Schreibsync: Verbindung gestört · erneuter Versuch folgt</string>
     <string name="auto_sync_auth">Schreibsync: Schreibberechtigung nötig · Jetzt schreiben</string>
+    <string name="feedback_folder_open">Offen</string>
+    <string name="feedback_folder_complete">Erledigt</string>
+    <string name="feedback_folder_archive">Archiv</string>
+    <string name="feedback_folder_empty">Keine Trainingstage in dieser Ansicht.</string>
+    <string name="feedback_archive_action">Archivieren</string>
+    <string name="feedback_restore">Wiederherstellen</string>
+    <string name="feedback_archived_message">Trainingstag archiviert</string>
+    <string name="feedback_restored_message">Trainingstag wiederhergestellt</string>
+    <string name="feedback_review_title">Noch zu prüfen</string>
+    <string name="feedback_choose_required_set">Satz auswählen</string>
+    <string name="feedback_repair_in_training">Bestätige diesen Satz zuerst im Training.</string>
 </resources>
