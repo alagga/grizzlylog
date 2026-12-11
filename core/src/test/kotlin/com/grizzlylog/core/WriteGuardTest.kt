@@ -43,6 +43,11 @@ class WriteGuardTest {
         assertFalse(WriteGuard.matches(g,g.copy(dateCells=setOf(4 to 4)),w))
         assertFalse(WriteGuard.matches(g,g.copy(merges=g.merges+MergeRegion(3,5,5,6)),w))
     }
+    @Test fun batchedReadbackIncludesOnlyDestinationRows() {
+        assertEquals(listOf(GridReadWindow(3,5,5,6),GridReadWindow(8,9,5,6),GridReadWindow(3,6,8,9)),
+            WriteGuard.readbackWindows(listOf(NoteCell(3,5,""),NoteCell(4,5,""),NoteCell(8,5,""),NoteCell(3,8,"",MergeRegion(3,6,8,9)))))
+        assertNull(WriteGuard.readbackWindows(listOf(NoteCell(3,8,"",MergeRegion(3,6,8,9)),NoteCell(4,8,""))))
+    }
     @Test fun destinationReadbackIsOnlyOneColumn() {
         assertEquals(GridReadWindow(3,7,8,9),WriteGuard.readback(listOf(NoteCell(3,8,"",MergeRegion(3,5,8,9)),NoteCell(5,8,""),NoteCell(6,8,""))))
         assertEquals(GridReadWindow(3,4,5,6),WriteGuard.readback(listOf(NoteCell(3,5,""))))

@@ -48,3 +48,5 @@ Build 41 P0 small picker refinement and P1 reduced manual copy-test friction. Co
 Build 42 GL-015 fixes P1 manual copy test responsiveness after first confirmed write. Continue actual copy acceptance including grouped/markers/notes/conflict, then durable outbox and GL-009. No deviation.
 
 Build 43 continues GL-015 P1 performance: bounded batched write preflight and destination-only readback. User plans two weeks of local workout comparison and feedback checks. Next real copy acceptance (including markers, groups, notes, conflicts and exact roundtrip), then durable outbox and GL-009. No deviation or auto sync.
+
+Build 44 GL-016: user explicitly requests automatic test-copy sync before finishing manual-copy acceptance to test full workouts. This advances the P1 outbox phase by user approval, not production release. Implement selected-block automatic writes with durable local desired state, receipt/in-flight journal, guarded batching, consent, retry and status. Remaining P1 actual copy round-trip, OAuth, lifecycle/offline/uncertain/conflict acceptance, session RPE field verification and durable OS background worker if needed; then GL-009 and P2. No main merge.

@@ -80,7 +80,15 @@ object AutoWritePlan {
             if(fresh==null) { conflicts++;continue }
             val desired=NoteDistribution.split(text,fresh.cells.size)
             if(fresh.cells.map { it.before }==desired) continue
-            val candidate=NoteWritePreview.candidate(plan,key,text,baseline,grid)
+            // If a newer edit was made while our previous note batch was in flight,
+            // rebase only the same physical anchors, and only onto exact verified own values.
+            val safeBaseline=if(fresh==baseline) baseline else fresh.takeIf {
+                fresh.cells.size==baseline.cells.size && fresh.cells.zip(baseline.cells).all { (now,old)->
+                    now.row==old.row && now.column==old.column && now.merge==old.merge &&
+                        (now.before==old.before || (now.row to now.column) in owned && owned[now.row to now.column]==now.before)
+                }
+            }
+            val candidate=safeBaseline?.let { NoteWritePreview.candidate(plan,key,text,it,grid) }
             if(candidate==null) { conflicts++;continue }
             cells.addAll(candidate.baseline.cells.mapIndexed { i,c->SyncCell(c,candidate.values[i],AthleteField.NOTES) })
         }

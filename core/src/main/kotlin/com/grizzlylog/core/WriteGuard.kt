@@ -46,6 +46,30 @@ object WriteGuard {
         return true
     }
 
+    /** Disjoint destination-only ranges; coalesce adjacent cells and merged physical rows.
+     * Bounded count/extent avoids excessive URLs and response allocations. */
+    fun readbackWindows(cells:List<NoteCell>):List<GridReadWindow>? {
+        if(cells.isEmpty() || cells.map { it.row to it.column }.distinct().size!=cells.size) return null
+        val out=mutableListOf<GridReadWindow>()
+        for((col,group) in cells.groupBy { it.column }.toSortedMap()) {
+            var start=-1;var end=-1
+            if(col<0) return null
+            for(cell in group.sortedBy { it.row }) {
+                val last=cell.merge?.lastRow ?: cell.row+1
+                if(cell.row<0 || last<=cell.row || (cell.merge!=null &&
+                    (cell.merge.firstRow!=cell.row || cell.merge.firstColumn!=col || cell.merge.lastColumn!=col+1))) return null
+                if(start>=0 && cell.row<end) return null
+                if(start>=0 && cell.row!=end) {
+                    out.add(GridReadWindow(start,end,col,col+1));start=-1
+                }
+                if(start<0) start=cell.row
+                end=last
+            }
+            if(start>=0) out.add(GridReadWindow(start,end,col,col+1))
+        }
+        return out.takeIf { it.size<=100 && it.sumOf { w->(w.lastRow-w.firstRow).toLong() }<=GridReadWindow.MAX_CELLS }
+    }
+
     /** Single-column destination range, including the physical area of any merged note anchor. */
     fun readback(cells:List<NoteCell>):GridReadWindow? {
         if(cells.isEmpty() || cells.map { it.row to it.column }.distinct().size!=cells.size) return null

@@ -12,6 +12,7 @@ enum class TestWriteResult { VERIFIED, CONFLICT, FAILED, UNCONFIRMED }
 
 /** Explicit user-triggered copy-only test: empty actual cell or verified exercise note cells. No outbox or retries. */
 class SheetWriteTest(private val token:String,private val timing:(String,Int)->Unit={_,_->}) {
+    companion object { private val mutationLock=Any() }
     var verifiedGrid:ImportedGrid?=null
         private set
     private fun request(url:String,body:JSONObject?=null):JSONObject {
@@ -174,14 +175,14 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
             if(!matches) return TestWriteResult.CONFLICT
             val targets=if(req.note!=null) req.note.baseline.cells.mapIndexed { i,n->SyncCell(n,req.note.values[i],AthleteField.NOTES) }
                 else listOf(SyncCell(NoteCell(c.row,c.column,""),c.value,AthleteField.ACTUAL))
-            return executeTargets(req,cached,plan,targets) {}
+            return synchronized(mutationLock) { executeTargets(req,cached,plan,targets) {} }
         } catch(_:Exception) { TestWriteResult.FAILED }
     }
 
     /** Same guarded transport, but several verified destinations of one day/week in one batch. */
     internal fun executeAutomatic(req:TestWriteRequest,cached:ImportedGrid,plan:PlannedDay,targets:List<SyncCell>,
                                   beforeSend:()->Unit):TestWriteResult =
-        executeTargets(req,cached,plan,targets,beforeSend)
+        synchronized(mutationLock) { executeTargets(req,cached,plan,targets,beforeSend) }
 
     private fun executeTargets(req:TestWriteRequest,cached:ImportedGrid,plan:PlannedDay,targets:List<SyncCell>,
                                beforeSend:()->Unit):TestWriteResult {
@@ -196,9 +197,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
                     (it.field==AthleteField.ACTUAL && it.cell.merge!=null) }) return TestWriteResult.CONFLICT
             val windows=WriteGuard.windows(cached.grid,plan) ?: return TestWriteResult.CONFLICT
             if(targets.any { !WriteGuard.contains(windows,it.cell.row,it.cell.column) }) return TestWriteResult.CONFLICT
-            val readback=targets.groupBy { it.cell.column }.values.map { group->
-                WriteGuard.readback(group.map { it.cell }) ?: return TestWriteResult.CONFLICT
-            }
+            val readback=WriteGuard.readbackWindows(targets.map { it.cell }) ?: return TestWriteResult.CONFLICT
             fun before(t:SyncCell,s:CellSnapshot)=if(t.field==AthleteField.NOTES) NoteWritePreview.matchesExpected(s,t.cell.before)
                 else if(t.cell.before.isEmpty()) SheetWritePreview.canFill(s,s)
                 else s.field==AthleteField.ACTUAL && s.rawType=="string" && s.rawValue==t.cell.before && preflight(s,s)==WriteDecision.ALLOW
@@ -222,7 +221,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
             beforeSend()
             sent=true
             request(base(req)+":batchUpdate",JSONObject().put("requests",requests))
-            // One GET of the affected destination column only, never a full-sheet reimport.
+            // One GET of disjoint affected destination ranges only, never a full-sheet reimport.
             val after=read(req,readback,targets,null) ?: return TestWriteResult.UNCONFIRMED
             val ok=targets.indices.all { i->
                 val t=targets[i];val s=after[i].snapshot

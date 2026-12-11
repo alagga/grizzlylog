@@ -141,10 +141,11 @@ class MainActivity : ComponentActivity() {
         val data=imported ?: return emptyList()
         val plans=projection?.days.orEmpty().map { it.second }
         val scope=PlanParser.digest(sid)
+        val candidates=sessions.filter { it.sheetScope==scope && (it.sets.isNotEmpty() || it.checkedItems.isNotEmpty() || it.personalNotes.isNotEmpty()) }.groupBy { it.context }
         return plans.mapNotNull { p->
             if(p.week.legacy || p.week.publication!=Publication.AVAILABLE) return@mapNotNull null
             val ctx=LocalSession.context(sid,tab.id,p)
-            val s=sessions.singleOrNull { it.context==ctx && it.fingerprint==p.fingerprint && it.sheetScope==scope } ?: return@mapNotNull null
+            val s=candidates[ctx]?.singleOrNull { it.fingerprint==p.fingerprint } ?: return@mapNotNull null
             // Use raw source identity, not a historical display-name substitution.
             val raw=PlanParser.day(data.grid,p.day,p.week,data.redCells)
             if(raw.fingerprint!=s.fingerprint) null else s to raw
@@ -161,15 +162,20 @@ class MainActivity : ComponentActivity() {
         val sid=sheetId ?: return;val tab=chosen ?: return;val data=imported ?: return
         if(SpreadsheetLink.parse(link)!=sid) return
         autoDirtySince=0
-        var conflicts=false
+        val matched=autoSessions(sid,tab)
+        val contexts=projection?.days.orEmpty().map { LocalSession.context(sid,tab.id,it.second) }.toSet()
+        val matchedIds=matched.map { it.first.id }.toSet()
+        var conflicts=sessions.any { s->s.sheetScope==PlanParser.digest(sid) && s.context in contexts && s.id !in matchedIds &&
+            (s.sets.isNotEmpty() || s.checkedItems.isNotEmpty() || s.personalNotes.isNotEmpty()) }
         var job:AutoJob?=null
-        for((s,p) in autoSessions(sid,tab)) {
+        for((s,p) in matched) {
             val state=syncLedger.state(sid,tab.id,s)
             if(state.blocked || state.inFlight) { conflicts=true;continue }
             val actuals=p.exercises.flatMap { e->e.sets.mapNotNull { set->
                 val k=WorkoutChecklist.key(e,set)
                 s.sets[k]?.takeIf { k !in s.reopenedKeys && it.name==e.name && it.number==set.index && it.total==e.sets.size }?.let { k to it.actual }
             } }.toMap()
+            if(s.personalNotes.values.any { it.writeBaseline==null && it.text.isNotBlank() }) conflicts=true
             val notes=s.personalNotes.mapNotNull { (k,n)->n.writeBaseline?.let { k to (n.text to it) } }.toMap()
             val batch=AutoWritePlan.build(p,data.grid,actuals,s.checkedItems-s.sets.keys,s.reopenedKeys,notes,state.owned)
             if(batch.conflicts>0) conflicts=true
@@ -178,7 +184,7 @@ class MainActivity : ComponentActivity() {
         if(job==null) { autoStatus=if(conflicts) R.string.auto_sync_conflict else R.string.auto_sync_idle;return }
         if(!online()) { autoStatus=R.string.auto_sync_offline;return }
         supersedeBackgroundRead();pauseArchiveForWrite()
-        val current=job
+        val current:AutoJob=job
         autoJob=current;autoWriting=true;autoStatus=R.string.auto_sync_running
         diagnostics.event("auto_sync_requested",current.batch.changes.size)
         val auth=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets"))).build()
@@ -249,6 +255,7 @@ class MainActivity : ComponentActivity() {
                     diagnostics.event("auto_sync_local_projection",j.batch.changes.size)
                     // Drain another matching session / newer confirmed edits after this batch.
                     if(resumed) scheduleAutoSync(flush=true)
+                    if(!autoWriting && deferredRefresh && !workoutOpen && sessions.none { it.timing.running }) { lastAttempt=0;refresh() }
                 } else {
                     if(result==TestWriteResult.FAILED) {
                         autoFailures++;autoRetryAt=SystemClock.elapsedRealtime()+AutoSyncSchedule.retryDelay(autoFailures)
@@ -985,12 +992,14 @@ class MainActivity : ComponentActivity() {
                     }
                     manualBlockId=if(req.target!=null) target.id else if(same) manual?.takeIf { id->blocks.any { it.id==id } } else null
                     sheetId=req.id;link=req.url;tabs=result;chosen=target;historicalNames=names;imported=grid;projection=parsed;selectedFetchedAt=fetchedAt
+                    if(!autoEnabled) autoStatus=null
                     getPreferences(MODE_PRIVATE).edit().putString("sheet_link",link).putString(preferenceKey(req.id,"manual_block"),manualBlockId?.toString()).apply()
                     if(req.target!=null) { blockPicker=false }
                     busy=false;offline=false;request=null;status=null;deferredRefresh=false
                     if(req.target!=null) acknowledgeBlocks()
                     diagnostics.event("refresh_completed")
                     archiveAfterRefresh(req.id,result,value)
+                    if(resumed && autoEnabled) scheduleAutoSync()
                 }
             } catch(e:InterruptedException) {
                 diagnostics.event("refresh_cancelled")
@@ -1269,7 +1278,7 @@ class MainActivity : ComponentActivity() {
                                     if(autoEnabled) DropdownMenuItem(text={Text(stringResource(R.string.auto_sync_now))},
                                         onClick={planMenu=false;if(autoStatus==R.string.auto_sync_conflict) autoRetry=true else {autoRetryAt=0;runAutoSync(interactive=true)}},
                                         enabled=!autoWriting && !actionsBlocked && !saving)
-                                    if(!nested) DropdownMenuItem(text={Text(stringResource(R.string.write_test_title))},onClick={planMenu=false;writeTestOpen=true},enabled=chosen!=null && !autoWriting && !autoWriting && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
+                                    if(!nested) DropdownMenuItem(text={Text(stringResource(R.string.write_test_title))},onClick={planMenu=false;writeTestOpen=true},enabled=chosen!=null && !autoWriting && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
                                     HorizontalDivider()
                                 }
                                 if(isWorkout && active?.timing?.running==true) DropdownMenuItem(text={Text(stringResource(if(active.timing.paused) R.string.workout_resume else R.string.workout_pause))},onClick={planMenu=false;changeWorkoutPause(active)},enabled=!saving)
