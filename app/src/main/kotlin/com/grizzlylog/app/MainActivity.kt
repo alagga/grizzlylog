@@ -127,12 +127,13 @@ class MainActivity : ComponentActivity() {
         val req=pendingWrite ?: return
         if(value.isNullOrBlank()) { failWriteAuthorization();return }
         if(!writeStillValid(req)) { pendingWrite=null;busy=false;toast(R.string.write_test_conflict);return }
+        val cached=imported ?: run { pendingWrite=null;busy=false;toast(R.string.write_test_conflict);return }
         val stamp=selectedFetchedAt
         val available=tabs
         writeExecutor.execute {
             val started=SystemClock.elapsedRealtime()
             val test=SheetWriteTest(value) { code,ms->diagnostics.event(code,ms) }
-            val result=try { test.execute(req) } catch(_:OutOfMemoryError) { TestWriteResult.UNCONFIRMED }
+            val result=try { test.execute(req,cached) } catch(_:OutOfMemoryError) { TestWriteResult.UNCONFIRMED }
             val patched=if(result==TestWriteResult.VERIFIED) test.verifiedGrid?.let { grid->
                 runCatching {
                     val names=history.capture(req.sheet,req.tab.id,grid)
@@ -170,7 +171,10 @@ class MainActivity : ComponentActivity() {
                     diagnostics.event("write_test_local_projection")
                     parsed.log(diagnostics)
                 } else if(result==TestWriteResult.VERIFIED || result==TestWriteResult.UNCONFIRMED) {
-                    diagnostics.event("write_test_refresh_fallback");lastAttempt=0;refresh()
+                    // Unknown or unusual formatted readback: no blind retry or full-sheet download.
+                    diagnostics.event("write_test_refresh_needed")
+                    status=R.string.write_test_refresh_needed
+                    lastAttempt=SystemClock.elapsedRealtime()
                 }
             }
         }
