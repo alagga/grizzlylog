@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -84,13 +85,59 @@ class MainActivity : ComponentActivity() {
         val cached:ImportedGrid,val batch:SyncPlan,val tabs:List<SheetTab>,val stamp:Long)
     private var autoJob:AutoJob?=null
     private val autoTask=Runnable { runAutoSync() }
-    private val autoTick=object:Runnable {
-        override fun run() {
-            if(resumed && !isDestroyed) {
-                if(autoEnabled && autoDirtySince==0L) runAutoSync()
-                refreshHandler.postDelayed(this,AutoSyncSchedule.CHECK_MS)
+    private var autoDeferred by mutableStateOf(false)
+    private var autoAuthRequired=false
+    private var autoNetworkCallback:ConnectivityManager.NetworkCallback?=null
+    private var autoNetworkReady=false
+
+    private fun validatedOnline():Boolean {
+        val cm=getSystemService(ConnectivityManager::class.java) ?: return false
+        val caps=cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+    private fun observeAutoNetwork() {
+        if(!resumed || !autoEnabled || autoNetworkCallback!=null) return
+        val cm=getSystemService(ConnectivityManager::class.java) ?: return
+        autoNetworkReady=validatedOnline()
+        val callback=object:ConnectivityManager.NetworkCallback() {
+            private fun changed() {
+                refreshHandler.post {
+                    if(isDestroyed || !resumed || !autoEnabled || autoNetworkCallback!==this) return@post
+                    val ready=validatedOnline()
+                    val recovered=ready && !autoNetworkReady
+                    autoNetworkReady=ready
+                    if(!ready && autoStatus==R.string.auto_sync_wait) {
+                        refreshHandler.removeCallbacks(autoTask)
+                        autoStatus=R.string.auto_sync_offline
+                    }
+                    if(recovered && !autoWriting &&
+                        autoStatus in setOf(R.string.auto_sync_offline,R.string.auto_sync_wait,R.string.auto_sync_pending)) {
+                        diagnostics.event("auto_sync_network_recovered")
+                        scheduleAutoSync(flush=true)
+                    }
+                }
             }
+            override fun onAvailable(network:Network) { changed() }
+            override fun onCapabilitiesChanged(network:Network,networkCapabilities:NetworkCapabilities) { changed() }
+            override fun onLost(network:Network) { changed() }
         }
+        autoNetworkCallback=callback
+        runCatching { cm.registerDefaultNetworkCallback(callback) }.onFailure {
+            autoNetworkCallback=null;diagnostics.event("auto_sync_network_observer_failed")
+        }
+    }
+    private fun stopAutoNetwork() {
+        val callback=autoNetworkCallback ?: return
+        autoNetworkCallback=null
+        runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback) }
+    }
+    /** One-shot backoff only for a known pending batch; no repeating idle scan. */
+    private fun scheduleAutoRetry() {
+        refreshHandler.removeCallbacks(autoTask)
+        if(!resumed || !autoEnabled || autoAuthRequired) return
+        if(!validatedOnline()) { autoStatus=R.string.auto_sync_offline;return }
+        refreshHandler.postDelayed(autoTask,(autoRetryAt-SystemClock.elapsedRealtime()).coerceAtLeast(0L))
     }
     private val autoAuthLauncher=registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result->
         if(autoJob!=null) {
@@ -102,7 +149,8 @@ class MainActivity : ComponentActivity() {
     }
     private fun autoAuthFailed() {
         autoJob=null;autoWriting=false;autoStatus=R.string.auto_sync_auth
-        autoRetryAt=SystemClock.elapsedRealtime()+300000L
+        autoAuthRequired=true;autoDirtySince=0;autoDeferred=false
+        refreshHandler.removeCallbacks(autoTask)
         diagnostics.event("auto_sync_auth_needed")
     }
     private fun setAutoEnabled(enabled:Boolean) {
@@ -111,21 +159,24 @@ class MainActivity : ComponentActivity() {
         if(!getPreferences(MODE_PRIVATE).edit().putString("auto_copy_scope",scope).commit()) {
             toast(R.string.local_save_error);return
         }
-        autoScope=scope;autoFailures=0;autoRetryAt=0;autoDirtySince=0
+        autoScope=scope;autoFailures=0;autoRetryAt=0;autoDirtySince=0;autoAuthRequired=false;autoDeferred=false
         refreshHandler.removeCallbacks(autoTask)
+        if(enabled) observeAutoNetwork() else stopAutoNetwork()
         autoStatus=if(enabled) R.string.auto_sync_pending else null
         diagnostics.event(if(enabled) "auto_sync_enabled" else "auto_sync_disabled")
         if(enabled) runAutoSync(interactive=true)
     }
     private fun scheduleAutoSync(flush:Boolean=false) {
-        if(!autoEnabled || isDestroyed) return
+        if(!autoEnabled || isDestroyed || autoAuthRequired) return
         val now=SystemClock.elapsedRealtime()
         if(autoDirtySince==0L) autoDirtySince=now
-        if(!autoWriting) autoStatus=R.string.auto_sync_pending
+        if(autoWriting) return // the completed batch drains newer durable changes
+        if(now<autoRetryAt) { scheduleAutoRetry();return }
+        autoStatus=R.string.auto_sync_pending
         refreshHandler.removeCallbacks(autoTask)
         val wait=AutoSyncSchedule.delay(autoDirtySince,now,flush)
-        if(wait==0L && !autoWriting) runAutoSync()
-        else refreshHandler.postDelayed(autoTask,wait.coerceAtLeast(1000L))
+        if(wait==0L) runAutoSync()
+        else if(resumed) refreshHandler.postDelayed(autoTask,wait)
     }
     private fun retryAutoSync() {
         if(!autoEnabled || autoWriting || actionsBlocked || saving) return
@@ -153,12 +204,13 @@ class MainActivity : ComponentActivity() {
     }
     private fun runAutoSync(interactive:Boolean=false) {
         if(!autoEnabled || !cacheReady || isDestroyed || autoWriting) return
-        if(actionsBlocked || saving) {
-            if(resumed) { refreshHandler.removeCallbacks(autoTask);refreshHandler.postDelayed(autoTask,2000L) }
-            return
-        }
+        if(interactive) autoAuthRequired=false
+        if(autoAuthRequired) return
+        refreshHandler.removeCallbacks(autoTask)
+        if(actionsBlocked || saving) { autoDeferred=true;return }
+        autoDeferred=false
         val now=SystemClock.elapsedRealtime()
-        if(!interactive && now<autoRetryAt) { autoDirtySince=0;return }
+        if(!interactive && now<autoRetryAt) { scheduleAutoRetry();return }
         val sid=sheetId ?: return;val tab=chosen ?: return;val data=imported ?: return
         if(SpreadsheetLink.parse(link)!=sid) return
         autoDirtySince=0
@@ -182,7 +234,7 @@ class MainActivity : ComponentActivity() {
             if(batch.changes.isNotEmpty()) { job=AutoJob(sid,tab,s,p,data,batch,tabs,selectedFetchedAt);break }
         }
         if(job==null) { autoStatus=if(conflicts) R.string.auto_sync_conflict else R.string.auto_sync_idle;return }
-        if(!online()) { autoStatus=R.string.auto_sync_offline;return }
+        if(!validatedOnline()) { autoStatus=R.string.auto_sync_offline;return }
         supersedeBackgroundRead();pauseArchiveForWrite()
         val current:AutoJob=job
         autoJob=current;autoWriting=true;autoStatus=R.string.auto_sync_running
@@ -260,6 +312,7 @@ class MainActivity : ComponentActivity() {
                     if(result==TestWriteResult.FAILED) {
                         autoFailures++;autoRetryAt=SystemClock.elapsedRealtime()+AutoSyncSchedule.retryDelay(autoFailures)
                         autoStatus=R.string.auto_sync_wait
+                        scheduleAutoRetry()
                     } else {
                         autoStatus=R.string.auto_sync_conflict
                         // A verified but unpatchable result requires refresh; do not loop on old cache.
@@ -851,7 +904,7 @@ class MainActivity : ComponentActivity() {
                 cacheReady=true
                 sheetId?.let { loadArchive(it,tabs,null) }
                 WorkoutNotification.sync(this)
-                if(resumed) { if(sessions.any { it.timing.running }) ensureWorkoutNotification();if(autoEnabled) scheduleAutoSync(flush=true);refresh() }
+                if(resumed) { if(sessions.any { it.timing.running }) ensureWorkoutNotification();if(autoEnabled) { observeAutoNetwork();scheduleAutoSync(flush=true) };refresh() }
             }
         }
         setContent { Preview() }
@@ -865,12 +918,12 @@ class MainActivity : ComponentActivity() {
         pendingReviewLink=null
         if(pending!=null && pending.first==sheetId) recheckReview(pending.second) else refresh()
         refreshHandler.postDelayed(refreshTick,refreshIntervalMs)
-        refreshHandler.removeCallbacks(autoTick);refreshHandler.postDelayed(autoTick,AutoSyncSchedule.CHECK_MS)
-        if(cacheReady && autoEnabled) scheduleAutoSync(flush=true)
+        if(cacheReady && autoEnabled) { observeAutoNetwork();scheduleAutoSync(flush=true) }
     }
     override fun onPause() {
         resumed=false
-        refreshHandler.removeCallbacks(refreshTick);refreshHandler.removeCallbacks(autoTick);refreshHandler.removeCallbacks(autoTask)
+        refreshHandler.removeCallbacks(refreshTick);refreshHandler.removeCallbacks(autoTask)
+        stopAutoNetwork()
         if(autoEnabled && !autoWriting) scheduleAutoSync(flush=true)
         super.onPause()
     }
@@ -992,7 +1045,10 @@ class MainActivity : ComponentActivity() {
                     }
                     manualBlockId=if(req.target!=null) target.id else if(same) manual?.takeIf { id->blocks.any { it.id==id } } else null
                     sheetId=req.id;link=req.url;tabs=result;chosen=target;historicalNames=names;imported=grid;projection=parsed;selectedFetchedAt=fetchedAt
-                    if(!autoEnabled) autoStatus=null
+                    if(!autoEnabled) {
+                        autoStatus=null;autoDeferred=false;autoAuthRequired=false;autoRetryAt=0;autoDirtySince=0
+                        refreshHandler.removeCallbacks(autoTask);stopAutoNetwork()
+                    } else observeAutoNetwork()
                     getPreferences(MODE_PRIVATE).edit().putString("sheet_link",link).putString(preferenceKey(req.id,"manual_block"),manualBlockId?.toString()).apply()
                     if(req.target!=null) { blockPicker=false }
                     busy=false;offline=false;request=null;status=null;deferredRefresh=false
@@ -1044,7 +1100,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun refreshAfterWorkout() { scheduleAutoSync(flush=true);if(deferredRefresh) { lastAttempt=0;refresh() } }
-    override fun onDestroy() { local.unobserve(sessionObserver);refreshHandler.removeCallbacks(refreshTick);refreshHandler.removeCallbacks(autoTick);refreshHandler.removeCallbacks(autoTask);archiveGeneration=++archiveEpoch;archiveJob?.cancel(true);archiveExecutor.shutdownNow();refreshJob?.cancel(true);refreshExecutor.shutdownNow();writeExecutor.shutdownNow();executor.shutdownNow();sessionExecutor.shutdown();super.onDestroy() }
+    override fun onDestroy() { local.unobserve(sessionObserver);refreshHandler.removeCallbacks(refreshTick);refreshHandler.removeCallbacks(autoTask);stopAutoNetwork();archiveGeneration=++archiveEpoch;archiveJob?.cancel(true);archiveExecutor.shutdownNow();refreshJob?.cancel(true);refreshExecutor.shutdownNow();writeExecutor.shutdownNow();executor.shutdownNow();sessionExecutor.shutdown();super.onDestroy() }
     @Suppress("DEPRECATION")
     private fun fingerprint():String = runCatching {
         val cert=packageManager.getPackageInfo(packageName,android.content.pm.PackageManager.GET_SIGNATURES).signatures!!.first().toByteArray()
@@ -1052,6 +1108,11 @@ class MainActivity : ComponentActivity() {
     }.getOrDefault("—")
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable private fun Preview() {
+        // Resume a pending sync when a competing local save or network action releases
+        // its state. No timer is required to poll the busy flags.
+        LaunchedEffect(autoDeferred,actionsBlocked,saving,autoWriting) {
+            if(autoDeferred && !actionsBlocked && !saving && !autoWriting && resumed) runAutoSync()
+        }
         val dark=isSystemInDarkTheme()
         val scheme=if(dark) darkColorScheme(primary=Color(0xFFF0C064),onPrimary=Color(0xFF251B08),background=Color(0xFF202226),surface=Color(0xFF202226),surfaceVariant=Color(0xFF30333A),onSurfaceVariant=Color(0xFFC9CBD1),outline=Color(0xFF858891),outlineVariant=Color(0xFF50535C),surfaceContainer=Color(0xFF292C32),surfaceContainerHigh=Color(0xFF30333A),surfaceContainerHighest=Color(0xFF393D45))
             else lightColorScheme(primary=Color(0xFF765600),background=Color(0xFFF5F6F8),surface=Color(0xFFF5F6F8),surfaceVariant=Color(0xFFFFFFFF),outlineVariant=Color(0xFFDADCE2),surfaceContainer=Color(0xFFEBEDF1),surfaceContainerHigh=Color(0xFFE7E9EE),surfaceContainerHighest=Color(0xFFDFE2E8))
