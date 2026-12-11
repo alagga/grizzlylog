@@ -19,7 +19,7 @@ data class ImportedGrid(val grid: Grid, val redCells: Set<Pair<Int,Int>>, val li
 class SheetsFailure(val status: Int,val retryAfterSeconds:Long?=null): Exception("Sheets HTTP $status")
 
 /** Network-only read adapter. No mutation endpoints. Token never logged or persisted. */
-class SheetsReader(private val token: String) {
+class SheetsReader(private val token: String,private val timing:(String,Int)->Unit={_,_->}) {
     companion object {
         // Shared by active-plan, archive and write-preflight read adapters.
         private val quota=ReadQuotaGate()
@@ -28,12 +28,17 @@ class SheetsReader(private val token: String) {
         for(attempt in 0..3) {
             if(Thread.currentThread().isInterrupted) throw InterruptedException()
             try {
+                val waitStart=SystemClock.elapsedRealtime()
                 quota.acquire(SystemClock::elapsedRealtime,Thread::sleep)
-                return getOnce(id,params,suffix,ranges)
+                timing("sheets_quota_wait_ms",(SystemClock.elapsedRealtime()-waitStart).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                val readStart=SystemClock.elapsedRealtime()
+                try { return getOnce(id,params,suffix,ranges) }
+                finally { timing("sheets_read_ms",(SystemClock.elapsedRealtime()-readStart).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }
             }
             catch(e:Exception) {
                 val status=(e as? SheetsFailure)?.status
                 val retry=status==429 || (status!=null && status in 500..599) || e is IOException
+                timing("sheets_read_retry",attempt+1)
                 if(status==429) quota.penalize(SystemClock.elapsedRealtime(),(e as? SheetsFailure)?.retryAfterSeconds)
                 if(!retry || attempt==3 || Thread.currentThread().isInterrupted) throw e
                 if(status!=429) {
@@ -92,7 +97,7 @@ class SheetsReader(private val token: String) {
             MergeRegion(it.optInt("startRowIndex"),it.optInt("endRowIndex"),it.optInt("startColumnIndex"),it.optInt("endColumnIndex"))
         } }
         // Values endpoint omits trailing empty rows; only historical archive reads use
-        // this extent. The selected plan and experimental write preflight read all rows.
+        // this extent, with all anchored merges and a second extent check. Selected plan and write preflight also use compact reads.
         fun extent():Int {
             val encoded=URLEncoder.encode(range,"UTF-8").replace("+","%20")
             return get(id,mapOf("valueRenderOption" to "FORMATTED_VALUE","majorDimension" to "ROWS"),"/values/$encoded")
@@ -101,6 +106,7 @@ class SheetsReader(private val token: String) {
         val used=if(compact && reviewWindows==null) extent() else rowCount
         check(used in 0..rowCount)
         val limit=GridReadWindow.extent(rowCount,used,merges)
+        if(reviewWindows==null) timing("sheets_grid_extent",limit)
         val windows=if(reviewWindows==null) GridReadWindow.partition(limit,columnCount) else {
             check(reviewWindows.isNotEmpty() && reviewWindows.all { it.firstRow>=0 && it.lastRow<=rowCount && it.firstColumn>=0 && it.lastColumn<=columnCount && it.lastRow>it.firstRow && it.lastColumn>it.firstColumn })
             check(reviewWindows.sumOf { (it.lastRow-it.firstRow).toLong()*(it.lastColumn-it.firstColumn) }<=GridReadWindow.MAX_CELLS)

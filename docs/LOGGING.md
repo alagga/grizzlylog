@@ -32,3 +32,5 @@ Build 31: review_recheck_started, review_recheck_ms (elapsed ms including auth),
 Build 32: review_requested_cells is total cells requested in the sparse guarded ranges, before fallback; review_range_read/full_read and duration indicate actual path. No names, values, sheet IDs or coordinates added to diagnostics.
 
 Build 37 records set_reopened and local_save_ms (elapsed milliseconds only); no values or identifying content. Device start timing and scrolling measurements pending.
+
+Build 42: numeric sheets_quota_wait_ms, sheets_read_ms, sheets_read_retry, sheets_grid_extent, write_snapshot_ms, write_batch_ms, write_test_ms, refresh_ms; fixed auto_refresh_superseded, refresh_cancelled, archive_paused_for_write, write_test_local_projection and write_test_refresh_fallback. No values/IDs/private text. Log evidence from Build 41: one write_test_verified after 38.546 s; automatic refresh before took about 81 s and following read about 55.5 s; local save 19/66 ms. No cell values or type of write present; no claim of independent round-trip or new-device timing.
