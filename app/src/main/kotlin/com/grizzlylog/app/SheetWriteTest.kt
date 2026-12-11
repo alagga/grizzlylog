@@ -16,6 +16,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
     var verifiedGrid:ImportedGrid?=null
         private set
     private fun request(url:String,body:JSONObject?=null):JSONObject {
+        val started=android.os.SystemClock.elapsedRealtime()
         val conn=URL(url).openConnection() as HttpURLConnection
         conn.requestMethod=if(body==null) "GET" else "POST"
         conn.instanceFollowRedirects=false
@@ -31,7 +32,10 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
             val status=conn.responseCode
             if(status !in 200..299) throw SheetsFailure(status)
             return conn.inputStream.bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
-        } finally { conn.disconnect() }
+        } finally {
+            conn.disconnect()
+            timing(if(body==null) "write_snapshot_ms" else "write_batch_ms",(android.os.SystemClock.elapsedRealtime()-started).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+        }
     }
     private fun base(req:TestWriteRequest)="https://sheets.googleapis.com/v4/spreadsheets/"+req.sheet
     private fun snapshot(req:TestWriteRequest,noteCell:NoteCell?=null,onFormatted:(String)->Unit={}):CellSnapshot {

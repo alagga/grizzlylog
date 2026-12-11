@@ -115,11 +115,12 @@ class MainActivity : ComponentActivity() {
         diagnostics.event("write_test_requested")
         val auth=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets"))).build()
         Identity.getAuthorizationClient(this).authorize(auth).addOnSuccessListener(this) { result->
+            if(isDestroyed || pendingWrite!==req) return@addOnSuccessListener
             if(result.hasResolution()) {
                 val p=result.pendingIntent
                 if(p==null) failWriteAuthorization() else writeAuthLauncher.launch(IntentSenderRequest.Builder(p.intentSender).build())
             } else writeAuthorized(result.accessToken)
-        }.addOnFailureListener(this) { failWriteAuthorization() }
+        }.addOnFailureListener(this) { if(!isDestroyed && pendingWrite===req) failWriteAuthorization() }
     }
     private fun writeAuthorized(value:String?) {
         val req=pendingWrite ?: return
@@ -130,7 +131,7 @@ class MainActivity : ComponentActivity() {
         writeExecutor.execute {
             val started=SystemClock.elapsedRealtime()
             val test=SheetWriteTest(value) { code,ms->diagnostics.event(code,ms) }
-            val result=test.execute(req)
+            val result=try { test.execute(req) } catch(_:OutOfMemoryError) { TestWriteResult.UNCONFIRMED }
             val patched=if(result==TestWriteResult.VERIFIED) test.verifiedGrid?.let { grid->
                 runCatching {
                     val names=history.capture(req.sheet,req.tab.id,grid)
@@ -161,9 +162,10 @@ class MainActivity : ComponentActivity() {
                     // A readback of specific cells does not make the entire block newly fresh.
                     archiveState=archiveState.copy(blocks=archiveState.blocks+(req.tab.id to ArchivedBlock(req.tab,parsed,stamp)))
                     executor.execute {
-                        runCatching { cache.save(snapshot);archive.save(snapshot) }.onFailure { diagnostics.event("cache_save_failed") }
+                        runCatching { cache.save(snapshot);archive.saveConfirmed(snapshot) }.onFailure { diagnostics.event("cache_save_failed") }
                     }
                     lastAttempt=SystemClock.elapsedRealtime()
+                    deferredRefresh=false
                     diagnostics.event("write_test_local_projection")
                     parsed.log(diagnostics)
                 } else if(result==TestWriteResult.VERIFIED || result==TestWriteResult.UNCONFIRMED) {
@@ -244,7 +246,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val importBackup=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if(uri!=null) executor.execute {
+        if(uri!=null && pendingWrite==null) executor.execute {
             val result=runCatching {
                 val raw=contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(12000001) }
                 require(raw.size<=12000000);val count=local.restore(raw.toString(Charsets.UTF_8));diagnostics.event("backup_imported",count);count to local.all()
@@ -749,11 +751,12 @@ class MainActivity : ComponentActivity() {
                 if(!hadDeferred && req.target==null && req.url==previousLink && previousProjection!=null && grid==previousGrid && target==previousTab && result==baseline) {
                     if(req.interactive) previousProjection.log(diagnostics)
                     if(Thread.currentThread().isInterrupted) return@submit
-                    cacheArchive(CachedPlan(req.id,target,result,grid,previousNames,fetchedAt))
+                    val snapshot=CachedPlan(req.id,target,result,grid,previousNames,fetchedAt)
                     runOnUiThread {
                         if(isDestroyed || request!==req) return@runOnUiThread
                         busy=false;offline=false;request=null;status=null
                         selectedFetchedAt=fetchedAt
+                        executor.execute { cacheArchive(snapshot) }
                         diagnostics.event("refresh_unchanged")
                         archiveAfterRefresh(req.id,result,value)
                     }
@@ -764,10 +767,10 @@ class MainActivity : ComponentActivity() {
                 parsed.log(diagnostics)
                 val snapshot=CachedPlan(req.id,target,result,grid,names,fetchedAt)
                 if(Thread.currentThread().isInterrupted) return@submit
-                cacheArchive(snapshot)
                 diagnostics.event("grid_loaded",grid.grid.rows.size)
                 runOnUiThread {
                     if(isDestroyed || request!==req) return@runOnUiThread
+                    executor.execute { cacheArchive(snapshot) }
                     if(same && (workoutOpen || saving || sessions.any { it.timing.running })) {
                         updateBlockNotice(req.id,result,baseline);tabs=result;busy=false;request=null;status=null;offline=false
                         deferredRefresh=true;diagnostics.event("refresh_grid_deferred")
@@ -1085,7 +1088,7 @@ class MainActivity : ComponentActivity() {
                             {screen=0},
                             {s,rpe->saveTimingSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) {diagnostics.event("session_finished");refreshAfterWorkout()} }},
                             {s->abortTarget=s},Modifier.fillMaxSize(),weekStatuses)
-                        screen==2 -> FeedbackScreen(feedbackSessions,saving,{ s,done->saveSession(s,done) },::selectVideo,::shareFeedback,::copyText,Modifier.fillMaxSize().padding(horizontal=12.dp))
+                        screen==2 -> FeedbackScreen(feedbackSessions,saving||pendingWrite!=null,{ s,done->saveSession(s,done) },::selectVideo,::shareFeedback,::copyText,Modifier.fillMaxSize().padding(horizontal=12.dp))
                         screen==3 -> HistoryScreen(sessions,sheetId,chosen,projection,archiveState,Modifier.fillMaxSize().padding(horizontal=12.dp),reviewRecheck,::recheckReview,::reviewLinkOpened,!actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
                         else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
                             if(data==null && tabs.isEmpty()) item {

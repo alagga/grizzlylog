@@ -44,3 +44,5 @@ Build 39 candidate: GL-014 compact training/timer P0 and GL-013 explicit copy no
 Build 40 completes bounded P0 picker/target presentation refinement. Next P1 real disposable-copy manual write acceptance: actuals, grouped values, check-only/warmup, notes and conflict/readback; then durable local-change outbox and recovery, GL-009 audit before expanded analytics. No automatic live sync or reprioritization.
 
 Build 41 P0 small picker refinement and P1 reduced manual copy-test friction. Continue real copy tests, then durable outbox and GL-009; no priority change or production write permission.
+
+Build 42 GL-015 fixes P1 manual copy test responsiveness after first confirmed write. Continue actual copy acceptance including grouped/markers/notes/conflict, then durable outbox and GL-009. No deviation.

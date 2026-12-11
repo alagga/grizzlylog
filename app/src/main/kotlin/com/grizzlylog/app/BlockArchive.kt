@@ -20,6 +20,11 @@ class BlockArchive(context:Context) {
         val old=try { store.fetchedAt() } catch(_:Exception) { null }
         if(old==null || old<=plan.fetchedAt) store.save(plan)
     }
+    /** A verified cell write is authoritative for the selected snapshot, but must not
+     * upgrade the freshness of the rest of the block. The archive job is cancelled first. */
+    @Synchronized fun saveConfirmed(plan:CachedPlan) {
+        cache(plan.sheet,plan.tab.id).save(plan)
+    }
     fun load(sheet:String,tabs:List<SheetTab>,cancelled:()->Boolean):Map<Int,ArchivedBlock> {
         val result=mutableMapOf<Int,ArchivedBlock>()
         for(tab in tabs) {
