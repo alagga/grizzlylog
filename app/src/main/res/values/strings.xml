@@ -196,7 +196,7 @@
     <string name="shared_weight_hint">Shared sheet weight: %1$s kg (suggestion only)</string>
     <string name="help_title">Help</string>
     <string name="help_plan">Select a block, then a week. The plan updates automatically when the app is opened and periodically while it is in use. Pull down in the overview or select Refresh now from the menu.</string>
-    <string name="help_training">Start an imported day. Columns show kg, reps and RPE; targets appear in small text inside the fields; previous week values are below each set. Tap reps or RPE to choose a value. The list opens at the target (or the current value if there is no numeric target). The check marks the current selection; Not entered clears the field. Use the check button to confirm or reopen a set. A check without measurements counts only as completion. History initially shows the same exercise on the same training day. Notes are editable locally. The rest timer appears only after consent and can be swiped away or disabled in Settings. Finish with Session RPE.</string>
+    <string name="help_training">Start an imported day. Columns show kg, reps and RPE; targets appear in small text inside the fields; previous week values are below each set. Tap reps or RPE to choose a value. The list opens at the target (or the current value if there is no numeric target). The check marks the current selection; Not entered clears the field. Use the check button to confirm or reopen a set. A check without measurements counts only as completion. History initially shows the same exercise on the same training day. Notes are editable locally. The rest timer appears only after consent and can be swiped away or disabled in Settings. Finish with Session RPE. Use the three-dot menu to enable or disable automatic writes for the test copy. Confirmed sets and exercise notes are batched. The status shows pending changes, transfer or conflicts. Write now flushes immediately; on conflict check Sheets and refresh first. When the app is closed, local entries remain saved and are checked again on next launch. Session RPE and feedback remain local.</string>
     <string name="help_feedback">Review exercise feedback after completing its sets, defer it or explicitly decline. Video requirements are independent. Share messages one at a time and confirm sending.</string>
     <string name="help_history">Browse recorded sets by exercise or session.</string>
     <string name="refresh_plan">Refresh now</string>
@@ -393,4 +393,17 @@
     <string name="background_refresh_running">Refreshing plan in background</string>
     <string name="write_test_running">Write test: checking cells and reading back result</string>
     <string name="write_test_refresh_needed">Check the cell in Sheets and refresh the plan manually. Do not retry blindly.</string>
+    <string name="auto_sync_title">Automatic write sync (test copy)</string>
+    <string name="auto_sync_enable">Enable automatic writes</string>
+    <string name="auto_sync_disable">Disable automatic writes</string>
+    <string name="auto_sync_consent">Enable only for the currently connected test plan? Confirmed local sets and exercise notes for the selected block will sync automatically, including existing matching sessions. Sync after 15 seconds of inactivity, at most 60 seconds, and on leaving or finishing. Offline entries remain local. Other spreadsheets stay read-only. Conflicts and uncertain results require review.</string>
+    <string name="auto_sync_now">Write now</string>
+    <string name="auto_sync_retry_info">Check the affected cells in Sheets and refresh the plan before continuing. Only then confirm a new attempt. Existing external values are not overwritten.</string>
+    <string name="auto_sync_pending">Write sync: local changes pending</string>
+    <string name="auto_sync_running">Write sync: checking, sending and reading back</string>
+    <string name="auto_sync_idle">Write sync: enabled · no eligible changes pending</string>
+    <string name="auto_sync_conflict">Write sync: conflict or uncertain result · check Sheets</string>
+    <string name="auto_sync_offline">Write sync: offline · entries saved locally</string>
+    <string name="auto_sync_wait">Write sync: connection issue · will retry</string>
+    <string name="auto_sync_auth">Write sync: authorization required · Write now</string>
 </resources>

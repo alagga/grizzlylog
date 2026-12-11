@@ -72,6 +72,197 @@ class MainActivity : ComponentActivity() {
         }
     }
     private data class RefreshRequest(val url:String,val id:String,val interactive:Boolean,val target:Int?,val freeze:Boolean)
+    private var autoScope by mutableStateOf("")
+    private var autoWriting by mutableStateOf(false)
+    private var autoStatus by mutableStateOf<Int?>(null)
+    private var autoFailures=0
+    private var autoRetryAt=0L
+    private var autoDirtySince=0L
+    private val syncLedger by lazy { AutoSyncLedger(this) }
+    private val autoEnabled:Boolean get()=sheetId?.let { autoScope==PlanParser.digest(it) }==true
+    private data class AutoJob(val sheet:String,val tab:SheetTab,val session:LocalSession,val plan:PlannedDay,
+        val cached:ImportedGrid,val batch:SyncPlan,val tabs:List<SheetTab>,val stamp:Long)
+    private var autoJob:AutoJob?=null
+    private val autoTask=Runnable { runAutoSync() }
+    private val autoTick=object:Runnable {
+        override fun run() {
+            if(resumed && !isDestroyed) {
+                if(autoEnabled && autoDirtySince==0L) runAutoSync()
+                refreshHandler.postDelayed(this,AutoSyncSchedule.CHECK_MS)
+            }
+        }
+    }
+    private val autoAuthLauncher=registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result->
+        if(autoJob!=null) {
+            val value=if(result.resultCode==RESULT_OK && result.data!=null)
+                runCatching { Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(result.data!!).accessToken }.getOrNull()
+                else null
+            if(value.isNullOrBlank()) autoAuthFailed() else autoAuthorized(value)
+        }
+    }
+    private fun autoAuthFailed() {
+        autoJob=null;autoWriting=false;autoStatus=R.string.auto_sync_auth
+        autoRetryAt=SystemClock.elapsedRealtime()+300000L
+        diagnostics.event("auto_sync_auth_needed")
+    }
+    private fun setAutoEnabled(enabled:Boolean) {
+        val scope=if(enabled) sheetId?.let(PlanParser::digest) ?: return else ""
+        if(autoWriting) return
+        if(!getPreferences(MODE_PRIVATE).edit().putString("auto_copy_scope",scope).commit()) {
+            toast(R.string.local_save_error);return
+        }
+        autoScope=scope;autoFailures=0;autoRetryAt=0;autoDirtySince=0
+        refreshHandler.removeCallbacks(autoTask)
+        autoStatus=if(enabled) R.string.auto_sync_pending else null
+        diagnostics.event(if(enabled) "auto_sync_enabled" else "auto_sync_disabled")
+        if(enabled) runAutoSync(interactive=true)
+    }
+    private fun scheduleAutoSync(flush:Boolean=false) {
+        if(!autoEnabled || isDestroyed) return
+        val now=SystemClock.elapsedRealtime()
+        if(autoDirtySince==0L) autoDirtySince=now
+        if(!autoWriting) autoStatus=R.string.auto_sync_pending
+        refreshHandler.removeCallbacks(autoTask)
+        val wait=AutoSyncSchedule.delay(autoDirtySince,now,flush)
+        if(wait==0L && !autoWriting) runAutoSync()
+        else refreshHandler.postDelayed(autoTask,wait.coerceAtLeast(1000L))
+    }
+    private fun retryAutoSync() {
+        if(!autoEnabled || autoWriting || actionsBlocked || saving) return
+        val sid=sheetId ?: return;val tab=chosen ?: return
+        val rows=autoSessions(sid,tab)
+        // User explicitly inspected Sheets/refreshed. Never automatically clear uncertain attempts.
+        try { rows.forEach { (s,_)->syncLedger.retry(sid,tab.id,s) } }
+        catch(_:Exception) { toast(R.string.local_save_error);return }
+        autoRetryAt=0;autoFailures=0;autoDirtySince=0
+        runAutoSync(interactive=true)
+    }
+    private fun autoSessions(sid:String,tab:SheetTab):List<Pair<LocalSession,PlannedDay>> {
+        val data=imported ?: return emptyList()
+        val plans=projection?.days.orEmpty().map { it.second }
+        val scope=PlanParser.digest(sid)
+        return plans.mapNotNull { p->
+            if(p.week.legacy || p.week.publication!=Publication.AVAILABLE) return@mapNotNull null
+            val ctx=LocalSession.context(sid,tab.id,p)
+            val s=sessions.singleOrNull { it.context==ctx && it.fingerprint==p.fingerprint && it.sheetScope==scope } ?: return@mapNotNull null
+            // Use raw source identity, not a historical display-name substitution.
+            val raw=PlanParser.day(data.grid,p.day,p.week,data.redCells)
+            if(raw.fingerprint!=s.fingerprint) null else s to raw
+        }.sortedWith(compareByDescending<Pair<LocalSession,PlannedDay>> { it.first.timing.running }.thenByDescending { it.first.changed })
+    }
+    private fun runAutoSync(interactive:Boolean=false) {
+        if(!autoEnabled || !cacheReady || isDestroyed || autoWriting) return
+        if(actionsBlocked || saving) {
+            if(resumed) { refreshHandler.removeCallbacks(autoTask);refreshHandler.postDelayed(autoTask,2000L) }
+            return
+        }
+        val now=SystemClock.elapsedRealtime()
+        if(!interactive && now<autoRetryAt) { autoDirtySince=0;return }
+        val sid=sheetId ?: return;val tab=chosen ?: return;val data=imported ?: return
+        if(SpreadsheetLink.parse(link)!=sid) return
+        autoDirtySince=0
+        var conflicts=false
+        var job:AutoJob?=null
+        for((s,p) in autoSessions(sid,tab)) {
+            val state=syncLedger.state(sid,tab.id,s)
+            if(state.blocked || state.inFlight) { conflicts=true;continue }
+            val actuals=p.exercises.flatMap { e->e.sets.mapNotNull { set->
+                val k=WorkoutChecklist.key(e,set)
+                s.sets[k]?.takeIf { k !in s.reopenedKeys && it.name==e.name && it.number==set.index && it.total==e.sets.size }?.let { k to it.actual }
+            } }.toMap()
+            val notes=s.personalNotes.mapNotNull { (k,n)->n.writeBaseline?.let { k to (n.text to it) } }.toMap()
+            val batch=AutoWritePlan.build(p,data.grid,actuals,s.checkedItems-s.sets.keys,s.reopenedKeys,notes,state.owned)
+            if(batch.conflicts>0) conflicts=true
+            if(batch.changes.isNotEmpty()) { job=AutoJob(sid,tab,s,p,data,batch,tabs,selectedFetchedAt);break }
+        }
+        if(job==null) { autoStatus=if(conflicts) R.string.auto_sync_conflict else R.string.auto_sync_idle;return }
+        if(!online()) { autoStatus=R.string.auto_sync_offline;return }
+        supersedeBackgroundRead();pauseArchiveForWrite()
+        val current=job
+        autoJob=current;autoWriting=true;autoStatus=R.string.auto_sync_running
+        diagnostics.event("auto_sync_requested",current.batch.changes.size)
+        val auth=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets"))).build()
+        // Non-Activity-scoped listeners allow a final flush on leaving the screen.
+        Identity.getAuthorizationClient(this).authorize(auth).addOnSuccessListener { result->
+            runOnUiThread {
+                if(isDestroyed || autoJob!==current) return@runOnUiThread
+                if(result.hasResolution()) {
+                    val p=result.pendingIntent
+                    if(interactive && resumed && p!=null) {
+                        runCatching { autoAuthLauncher.launch(IntentSenderRequest.Builder(p.intentSender).build()) }.onFailure { autoAuthFailed() }
+                    } else autoAuthFailed()
+                } else {
+                    val value=result.accessToken
+                    if(value.isNullOrBlank()) autoAuthFailed() else autoAuthorized(value)
+                }
+            }
+        }.addOnFailureListener { runOnUiThread { if(!isDestroyed && autoJob===current) autoAuthFailed() } }
+    }
+    private fun autoAuthorized(value:String) {
+        val j=autoJob ?: return
+        if(!autoEnabled || sheetId!=j.sheet || chosen!=j.tab || imported!==j.cached) { autoAuthFailed();return }
+        writeExecutor.execute {
+            val started=SystemClock.elapsedRealtime()
+            val first=j.batch.changes.first()
+            val p=j.plan
+            val candidate=ActualWriteCandidate(p.fingerprint,p.day.headerRow,p.week.startColumn,first.cell.row,
+                first.cell.row,first.cell.column,"",emptyList(),first.after)
+            val req=TestWriteRequest(j.sheet,j.tab,candidate,j.session.id,emptyMap(),p.day.title,p.week.label)
+            val test=SheetWriteTest(value) { code,ms->diagnostics.event(code,ms) }
+            var result=try {
+                test.executeAutomatic(req,j.cached,p,j.batch.cells) { syncLedger.begin(j.sheet,j.tab.id,j.session) }
+            } catch(_:Throwable) { TestWriteResult.UNCONFIRMED }
+            if(result==TestWriteResult.VERIFIED) {
+                try { syncLedger.verified(j.sheet,j.tab.id,j.session,j.batch.changes) }
+                catch(_:Exception) { result=TestWriteResult.UNCONFIRMED }
+            }
+            if(result==TestWriteResult.CONFLICT || result==TestWriteResult.UNCONFIRMED) {
+                runCatching { syncLedger.block(j.sheet,j.tab.id,j.session) }.onFailure { diagnostics.event("auto_sync_journal_failed") }
+            }
+            val patched=if(result==TestWriteResult.VERIFIED) test.verifiedGrid?.let { grid->
+                runCatching {
+                    val names=history.capture(j.sheet,j.tab.id,grid)
+                    val parsed=PlanProjection.build(grid,names)
+                    val snapshot=CachedPlan(j.sheet,j.tab,j.tabs,grid,names,j.stamp)
+                    Triple(snapshot,parsed,grid)
+                }.getOrNull()
+            } else null
+            diagnostics.event("auto_sync_ms",(SystemClock.elapsedRealtime()-started).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            diagnostics.event(when(result) {
+                TestWriteResult.VERIFIED->"auto_sync_verified"
+                TestWriteResult.CONFLICT->"auto_sync_conflict"
+                TestWriteResult.FAILED->"auto_sync_failed"
+                TestWriteResult.UNCONFIRMED->"auto_sync_unconfirmed"
+            },j.batch.changes.size)
+            runOnUiThread {
+                if(isDestroyed || autoJob!==j) return@runOnUiThread
+                autoJob=null;autoWriting=false
+                if(result==TestWriteResult.VERIFIED && patched!=null && sheetId==j.sheet && chosen==j.tab && imported===j.cached) {
+                    val (snapshot,parsed,grid)=patched
+                    imported=grid;historicalNames=snapshot.names;projection=parsed
+                    archiveState=archiveState.copy(blocks=archiveState.blocks+(j.tab.id to ArchivedBlock(j.tab,parsed,j.stamp)))
+                    executor.execute {
+                        runCatching { cache.save(snapshot);archive.saveConfirmed(snapshot) }.onFailure { diagnostics.event("cache_save_failed") }
+                    }
+                    autoFailures=0;autoRetryAt=0
+                    autoStatus=R.string.auto_sync_idle
+                    diagnostics.event("auto_sync_local_projection",j.batch.changes.size)
+                    // Drain another matching session / newer confirmed edits after this batch.
+                    if(resumed) scheduleAutoSync(flush=true)
+                } else {
+                    if(result==TestWriteResult.FAILED) {
+                        autoFailures++;autoRetryAt=SystemClock.elapsedRealtime()+AutoSyncSchedule.retryDelay(autoFailures)
+                        autoStatus=R.string.auto_sync_wait
+                    } else {
+                        autoStatus=R.string.auto_sync_conflict
+                        // A verified but unpatchable result requires refresh; do not loop on old cache.
+                        if(result==TestWriteResult.VERIFIED) runCatching { syncLedger.block(j.sheet,j.tab.id,j.session) }
+                    }
+                    autoDirtySince=0
+                }
+            }
+        }
+    }
     private var request by mutableStateOf<RefreshRequest?>(null)
     private var pendingWrite by mutableStateOf<TestWriteRequest?>(null)
     private var refreshJob:java.util.concurrent.Future<*>?=null
@@ -109,7 +300,7 @@ class MainActivity : ComponentActivity() {
                 req.actuals.all { (key,a)->key !in it.reopenedKeys && it.sets[key]?.actual==a } && req.checked.all { key->key in it.checkedItems && key !in it.reopenedKeys && key !in it.sets } &&
                 (req.note==null || it.personalNotes[req.note.key]?.let { n->n.text==req.note.text && n.writeBaseline==req.note.baseline }==true) })
     private fun beginWrite(req:TestWriteRequest) {
-        if(actionsBlocked || !writeStillValid(req)) { toast(R.string.write_test_conflict);return }
+        if(autoWriting || actionsBlocked || !writeStillValid(req)) { toast(R.string.write_test_conflict);return }
         if(!online()) { toast(R.string.offline_sync);return }
         supersedeBackgroundRead();pauseArchiveForWrite()
         pendingWrite=req;busy=true
@@ -205,7 +396,7 @@ class MainActivity : ComponentActivity() {
     private val sessionObserver=SharedPreferences.OnSharedPreferenceChangeListener { _,_->
         if(!isDestroyed) sessionExecutor.execute {
             val result=runCatching { local.all() }
-            runOnUiThread { if(!isDestroyed) result.onSuccess { sessions=it } }
+            runOnUiThread { if(!isDestroyed) result.onSuccess { sessions=it; if(resumed) scheduleAutoSync() } }
         }
     }
     private fun receiveWorkoutIntent(intent:Intent?) {
@@ -251,7 +442,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val importBackup=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if(uri!=null && pendingWrite==null) executor.execute {
+        if(uri!=null && pendingWrite==null && !autoWriting) executor.execute {
             val result=runCatching {
                 val raw=contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(12000001) }
                 require(raw.size<=12000000);val count=local.restore(raw.toString(Charsets.UTF_8));diagnostics.event("backup_imported",count);count to local.all()
@@ -276,7 +467,7 @@ class MainActivity : ComponentActivity() {
         sessionExecutor.execute {
             val started=SystemClock.elapsedRealtime()
             val result=runCatching { local.save(s,timingChange);local.all() }
-            runOnUiThread { if(!isDestroyed) { saving=false;result.onSuccess { sessions=it;diagnostics.event("local_session_saved",s.sets.size);diagnostics.event("local_save_ms",(SystemClock.elapsedRealtime()-started).coerceAtMost(Int.MAX_VALUE.toLong()).toInt());onResult(true) }.onFailure { diagnostics.event("local_save_failed");toast(R.string.local_save_error);onResult(false) } } }
+            runOnUiThread { if(!isDestroyed) { saving=false;result.onSuccess { sessions=it;diagnostics.event("local_session_saved",s.sets.size);diagnostics.event("local_save_ms",(SystemClock.elapsedRealtime()-started).coerceAtMost(Int.MAX_VALUE.toLong()).toInt());onResult(true);scheduleAutoSync(flush=timingChange && !s.timing.running) }.onFailure { diagnostics.event("local_save_failed");toast(R.string.local_save_error);onResult(false) } } }
             if(result.isSuccess) WorkoutNotification.sync(this)
         }
     }
@@ -353,7 +544,7 @@ class MainActivity : ComponentActivity() {
         val sheet=sheetId ?: return
         val tab=catalog(tabs).firstOrNull { it.id==tabId } ?: return
         if(pendingReviewLink==(sheet to target)) pendingReviewLink=null
-        if(actionsBlocked || saving || archiveState.syncing || workoutOpen || sessions.any { it.timing.running }) {
+        if(autoWriting || actionsBlocked || saving || archiveState.syncing || workoutOpen || sessions.any { it.timing.running }) {
             reviewRecheck=ReviewRecheck(sheet,tabId,message=R.string.review_recheck_busy);return
         }
         if(!online()) { reviewRecheck=ReviewRecheck(sheet,tabId,message=R.string.review_recheck_failed);return }
@@ -584,7 +775,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshArchive() {
-        if(actionsBlocked || saving || archiveState.syncing || workoutOpen || sessions.any { it.timing.running }) return
+        if(autoWriting || actionsBlocked || saving || archiveState.syncing || workoutOpen || sessions.any { it.timing.running }) return
         supersedeBackgroundRead()
         fullArchiveRequested=true
         lastAttempt=0L
@@ -633,6 +824,7 @@ class MainActivity : ComponentActivity() {
         receiveWorkoutIntent(intent)
         local.observe(sessionObserver)
         link=getPreferences(MODE_PRIVATE).getString("sheet_link","").orEmpty()
+        autoScope=getPreferences(MODE_PRIVATE).getString("auto_copy_scope","").orEmpty()
         restEnabled=getPreferences(MODE_PRIVATE).getBoolean("rest_enabled",true)
         restAsked=getPreferences(MODE_PRIVATE).getBoolean("rest_asked",false)
         customTabs=getPreferences(MODE_PRIVATE).getBoolean("custom_tabs",false)
@@ -652,7 +844,7 @@ class MainActivity : ComponentActivity() {
                 cacheReady=true
                 sheetId?.let { loadArchive(it,tabs,null) }
                 WorkoutNotification.sync(this)
-                if(resumed) { if(sessions.any { it.timing.running }) ensureWorkoutNotification();refresh() }
+                if(resumed) { if(sessions.any { it.timing.running }) ensureWorkoutNotification();if(autoEnabled) scheduleAutoSync(flush=true);refresh() }
             }
         }
         setContent { Preview() }
@@ -666,10 +858,13 @@ class MainActivity : ComponentActivity() {
         pendingReviewLink=null
         if(pending!=null && pending.first==sheetId) recheckReview(pending.second) else refresh()
         refreshHandler.postDelayed(refreshTick,refreshIntervalMs)
+        refreshHandler.removeCallbacks(autoTick);refreshHandler.postDelayed(autoTick,AutoSyncSchedule.CHECK_MS)
+        if(cacheReady && autoEnabled) scheduleAutoSync(flush=true)
     }
     override fun onPause() {
         resumed=false
-        refreshHandler.removeCallbacks(refreshTick)
+        refreshHandler.removeCallbacks(refreshTick);refreshHandler.removeCallbacks(autoTick);refreshHandler.removeCallbacks(autoTask)
+        if(autoEnabled && !autoWriting) scheduleAutoSync(flush=true)
         super.onPause()
     }
     private fun online():Boolean {
@@ -682,7 +877,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun refresh(url:String=link,interactive:Boolean=false,target:Int?=null) {
         if(!cacheReady || actionsBlocked || saving || url.isBlank()) return
-        if(busy && !interactive) return
+        if(autoWriting || busy && !interactive) return
         // The archive already uses the network; automatic polling must not compete for quota.
         if(!interactive && archiveState.syncing && archiveJobNetwork) return
         val id=SpreadsheetLink.parse(url)
@@ -811,6 +1006,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun open(tab:SheetTab) {
+        if(autoWriting) return
         if(online()) { refresh(interactive=true,target=tab.id);return }
         if(actionsBlocked || saving || workoutOpen || sessions.any { it.timing.running }) return
         supersedeBackgroundRead()
@@ -838,8 +1034,8 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    private fun refreshAfterWorkout() { if(deferredRefresh) { lastAttempt=0;refresh() } }
-    override fun onDestroy() { local.unobserve(sessionObserver);refreshHandler.removeCallbacks(refreshTick);archiveGeneration=++archiveEpoch;archiveJob?.cancel(true);archiveExecutor.shutdownNow();refreshJob?.cancel(true);refreshExecutor.shutdownNow();writeExecutor.shutdownNow();executor.shutdownNow();sessionExecutor.shutdown();super.onDestroy() }
+    private fun refreshAfterWorkout() { scheduleAutoSync(flush=true);if(deferredRefresh) { lastAttempt=0;refresh() } }
+    override fun onDestroy() { local.unobserve(sessionObserver);refreshHandler.removeCallbacks(refreshTick);refreshHandler.removeCallbacks(autoTick);refreshHandler.removeCallbacks(autoTask);archiveGeneration=++archiveEpoch;archiveJob?.cancel(true);archiveExecutor.shutdownNow();refreshJob?.cancel(true);refreshExecutor.shutdownNow();writeExecutor.shutdownNow();executor.shutdownNow();sessionExecutor.shutdown();super.onDestroy() }
     @Suppress("DEPRECATION")
     private fun fingerprint():String = runCatching {
         val cert=packageManager.getPackageInfo(packageName,android.content.pm.PackageManager.GET_SIGNATURES).signatures!!.first().toByteArray()
@@ -861,6 +1057,7 @@ class MainActivity : ComponentActivity() {
                         screen==0 && blockPicker -> blockPicker=false
                         else -> { screen=1;workoutOpen=false }
                     }
+                    scheduleAutoSync(flush=true)
                 }
                 BackHandler(settings || detailContext!=null || (screen==1 && workoutOpen) || screen!=1) { navigateUp() }
                 if(settings) { SettingsView(::navigateUp); return@Surface }
@@ -936,6 +1133,8 @@ class MainActivity : ComponentActivity() {
                 }
                 var planMenu by remember { mutableStateOf(false) }
                 var writeTestOpen by remember { mutableStateOf(false) }
+                var autoConsent by remember { mutableStateOf(false) }
+                var autoRetry by remember { mutableStateOf(false) }
                 var help by remember { mutableStateOf(false) }
                 var abortTarget by remember { mutableStateOf<LocalSession?>(null) }
                 var connectionDialog by remember { mutableStateOf(false) }
@@ -993,6 +1192,14 @@ class MainActivity : ComponentActivity() {
                         }){Text(stringResource(R.string.save_local))}},
                         dismissButton={TextButton(onClick={finishTarget=null}){Text(stringResource(android.R.string.cancel))}})
                 }
+                if(autoConsent) AlertDialog(onDismissRequest={autoConsent=false},title={Text(stringResource(R.string.auto_sync_title))},
+                    text={Text(stringResource(R.string.auto_sync_consent))},
+                    confirmButton={TextButton(enabled=chosen!=null && !autoWriting && !actionsBlocked,onClick={autoConsent=false;setAutoEnabled(true)}){Text(stringResource(R.string.auto_sync_enable))}},
+                    dismissButton={TextButton(onClick={autoConsent=false}){Text(stringResource(android.R.string.cancel))}})
+                if(autoRetry) AlertDialog(onDismissRequest={autoRetry=false},title={Text(stringResource(R.string.auto_sync_now))},
+                    text={Text(stringResource(R.string.auto_sync_retry_info))},
+                    confirmButton={TextButton(enabled=!autoWriting && !actionsBlocked,onClick={autoRetry=false;retryAutoSync()}){Text(stringResource(R.string.auto_sync_now))}},
+                    dismissButton={TextButton(onClick={autoRetry=false}){Text(stringResource(android.R.string.cancel))}})
                 if(writeTestOpen) {
                     val sid=sheetId
                     val tab=chosen
@@ -1020,14 +1227,14 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    SheetWriteTestDialog(options,link,actionsBlocked||saving||running.isNotEmpty()||workoutOpen,
+                    SheetWriteTestDialog(options,link,autoWriting||actionsBlocked||saving||running.isNotEmpty()||workoutOpen,
                         onDismiss={writeTestOpen=false},onConfirm={req->
                             writeTestOpen=false;beginWrite(req)
                         })
                 }
                 if(connectionDialog) AlertDialog(onDismissRequest={connectionDialog=false},title={Text(stringResource(R.string.plan_connection))},
                     text={OutlinedTextField(editLink,{editLink=it},label={Text(stringResource(R.string.sheet_link))},modifier=Modifier.fillMaxWidth(),singleLine=true)},
-                    confirmButton={TextButton(enabled=SpreadsheetLink.parse(editLink)!=null&&!actionsBlocked,onClick={connectionDialog=false;refresh(editLink,true)}) {Text(stringResource(R.string.connect))}},
+                    confirmButton={TextButton(enabled=SpreadsheetLink.parse(editLink)!=null&&!autoWriting&&!actionsBlocked,onClick={connectionDialog=false;refresh(editLink,true)}) {Text(stringResource(R.string.connect))}},
                     dismissButton={TextButton(onClick={connectionDialog=false}){Text(stringResource(android.R.string.cancel))}})
                 if(help) GrizzlyHelpDialog(overview=when(screen){0->R.string.help_plan;1->R.string.help_training;2->R.string.help_feedback;else->R.string.help_history},includeReview=screen==0 || screen==3,onClose={help=false})
                 abortTarget?.let { s->AlertDialog(onDismissRequest={abortTarget=null},title={Text(stringResource(R.string.abort_workout))},text={Text(stringResource(R.string.abort_workout_info))},confirmButton={TextButton(enabled=!saving,onClick={saveTimingSession(s.abort()) { ok->if(ok){abortTarget=null;workoutOpen=false;workoutId=null;detailContext=null;diagnostics.event("workout_aborted");refreshAfterWorkout()} }}){Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={abortTarget=null}){Text(stringResource(android.R.string.cancel))}}) }
@@ -1054,10 +1261,15 @@ class MainActivity : ComponentActivity() {
                             IconButton(onClick={planMenu=true}) { Icon(painterResource(R.drawable.ic_more),stringResource(R.string.more_options)) }
                             DropdownMenu(expanded=planMenu,onDismissRequest={planMenu=false}) {
                                 if(screen==0 || screen==1) {
-                                    DropdownMenuItem(text={Text(stringResource(R.string.refresh_plan))},onClick={planMenu=false;refresh(interactive=true)},enabled=link.isNotBlank()&&!actionsBlocked&&!saving)
-                                    DropdownMenuItem(text={Text(stringResource(R.string.archive_refresh))},onClick={planMenu=false;refreshArchive()},enabled=link.isNotBlank()&&!actionsBlocked&&!saving && !archiveState.syncing && running.isEmpty() && !workoutOpen)
-                                    DropdownMenuItem(text={Text(stringResource(R.string.plan_connection))},onClick={planMenu=false;editLink=link;connectionDialog=true},enabled=!actionsBlocked)
-                                    if(!nested) DropdownMenuItem(text={Text(stringResource(R.string.write_test_title))},onClick={planMenu=false;writeTestOpen=true},enabled=chosen!=null && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
+                                    DropdownMenuItem(text={Text(stringResource(R.string.refresh_plan))},onClick={planMenu=false;refresh(interactive=true)},enabled=link.isNotBlank()&&!autoWriting&&!actionsBlocked&&!saving)
+                                    DropdownMenuItem(text={Text(stringResource(R.string.archive_refresh))},onClick={planMenu=false;refreshArchive()},enabled=link.isNotBlank()&&!autoWriting&&!actionsBlocked&&!saving && !archiveState.syncing && running.isEmpty() && !workoutOpen)
+                                    DropdownMenuItem(text={Text(stringResource(R.string.plan_connection))},onClick={planMenu=false;editLink=link;connectionDialog=true},enabled=!autoWriting&&!actionsBlocked)
+                                    DropdownMenuItem(text={Text(stringResource(if(autoEnabled) R.string.auto_sync_disable else R.string.auto_sync_enable))},
+                                        onClick={planMenu=false;if(autoEnabled) setAutoEnabled(false) else autoConsent=true},enabled=chosen!=null && !autoWriting && !actionsBlocked)
+                                    if(autoEnabled) DropdownMenuItem(text={Text(stringResource(R.string.auto_sync_now))},
+                                        onClick={planMenu=false;if(autoStatus==R.string.auto_sync_conflict) autoRetry=true else {autoRetryAt=0;runAutoSync(interactive=true)}},
+                                        enabled=!autoWriting && !actionsBlocked && !saving)
+                                    if(!nested) DropdownMenuItem(text={Text(stringResource(R.string.write_test_title))},onClick={planMenu=false;writeTestOpen=true},enabled=chosen!=null && !autoWriting && !autoWriting && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
                                     HorizontalDivider()
                                 }
                                 if(isWorkout && active?.timing?.running==true) DropdownMenuItem(text={Text(stringResource(if(active.timing.paused) R.string.workout_resume else R.string.workout_pause))},onClick={planMenu=false;changeWorkoutPause(active)},enabled=!saving)
@@ -1074,6 +1286,12 @@ class MainActivity : ComponentActivity() {
                     }
                     if(nested && offline && status==null) Text(stringResource(R.string.offline_short),modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
                     val pullEnabled=screen in 0..1 && !nested && link.isNotBlank()
+                    if(autoEnabled) {
+                        if(autoWriting) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text(stringResource(autoStatus ?: R.string.auto_sync_idle),style=MaterialTheme.typography.labelSmall,
+                            modifier=Modifier.padding(horizontal=12.dp,vertical=2.dp),
+                            color=if(autoStatus==R.string.auto_sync_conflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     if(backgroundRead || pendingWrite!=null) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                         Text(stringResource(if(pendingWrite!=null) R.string.write_test_running else R.string.background_refresh_running),style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(horizontal=12.dp,vertical=2.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1082,14 +1300,14 @@ class MainActivity : ComponentActivity() {
                         Text(stringResource(message),modifier=Modifier.padding(horizontal=14.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     PlanRefreshContainer(enabled=pullEnabled,refreshing=busy && request?.interactive==true,
-                        onRefresh={if(!actionsBlocked && !saving) refresh(interactive=true)},modifier=Modifier.weight(1f).fillMaxWidth()) {
+                        onRefresh={if(!autoWriting && !actionsBlocked && !saving) refresh(interactive=true)},modifier=Modifier.weight(1f).fillMaxWidth()) {
                     stateHolder.SaveableStateProvider(screen) {
                     when {
                         screen==1 && detail!=null -> PlanDayDetail(detail,startBlocked,running.any { it.id!=detail.session?.id },
                             {startItem(detail)})
                         screen==1 && workoutOpen && plan!=null && active!=null && data!=null -> WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },{ s,done->saveTimingSession(s,done) },
                             ::openExerciseLink,
-                            ::selectVideo,{ screen=2;workoutOpen=false },::copyText,{ event->diagnostics.event(event) },{changeWorkoutPause(active)},
+                            ::selectVideo,{ screen=2;workoutOpen=false;scheduleAutoSync(flush=true) },::copyText,{ event->diagnostics.event(event) },{changeWorkoutPause(active)},
                             {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp),restEnabled,restAsked,::setRestPreference,workoutHistory,workoutNotes,priorActuals,chosen?.id,data.grid)
                         screen==1 -> TrainingWeekScreen(chosen?.name.orEmpty(),groups,trainingColumn,weekItems,running,saving||actionsBlocked,
                             {col->trainingWeek=col},
@@ -1098,13 +1316,13 @@ class MainActivity : ComponentActivity() {
                             {s,rpe->saveTimingSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) {diagnostics.event("session_finished");refreshAfterWorkout()} }},
                             {s->abortTarget=s},Modifier.fillMaxSize(),weekStatuses)
                         screen==2 -> FeedbackScreen(feedbackSessions,saving||pendingWrite!=null,{ s,done->saveSession(s,done) },::selectVideo,::shareFeedback,::copyText,Modifier.fillMaxSize().padding(horizontal=12.dp))
-                        screen==3 -> HistoryScreen(sessions,sheetId,chosen,projection,archiveState,Modifier.fillMaxSize().padding(horizontal=12.dp),reviewRecheck,::recheckReview,::reviewLinkOpened,!actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
+                        screen==3 -> HistoryScreen(sessions,sheetId,chosen,projection,archiveState,Modifier.fillMaxSize().padding(horizontal=12.dp),reviewRecheck,::recheckReview,::reviewLinkOpened,!autoWriting && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
                         else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
                             if(data==null && tabs.isEmpty()) item {
                                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                                     Text(stringResource(R.string.no_plan),style=MaterialTheme.typography.titleLarge)
                                     Text(stringResource(R.string.add_plan_info))
-                                    Button(onClick={editLink=link;connectionDialog=true},enabled=!actionsBlocked,modifier=Modifier.fillMaxWidth()) {Text("+  "+stringResource(R.string.add_plan))}
+                                    Button(onClick={editLink=link;connectionDialog=true},enabled=!autoWriting&&!actionsBlocked,modifier=Modifier.fillMaxWidth()) {Text("+  "+stringResource(R.string.add_plan))}
                                 }
                             }
                             if(tabs.isNotEmpty() && (blockPicker || chosen==null)) {
@@ -1114,14 +1332,14 @@ class MainActivity : ComponentActivity() {
                                             manualBlockId=null
                                             sheetId?.let { getPreferences(MODE_PRIVATE).edit().remove(preferenceKey(it,"manual_block")).apply() }
                                             blockPicker=false;lastAttempt=0;refresh(interactive=true)
-                                        },enabled=!actionsBlocked&&running.isEmpty()) {Text(stringResource(R.string.auto_latest_block))}
+                                        },enabled=!autoWriting&&!actionsBlocked&&running.isEmpty()) {Text(stringResource(R.string.auto_latest_block))}
                                     }
                                 }
                                 items(catalog(tabs),key={"block:"+it.id},contentType={"block"}) { tab->
                                     Card(onClick={
                                         if(tab.id==chosen?.id) { manualBlockId=tab.id;sheetId?.let { getPreferences(MODE_PRIVATE).edit().putString(preferenceKey(it,"manual_block"),tab.id.toString()).apply() };blockPicker=false;acknowledgeBlocks() }
                                         else open(tab)
-                                    },enabled=!actionsBlocked&&(running.isEmpty()||chosen?.id==tab.id),modifier=Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
+                                    },enabled=!autoWriting&&!actionsBlocked&&(running.isEmpty()||chosen?.id==tab.id),modifier=Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
                                         Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
                                             Text(tab.name,style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
                                             if(tab.id==chosen?.id) Icon(painterResource(R.drawable.ic_done),null,tint=MaterialTheme.colorScheme.primary)
@@ -1135,7 +1353,7 @@ class MainActivity : ComponentActivity() {
                                     Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
                                         Text(chosen?.name.orEmpty(),style=MaterialTheme.typography.headlineSmall)
                                         if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
-                                        if(archiveState.sheet==sheetId) ArchiveSummary(archiveState,chosen?.id,reviewRecheck,::recheckReview,::reviewLinkOpened,!actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
+                                        if(archiveState.sheet==sheetId) ArchiveSummary(archiveState,chosen?.id,reviewRecheck,::recheckReview,::reviewLinkOpened,!autoWriting && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
                                         Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.titleMedium)
                                     }
                                 }
@@ -1161,7 +1379,7 @@ class MainActivity : ComponentActivity() {
                         val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.history)
                         val icons=listOf(R.drawable.ic_nav_plan,R.drawable.ic_nav_training,R.drawable.ic_nav_feedback,R.drawable.ic_nav_history)
                         labels.forEachIndexed { index,id ->
-                            NavigationBarItem(selected=screen==index,onClick={detailContext=null;if(index==1 && screen==1) workoutOpen=false;if(index==0){if(screen!=0){blockPicker=false};acknowledgeBlocks();workoutOpen=false};screen=index;diagnostics.event("navigation_changed",index)},
+                            NavigationBarItem(selected=screen==index,onClick={detailContext=null;if(index==1 && screen==1) workoutOpen=false;if(index==0){if(screen!=0){blockPicker=false};acknowledgeBlocks();workoutOpen=false};screen=index;diagnostics.event("navigation_changed",index);scheduleAutoSync(flush=true)},
                                 icon={BadgedBox(badge={if(index==0 && newBlocks.isNotEmpty()) Badge {Text(newBlocks.size.toString())}}) { Icon(painterResource(icons[index]),contentDescription=null,modifier=Modifier.size(24.dp)) }},
                                 label={Text(stringResource(id),maxLines=1,style=MaterialTheme.typography.labelSmall)},
                                 colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.primary,
@@ -1240,7 +1458,7 @@ class MainActivity : ComponentActivity() {
                             Text(stringResource(R.string.backup_info))
                             Spacer(Modifier.height(12.dp))
                             Button(onClick={exportBackup.launch("GrizzlyLog-backup.json")},enabled=!saving,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.backup_export))}
-                            OutlinedButton(onClick={importBackup.launch(arrayOf("application/json","text/plain"))},enabled=!saving && pendingWrite==null,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.backup_import))}
+                            OutlinedButton(onClick={importBackup.launch(arrayOf("application/json","text/plain"))},enabled=!saving && pendingWrite==null && !autoWriting,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.backup_import))}
                         }
                     }
                     SettingsSection.DEVELOPER -> {
