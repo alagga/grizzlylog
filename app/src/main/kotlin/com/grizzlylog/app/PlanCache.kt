@@ -15,7 +15,7 @@ class PlanCache(context:Context,path:String="last-plan-v1.json") {
         val g=p.data.grid
         val o=JSONObject().put("fetchedAt",p.fetchedAt).put("sheet",p.sheet).put("tab",JSONObject().put("id",p.tab.id).put("name",p.tab.name))
             .put("tabs",JSONArray(p.tabs.map { JSONObject().put("id",it.id).put("name",it.name) }))
-            .put("rows",JSONArray(g.rows.map { JSONArray(it.dropLastWhile { v->v.isBlank() }) }))
+            .put("rows",JSONArray(g.rows.map { JSONArray(it.dropLastWhile { v->v.isEmpty() }) }))
             .put("hiddenRows",JSONArray(g.hiddenRows.toList())).put("hiddenColumns",JSONArray(g.hiddenColumns.toList()))
             .put("merges",JSONArray(g.merges.map { JSONArray(listOf(it.firstRow,it.lastRow,it.firstColumn,it.lastColumn)) }))
             .put("dates",pairs(g.dateCells)).put("confirmedNonDates",pairs(g.confirmedNonDateCells)).put("red",pairs(p.data.redCells))

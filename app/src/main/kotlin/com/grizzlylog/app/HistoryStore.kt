@@ -15,6 +15,7 @@ class HistoryStore(context: Context) {
     @Synchronized fun capture(sheet:String, tab:Int, data:ImportedGrid): Map<Pair<Int,Int>,String> {
         val result=mutableMapOf<Pair<Int,Int>,String>()
         val edit=prefs.edit()
+        var changed=false
         val grid=data.grid
         for(day in GridDiscovery.discover(grid).days) {
             val anchor=(0 until grid.width).firstOrNull { grid.cell(day.headerRow,it).equals("Order",true) } ?: continue
@@ -24,11 +25,11 @@ class HistoryStore(context: Context) {
                 val key=hash("$sheet|$tab|${day.headerRow}|${week.startColumn}|$row|$actual")
                 val previous=prefs.getString(key,null)?.let { runCatching { JSONObject(it).getString("name") }.getOrNull() }
                 val observed=previous ?: name
-                if(previous==null) edit.putString(key,JSONObject().put("name",name).toString())
+                if(previous==null) { edit.putString(key,JSONObject().put("name",name).toString());changed=true }
                 result[row to week.startColumn]=observed
             }
         }
-        check(edit.commit()) { "History observation persistence failed" }
+        if(changed) check(edit.commit()) { "History observation persistence failed" }
         return result
     }
 }

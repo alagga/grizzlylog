@@ -189,19 +189,15 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     }
     LaunchedEffect(deadline) {
         while(deadline>0) {
-            seconds=((deadline-SystemClock.elapsedRealtime()+999)/1000).toInt().coerceIn(0,300)
+            val remaining=deadline-SystemClock.elapsedRealtime()
+            seconds=((remaining+999)/1000).toInt().coerceIn(0,300)
             if(seconds==0) break
-            delay(250)
+            delay(((remaining-1)%1000+1).coerceIn(1L,1000L))
         }
         if(deadline==0L) seconds=0
     }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(session.id,session.timing) {
-        now=System.currentTimeMillis()
-        while(session.timing.running && !session.timing.paused) { delay(1000);now=System.currentTimeMillis() }
-    }
-    val total=WorkoutChecklist.total(plan)
-    val completed=WorkoutChecklist.done(plan,session.sets.keys,session.checkedItems,session.reopenedKeys)
+    val total=remember(plan) { WorkoutChecklist.total(plan) }
+    val completed=remember(plan,session.sets,session.checkedItems,session.reopenedKeys) { WorkoutChecklist.done(plan,session.sets.keys,session.checkedItems,session.reopenedKeys) }
     Column(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text(session.block+" · "+session.week,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f))
@@ -216,7 +212,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text(stringResource(R.string.progress_sets,completed,total),style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f))
-            Text(stringResource(R.string.workout_duration,formatWorkoutTime(session.timing.elapsed(now))),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
+            WorkoutElapsed(session)
         }
         LinearProgressIndicator(progress={if(total==0) 0f else completed.toFloat()/total},modifier=Modifier.fillMaxWidth())
         if(changed) Text(stringResource(R.string.changed_plan),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
@@ -463,3 +459,14 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     }
 }
 
+
+/** Isolate the per-second chronometer invalidation from the exercise list. */
+@Composable private fun WorkoutElapsed(session:LocalSession) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(session.id,session.timing) {
+        now=System.currentTimeMillis()
+        while(session.timing.running && !session.timing.paused) { delay(1000);now=System.currentTimeMillis() }
+    }
+    Text(stringResource(R.string.workout_duration,formatWorkoutTime(session.timing.elapsed(now))),
+        style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
+}

@@ -37,3 +37,5 @@ Block public release on unresolved blockers/high-severity core or safety defects
 - Data/permissions/privacy/signing evidence:
 - Unverified checks and risks:
 - Release decision and user acceptance:
+
+Efficiency gate (GL-017): enumerate every timer, callback, repeated import/scan and retry; justify periodic work vs events; prove idle/offline stops unneeded work, reconnect resumes pending durable changes, lifecycle unregisters, batching/targeted reads preserve safety, and report actual API request counts and device measurements (including battery/wakeups when measurable). Explicitly distinguish write-sync event triggers from justified coach-plan polling. User's next acceptance sequence: normal trainings then flight-mode workout next week.

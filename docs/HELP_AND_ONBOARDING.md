@@ -54,3 +54,7 @@ Build 41: picker starts near prescribed value (range midpoint), fallback current
 Build 42: write dialog explains background refresh is superseded by manual write. Progress text distinguishes background refresh and write preflight/readback. Local cached plan remains usable during auto reads; competing network mutations blocked during actual write. DE/EN strings maintained.
 
 Build 43: write dialog explains targeted checks/readback and manual refresh on conflict; uncertainty explicitly directs user to inspect Sheets and refresh, no blind retry. Same interaction and copy confirmation retained.
+
+Build 44: DE/EN training help describes copy-scoped consent, confirmation-only sync, pending/running/conflict status, Write now, manual conflict review, local persistence across close, Session RPE/feedback local-only. Onboarding consent text explains existing matching sessions of selected block, 15s quiet/60s max while active, offline, stop. No guarantee of execution after Android kills the process; resume checks persistent state. Full destination registry audit pending.
+
+Build 44 refinement: reconnect during foreground triggers pending sync via validated network event rather than periodic scan. On close durable local changes wait until resume; failed requests use one-shot backoff while online. Explicit Write now is required for authorization. Existing consent/help wording remains valid.
