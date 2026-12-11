@@ -215,7 +215,7 @@
     <string name="refresh_deferred">Plan checked. Changes will be loaded after your workout.</string>
     <string name="offline_short">Offline</string>
     <string name="write_test_title">Sheet write test</string>
-    <string name="write_test_info">Actual-value test: fill one blank cell. Note test: change the displayed note cells of one exercise. The write test uses the connected plan. Confirm it is a test copy. All changes are checked and read back.</string>
+    <string name="write_test_info">Actual-value test: fill one blank cell. Note test: change the displayed note cells of one exercise. The write test uses the connected plan. Confirm it is a test copy. All changes are checked and read back. A write test supersedes an ongoing background refresh.</string>
     <string name="write_test_no_candidates">No eligible actual-value or note cells in this block. For notes, open the exercise and save the note again. Grouped actual values require all sets.</string>
     <string name="write_test_confirm_copy">I confirm this is a disposable test copy, not the original plan.</string>
     <string name="write_test_execute">Write test</string>
@@ -390,4 +390,6 @@
     <string name="write_test_note_warning">Review all old and new contents. The note test explicitly replaces or clears the displayed cells. Changed sheet values block the test.</string>
     <string name="write_test_note_before">Before: %1$s</string>
     <string name="write_test_note_after">After: %1$s</string>
+    <string name="background_refresh_running">Refreshing plan in background</string>
+    <string name="write_test_running">Write test: checking cells and reading back result</string>
 </resources>

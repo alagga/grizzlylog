@@ -12,7 +12,9 @@ data class TestWriteRequest(val sheet:String,val tab:SheetTab,val candidate:Actu
 enum class TestWriteResult { VERIFIED, CONFLICT, FAILED, UNCONFIRMED }
 
 /** Explicit user-triggered copy-only test: empty actual cell or verified exercise note cells. No outbox or retries. */
-class SheetWriteTest(private val token:String) {
+class SheetWriteTest(private val token:String,private val timing:(String,Int)->Unit={_,_->}) {
+    var verifiedGrid:ImportedGrid?=null
+        private set
     private fun request(url:String,body:JSONObject?=null):JSONObject {
         val conn=URL(url).openConnection() as HttpURLConnection
         conn.requestMethod=if(body==null) "GET" else "POST"
@@ -32,7 +34,7 @@ class SheetWriteTest(private val token:String) {
         } finally { conn.disconnect() }
     }
     private fun base(req:TestWriteRequest)="https://sheets.googleapis.com/v4/spreadsheets/"+req.sheet
-    private fun snapshot(req:TestWriteRequest,noteCell:NoteCell?=null):CellSnapshot {
+    private fun snapshot(req:TestWriteRequest,noteCell:NoteCell?=null,onFormatted:(String)->Unit={}):CellSnapshot {
         val c=if(noteCell==null) req.candidate else req.candidate.copy(row=noteCell.row,column=noteCell.column)
         val range="'"+req.tab.name.replace("'","''")+"'!"+SheetWritePreview.a1(c.row,c.column)
         val fields="sheets(properties(sheetId,sheetType,hidden),protectedRanges(range,namedRangeId),merges(startRowIndex,endRowIndex,startColumnIndex,endColumnIndex),data(startRow,startColumn,rowData(values(userEnteredValue,effectiveValue,formattedValue,textFormatRuns,hyperlink,dataValidation,pivotTable,dataSourceTable,dataSourceFormula,effectiveFormat(numberFormat(type)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
@@ -68,6 +70,7 @@ class SheetWriteTest(private val token:String) {
         require(d.optInt("startRow")==c.row && d.optInt("startColumn")==c.column)
         val cell=d.optJSONArray("rowData")?.optJSONObject(0)?.optJSONArray("values")?.optJSONObject(0) ?: JSONObject()
         fun hidden(key:String)=d.optJSONArray(key)?.optJSONObject(0)?.let { it.optBoolean("hiddenByUser") || it.optBoolean("hiddenByFilter") }==true
+        onFormatted(cell.optString("formattedValue"))
         val raw=cell.optJSONObject("userEnteredValue")
         val type=when {
             raw==null || raw.length()==0 -> "blank"
@@ -93,25 +96,29 @@ class SheetWriteTest(private val token:String) {
             (cell.optJSONArray("textFormatRuns")?.length() ?: 0)>0 || cell.optString("hyperlink").isNotBlank(),
             mergeSafe && !special && !(type=="blank" && cell.optString("formattedValue").isNotBlank()))
     }
-    private fun structureMatches(req:TestWriteRequest):Boolean {
-        val reader=SheetsReader(token)
-        val tab=reader.tabs(req.sheet).singleOrNull { it.id==req.tab.id && it.name==req.tab.name } ?: return false
-        val data=reader.grid(req.sheet,tab)
+    private fun verifiedStructure(req:TestWriteRequest):ImportedGrid? {
+        val reader=SheetsReader(token,timing)
+        val tab=reader.tabs(req.sheet).singleOrNull { it.id==req.tab.id && it.name==req.tab.name } ?: return null
+        val data=reader.grid(req.sheet,tab,compact=true)
         val c=req.candidate
-        val day=GridDiscovery.discover(data.grid).days.singleOrNull { it.headerRow==c.dayRow } ?: return false
-        val week=day.weeks.singleOrNull { it.startColumn==c.weekColumn } ?: return false
+        val day=GridDiscovery.discover(data.grid).days.singleOrNull { it.headerRow==c.dayRow } ?: return null
+        val week=day.weeks.singleOrNull { it.startColumn==c.weekColumn } ?: return null
         val plan=PlanParser.day(data.grid,day,week,data.redCells)
-        return plan.fingerprint==c.fingerprint && if(req.note!=null) NoteWritePreview.candidate(plan,req.note.key,req.note.text,req.note.baseline,data.grid)==req.note
+        val matches=plan.fingerprint==c.fingerprint && if(req.note!=null) NoteWritePreview.candidate(plan,req.note.key,req.note.text,req.note.baseline,data.grid)==req.note
             else SheetWritePreview.candidates(plan,req.actuals,data.grid,req.checked).count { it==c }==1
+        return data.takeIf { matches }
+    }
+    private fun patch(data:ImportedGrid,changes:List<VerifiedCellChange>) {
+        verifiedGrid=VerifiedWritePatch.apply(data.grid,changes)?.let { data.copy(grid=it) }
     }
     private fun executeNote(req:TestWriteRequest,note:NoteWriteCandidate):TestWriteResult {
         var sent=false
         return try {
-            if(!structureMatches(req)) return TestWriteResult.CONFLICT
+            if(verifiedStructure(req)==null) return TestWriteResult.CONFLICT
             val cells=note.baseline.cells
             val baseline=cells.map { snapshot(req,it) }
             if(cells.indices.any { !NoteWritePreview.matchesExpected(baseline[it],cells[it].before) }) return TestWriteResult.CONFLICT
-            if(!structureMatches(req)) return TestWriteResult.CONFLICT
+            val data=verifiedStructure(req) ?: return TestWriteResult.CONFLICT
             val fresh=cells.map { snapshot(req,it) }
             if(cells.indices.any { preflight(baseline[it],fresh[it])!=WriteDecision.ALLOW || !NoteWritePreview.matchesExpected(fresh[it],cells[it].before) }) return TestWriteResult.CONFLICT
             val requests=JSONArray()
@@ -127,8 +134,12 @@ class SheetWriteTest(private val token:String) {
             if(requests.length()==0) return TestWriteResult.CONFLICT
             sent=true
             request(base(req)+":batchUpdate",JSONObject().put("requests",requests))
-            if(cells.indices.all { NoteWritePreview.matchesExpected(snapshot(req,cells[it]),note.values[it]) }) TestWriteResult.VERIFIED
-            else TestWriteResult.UNCONFIRMED
+            var formatMatches=true
+            val after=cells.mapIndexed { i,cell->snapshot(req,cell) { if(it!=note.values[i]) formatMatches=false } }
+            if(cells.indices.all { NoteWritePreview.matchesExpected(after[it],note.values[it]) }) {
+                if(formatMatches) patch(data,note.changedIndices().map { i->VerifiedCellChange(cells[i].row,cells[i].column,cells[i].before,note.values[i]) })
+                TestWriteResult.VERIFIED
+            } else TestWriteResult.UNCONFIRMED
         } catch(_:Exception) { if(sent) TestWriteResult.UNCONFIRMED else TestWriteResult.FAILED }
     }
     fun execute(req:TestWriteRequest):TestWriteResult {
@@ -136,10 +147,10 @@ class SheetWriteTest(private val token:String) {
         var sent=false
         return try {
             // Compare cached mapping to fresh visible layout; read raw cell twice, then write once.
-            if(!structureMatches(req)) return TestWriteResult.CONFLICT
+            if(verifiedStructure(req)==null) return TestWriteResult.CONFLICT
             val baseline=snapshot(req)
             if(!SheetWritePreview.canFill(baseline,baseline)) return TestWriteResult.CONFLICT
-            if(!structureMatches(req)) return TestWriteResult.CONFLICT
+            val data=verifiedStructure(req) ?: return TestWriteResult.CONFLICT
             val fresh=snapshot(req)
             if(!SheetWritePreview.canFill(baseline,fresh)) return TestWriteResult.CONFLICT
             val c=req.candidate
@@ -151,8 +162,13 @@ class SheetWriteTest(private val token:String) {
             // UpdateCells addresses sheet ID, not a potentially renamed tab. Only userEnteredValue is touched.
             sent=true
             request(base(req)+":batchUpdate",body)
-            val after=snapshot(req)
-            if(after.rawType=="string" && after.rawValue==c.value) TestWriteResult.VERIFIED else TestWriteResult.UNCONFIRMED
+            var formatted=""
+            val after=snapshot(req) { formatted=it }
+            if(after.rawType=="string" && after.rawValue==c.value) {
+                if(formatted==c.value && preflight(after,after)==WriteDecision.ALLOW)
+                    patch(data,listOf(VerifiedCellChange(c.row,c.column,"",formatted)))
+                TestWriteResult.VERIFIED
+            } else TestWriteResult.UNCONFIRMED
         } catch(_:Exception) { if(sent) TestWriteResult.UNCONFIRMED else TestWriteResult.FAILED }
     }
 }
