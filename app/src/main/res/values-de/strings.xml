@@ -215,7 +215,7 @@
     <string name="refresh_deferred">Plan geprüft. Änderungen werden nach deinem Training geladen.</string>
     <string name="offline_short">Offline</string>
     <string name="write_test_title">Sheets-Schreibtest</string>
-    <string name="write_test_info">Istwert-Test: eine leere Zelle füllen. Notiztest: die angezeigten Notizzellen einer Übung ändern. Der Schreibtest verwendet den verbundenen Plan. Bestätige, dass er eine Testkopie ist. Alle Änderungen werden geprüft und rückgelesen. Eine laufende Hintergrundaktualisierung wird bei einem Schreibtest beendet.</string>
+    <string name="write_test_info">Istwert-Test: eine leere Zelle füllen. Notiztest: die angezeigten Notizzellen einer Übung ändern. Der Schreibtest verwendet den verbundenen Plan. Bestätige, dass er eine Testkopie ist. Die betroffenen Bereiche werden vorab geprüft und nur die Zielzellen rückgelesen. Bei einem Konflikt den Plan aktualisieren. Eine laufende Hintergrundaktualisierung wird bei einem Schreibtest beendet.</string>
     <string name="write_test_no_candidates">Keine geeigneten Istwert- oder Notizzellen in diesem Block. Für Notizen öffne die Übung und speichere die Notiz erneut. Bei gruppierten Istwerten müssen alle Sätze erfasst sein.</string>
     <string name="write_test_confirm_copy">Ich bestätige, dass dies eine entbehrliche Testkopie und nicht der Originalplan ist.</string>
     <string name="write_test_execute">Schreibtest ausführen</string>
@@ -392,4 +392,5 @@
     <string name="write_test_note_after">Neu: %1$s</string>
     <string name="background_refresh_running">Plan wird im Hintergrund aktualisiert</string>
     <string name="write_test_running">Schreibtest: Zellen prüfen und Ergebnis rücklesen</string>
+    <string name="write_test_refresh_needed">Bitte Zellinhalt in Sheets prüfen und Plan manuell aktualisieren. Nicht blind erneut schreiben.</string>
 </resources>

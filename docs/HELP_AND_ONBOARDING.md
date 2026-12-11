@@ -52,3 +52,5 @@ Build 40: localized training help describes small target captions within the fie
 Build 41: picker starts near prescribed value (range midpoint), fallback current value; existing selection remains marked. Write test no longer asks for duplicate link, uses connected plan, shows candidate and explicit test-copy confirmation. Preflight/readback remain.
 
 Build 42: write dialog explains background refresh is superseded by manual write. Progress text distinguishes background refresh and write preflight/readback. Local cached plan remains usable during auto reads; competing network mutations blocked during actual write. DE/EN strings maintained.
+
+Build 43: write dialog explains targeted checks/readback and manual refresh on conflict; uncertainty explicitly directs user to inspect Sheets and refresh, no blind retry. Same interaction and copy confirmation retained.

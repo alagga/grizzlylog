@@ -5,7 +5,6 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 
 data class TestWriteRequest(val sheet:String,val tab:SheetTab,val candidate:ActualWriteCandidate,
     val sessionId:String,val actuals:Map<String,Actual>,val day:String,val week:String,val checked:Set<String> = emptySet(),val note:NoteWriteCandidate?=null)
@@ -38,141 +37,182 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
         }
     }
     private fun base(req:TestWriteRequest)="https://sheets.googleapis.com/v4/spreadsheets/"+req.sheet
-    private fun snapshot(req:TestWriteRequest,noteCell:NoteCell?=null,onFormatted:(String)->Unit={}):CellSnapshot {
-        val c=if(noteCell==null) req.candidate else req.candidate.copy(row=noteCell.row,column=noteCell.column)
-        val range="'"+req.tab.name.replace("'","''")+"'!"+SheetWritePreview.a1(c.row,c.column)
-        val fields="sheets(properties(sheetId,sheetType,hidden),protectedRanges(range,namedRangeId),merges(startRowIndex,endRowIndex,startColumnIndex,endColumnIndex),data(startRow,startColumn,rowData(values(userEnteredValue,effectiveValue,formattedValue,textFormatRuns,hyperlink,dataValidation,pivotTable,dataSourceTable,dataSourceFormula,effectiveFormat(numberFormat(type)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
-        val query=mapOf("ranges" to range,"fields" to fields).entries.joinToString("&") { (k,v)->k+"="+URLEncoder.encode(v,"UTF-8") }
-        val sheets=request(base(req)+"?"+query).getJSONArray("sheets")
-        require(sheets.length()==1)
+    private data class Target(val cell:NoteCell,val after:String,val field:AthleteField)
+    private data class Observed(val snapshot:CellSnapshot,val formatted:String)
+    private data class Block(val window:GridReadWindow,val json:JSONObject) {
+        fun cell(row:Int,col:Int):JSONObject = json.optJSONArray("rowData")?.optJSONObject(row-window.firstRow)
+            ?.optJSONArray("values")?.optJSONObject(col-window.firstColumn) ?: JSONObject()
+        fun hidden(key:String,index:Int):Boolean {
+            val offset=if(key=="rowMetadata") window.firstRow else window.firstColumn
+            return json.optJSONArray(key)?.optJSONObject(index-offset)?.let {
+                it.optBoolean("hiddenByUser") || it.optBoolean("hiddenByFilter")
+            }==true
+        }
+    }
+
+    /** All guards and all raw target snapshots come from a single GET per preflight.
+     * Returned GridData must match every requested range, never infer missing ranges. */
+    private fun read(req:TestWriteRequest,windows:List<GridReadWindow>,targets:List<Target>,cached:Grid?):List<Observed>? {
+        val fields="sheets(properties(sheetId,title,sheetType,hidden,gridProperties(rowCount,columnCount)),protectedRanges(range,namedRangeId),merges(startRowIndex,endRowIndex,startColumnIndex,endColumnIndex),data(startRow,startColumn,rowData(values(userEnteredValue,effectiveValue,formattedValue,textFormatRuns,hyperlink,dataValidation,pivotTable,dataSourceTable,dataSourceFormula,effectiveFormat(numberFormat(type),textFormat(link)),userEnteredFormat(textFormat(link)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
+        val prefix="'"+req.tab.name.replace("'","''")+"'!"
+        val started=android.os.SystemClock.elapsedRealtime()
+        val response=try {
+            timing(if(cached==null) "write_readback_cells" else "write_guard_cells",windows.sumOf { (it.lastRow-it.firstRow)*(it.lastColumn-it.firstColumn) })
+            SheetsReader(token,timing).richRanges(req.sheet,windows.map { prefix+it.a1() },fields)
+        } finally {
+            timing(if(cached==null) "write_readback_ms" else "write_guard_ms",(android.os.SystemClock.elapsedRealtime()-started).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+        }
+        val sheets=response.getJSONArray("sheets")
+        if(sheets.length()!=1) return null
         val sheet=sheets.getJSONObject(0)
         val prop=sheet.getJSONObject("properties")
-        require(prop.getInt("sheetId")==req.tab.id && prop.getString("sheetType")=="GRID")
-        fun intersects(r:JSONObject):Boolean {
-            if(r.has("sheetId") && r.getInt("sheetId")!=req.tab.id) return false
-            val expected=noteCell?.merge
-            val rowEnd=expected?.lastRow ?: c.row+1
-            return c.row<r.optInt("endRowIndex",Int.MAX_VALUE) && rowEnd>r.optInt("startRowIndex",0) &&
-                c.column>=r.optInt("startColumnIndex",0) && c.column<r.optInt("endColumnIndex",Int.MAX_VALUE)
-        }
-        val protected=sheet.optJSONArray("protectedRanges")
-        val protectedCell=(0 until (protected?.length() ?: 0)).any { i->
-            val entry=protected!!.getJSONObject(i)
-            val bounds=entry.optJSONObject("range")
-            bounds==null || intersects(bounds)
+        if(prop.getInt("sheetId")!=req.tab.id || prop.getString("title")!=req.tab.name ||
+            prop.getString("sheetType")!="GRID" || prop.optBoolean("hidden")) return null
+        val size=prop.getJSONObject("gridProperties")
+        if(windows.any { it.lastRow>size.getInt("rowCount") || it.lastColumn>size.getInt("columnCount") }) return null
+        val data=sheet.optJSONArray("data") ?: return null
+        if(data.length()!=windows.size) return null
+        val returned=(0 until data.length()).map { data.getJSONObject(it) }
+        val blocks=windows.map { w->
+            val d=returned.singleOrNull { it.optInt("startRow")==w.firstRow && it.optInt("startColumn")==w.firstColumn } ?: return null
+            Block(w,d)
         }
         val merges=sheet.optJSONArray("merges")
-        val overlapping=(0 until (merges?.length() ?: 0)).map { merges!!.getJSONObject(it) }.filter(::intersects)
-        val expectedMerge=noteCell?.merge
-        val mergeSafe=if(expectedMerge==null) overlapping.isEmpty() else overlapping.size==1 && overlapping.single().let { m->
-            m.optInt("startRowIndex",0)==expectedMerge.firstRow && m.optInt("endRowIndex",-1)==expectedMerge.lastRow &&
-                m.optInt("startColumnIndex",0)==expectedMerge.firstColumn && m.optInt("endColumnIndex",-1)==expectedMerge.lastColumn
+        val regions=(0 until (merges?.length() ?: 0)).map { i->
+            val m=merges!!.getJSONObject(i)
+            MergeRegion(m.optInt("startRowIndex"),m.getInt("endRowIndex"),m.optInt("startColumnIndex"),m.getInt("endColumnIndex"))
         }
-        val data=sheet.getJSONArray("data")
-        require(data.length()==1)
-        val d=data.getJSONObject(0)
-        require(d.optInt("startRow")==c.row && d.optInt("startColumn")==c.column)
-        val cell=d.optJSONArray("rowData")?.optJSONObject(0)?.optJSONArray("values")?.optJSONObject(0) ?: JSONObject()
-        fun hidden(key:String)=d.optJSONArray(key)?.optJSONObject(0)?.let { it.optBoolean("hiddenByUser") || it.optBoolean("hiddenByFilter") }==true
-        onFormatted(cell.optString("formattedValue"))
-        val raw=cell.optJSONObject("userEnteredValue")
-        val type=when {
-            raw==null || raw.length()==0 -> "blank"
-            raw.has("formulaValue")->"formula"
-            raw.has("stringValue")->"string"
-            raw.has("numberValue")->"number"
-            raw.has("boolValue")->"bool"
-            else->"unknown"
+        fun date(cell:JSONObject)=cell.optJSONObject("effectiveFormat")?.optJSONObject("numberFormat")?.optString("type") in setOf("DATE","TIME","DATE_TIME")
+        fun confirmed(cell:JSONObject):Boolean {
+            val shown=cell.optString("formattedValue")
+            val effective=cell.optJSONObject("effectiveValue")
+            val displayed=PlanParser.decimal(shown)
+            val numeric=effective?.opt("numberValue")?.toString()?.toBigDecimalOrNull()
+            return (effective?.has("stringValue")==true && effective.optString("stringValue")==shown) ||
+                (displayed!=null && numeric!=null && numeric.compareTo(displayed)==0 && numeric.abs()<=java.math.BigDecimal("10000"))
         }
-        val value=when(type) {
-            "string"->raw!!.getString("stringValue")
-            "number"->raw!!.get("numberValue").toString()
-            "bool"->raw!!.get("boolValue").toString()
-            "formula"->raw!!.getString("formulaValue")
-            else->null
+        if(cached!=null) {
+            val rows=MutableList(cached.rows.size) { mutableListOf<String>() }
+            val hiddenRows=mutableSetOf<Int>();val hiddenCols=mutableSetOf<Int>()
+            val dates=mutableSetOf<Pair<Int,Int>>();val nonDates=mutableSetOf<Pair<Int,Int>>()
+            for(b in blocks) {
+                val w=b.window
+                for(r in w.firstRow until w.lastRow) {
+                    if(b.hidden("rowMetadata",r)) hiddenRows.add(r)
+                    val row=rows[r]
+                    while(row.size<w.lastColumn) row.add("")
+                    for(c in w.firstColumn until w.lastColumn) {
+                        if(b.hidden("columnMetadata",c)) hiddenCols.add(c)
+                        val cell=b.cell(r,c)
+                        row[c]=cell.optString("formattedValue")
+                        if(date(cell)) {
+                            dates.add(r to c)
+                            if(confirmed(cell)) nonDates.add(r to c)
+                        }
+                    }
+                }
+            }
+            if(!WriteGuard.matches(cached,Grid(rows,hiddenRows,hiddenCols,regions,dates,nonDates),windows)) return null
         }
-        val derived=type=="blank" && (cell.optJSONObject("effectiveValue")?.length() ?: 0)>0
-        val special=cell.has("dataValidation") || cell.has("pivotTable") || cell.has("dataSourceTable") || cell.has("dataSourceFormula") ||
-            cell.optJSONObject("effectiveFormat")?.optJSONObject("numberFormat")?.optString("type") in setOf("DATE","TIME","DATE_TIME")
-        return CellSnapshot(CellIdentity(req.sheet,req.tab.id,c.row,c.column,c.fingerprint),value,type,if(noteCell==null) AthleteField.ACTUAL else AthleteField.NOTES,
-            prop.optBoolean("hidden") || hidden("rowMetadata") || hidden("columnMetadata"),
-            type=="formula" || derived,protectedCell,
-            (cell.optJSONArray("textFormatRuns")?.length() ?: 0)>0 || cell.optString("hyperlink").isNotBlank(),
-            mergeSafe && !special && !(type=="blank" && cell.optString("formattedValue").isNotBlank()))
+        return targets.map { t->
+            val n=t.cell
+            val b=blocks.singleOrNull { WriteGuard.contains(listOf(it.window),n.row,n.column) } ?: return null
+            val cell=b.cell(n.row,n.column)
+            val rowEnd=n.merge?.lastRow ?: n.row+1
+            fun intersects(r:JSONObject):Boolean {
+                if(r.has("sheetId") && r.getInt("sheetId")!=req.tab.id) return false
+                return n.row<r.optInt("endRowIndex",Int.MAX_VALUE) && rowEnd>r.optInt("startRowIndex",0) &&
+                    n.column>=r.optInt("startColumnIndex",0) && n.column<r.optInt("endColumnIndex",Int.MAX_VALUE)
+            }
+            val protections=sheet.optJSONArray("protectedRanges")
+            val protectedCell=(0 until (protections?.length() ?: 0)).any { i->
+                val bounds=protections!!.getJSONObject(i).optJSONObject("range")
+                bounds==null || intersects(bounds)
+            }
+            val overlapping=regions.filter { it.firstRow<rowEnd && it.lastRow>n.row && n.column in it.firstColumn until it.lastColumn }
+            val mergeSafe=if(n.merge==null) overlapping.isEmpty() else overlapping==listOf(n.merge)
+            // Covered rows are never write destinations; all physical rows must be visible.
+            val hidden=(n.row until rowEnd).any { r->
+                val block=blocks.singleOrNull { WriteGuard.contains(listOf(it.window),r,n.column) }
+                block==null || block.hidden("rowMetadata",r) || block.hidden("columnMetadata",n.column)
+            }
+            val raw=cell.optJSONObject("userEnteredValue")
+            val type=when {
+                raw==null || raw.length()==0 -> "blank"
+                raw.has("formulaValue")->"formula"
+                raw.has("stringValue")->"string"
+                raw.has("numberValue")->"number"
+                raw.has("boolValue")->"bool"
+                else->"unknown"
+            }
+            val value=when(type) {
+                "string"->raw!!.getString("stringValue")
+                "number"->raw!!.get("numberValue").toString()
+                "bool"->raw!!.get("boolValue").toString()
+                "formula"->raw!!.getString("formulaValue")
+                else->null
+            }
+            val formatted=cell.optString("formattedValue")
+            val derived=type=="blank" && (cell.optJSONObject("effectiveValue")?.length() ?: 0)>0
+            val special=cell.has("dataValidation") || cell.has("pivotTable") || cell.has("dataSourceTable") || cell.has("dataSourceFormula") || date(cell)
+            val rich=(cell.optJSONArray("textFormatRuns")?.length() ?: 0)>0 || cell.optString("hyperlink").isNotBlank() ||
+                listOf("effectiveFormat","userEnteredFormat").any { cell.optJSONObject(it)?.optJSONObject("textFormat")?.optJSONObject("link")!=null }
+            Observed(CellSnapshot(CellIdentity(req.sheet,req.tab.id,n.row,n.column,req.candidate.fingerprint),value,type,t.field,
+                hidden,type=="formula" || derived,protectedCell,rich,mergeSafe && !special && !(type=="blank" && formatted.isNotBlank())),formatted)
+        }
     }
-    private fun verifiedStructure(req:TestWriteRequest):ImportedGrid? {
-        val reader=SheetsReader(token,timing)
-        val tab=reader.tabs(req.sheet).singleOrNull { it.id==req.tab.id && it.name==req.tab.name } ?: return null
-        val data=reader.grid(req.sheet,tab,compact=true)
-        val c=req.candidate
-        val day=GridDiscovery.discover(data.grid).days.singleOrNull { it.headerRow==c.dayRow } ?: return null
-        val week=day.weeks.singleOrNull { it.startColumn==c.weekColumn } ?: return null
-        val plan=PlanParser.day(data.grid,day,week,data.redCells)
-        val matches=plan.fingerprint==c.fingerprint && if(req.note!=null) NoteWritePreview.candidate(plan,req.note.key,req.note.text,req.note.baseline,data.grid)==req.note
-            else SheetWritePreview.candidates(plan,req.actuals,data.grid,req.checked).count { it==c }==1
-        return data.takeIf { matches }
-    }
-    private fun patch(data:ImportedGrid,changes:List<VerifiedCellChange>) {
-        verifiedGrid=VerifiedWritePatch.apply(data.grid,changes)?.let { data.copy(grid=it) }
-    }
-    private fun executeNote(req:TestWriteRequest,note:NoteWriteCandidate):TestWriteResult {
+
+    fun execute(req:TestWriteRequest,cached:ImportedGrid):TestWriteResult {
         var sent=false
+        verifiedGrid=null
         return try {
-            if(verifiedStructure(req)==null) return TestWriteResult.CONFLICT
-            val cells=note.baseline.cells
-            val baseline=cells.map { snapshot(req,it) }
-            if(cells.indices.any { !NoteWritePreview.matchesExpected(baseline[it],cells[it].before) }) return TestWriteResult.CONFLICT
-            val data=verifiedStructure(req) ?: return TestWriteResult.CONFLICT
-            val fresh=cells.map { snapshot(req,it) }
-            if(cells.indices.any { preflight(baseline[it],fresh[it])!=WriteDecision.ALLOW || !NoteWritePreview.matchesExpected(fresh[it],cells[it].before) }) return TestWriteResult.CONFLICT
+            val c=req.candidate
+            val day=GridDiscovery.discover(cached.grid).days.singleOrNull { it.headerRow==c.dayRow } ?: return TestWriteResult.CONFLICT
+            val week=day.weeks.singleOrNull { it.startColumn==c.weekColumn } ?: return TestWriteResult.CONFLICT
+            val plan=PlanParser.day(cached.grid,day,week,cached.redCells)
+            val matches=plan.fingerprint==c.fingerprint && if(req.note!=null)
+                NoteWritePreview.candidate(plan,req.note.key,req.note.text,req.note.baseline,cached.grid)==req.note
+                else SheetWritePreview.candidates(plan,req.actuals,cached.grid,req.checked).count { it==c }==1
+            if(!matches) return TestWriteResult.CONFLICT
+            val windows=WriteGuard.windows(cached.grid,plan) ?: return TestWriteResult.CONFLICT
+            val targets=if(req.note!=null) req.note.baseline.cells.mapIndexed { i,n->Target(n,req.note.values[i],AthleteField.NOTES) }
+                else listOf(Target(NoteCell(c.row,c.column,""),c.value,AthleteField.ACTUAL))
+            if(targets.any { !WriteGuard.contains(windows,it.cell.row,it.cell.column) }) return TestWriteResult.CONFLICT
+            val readback=WriteGuard.readback(targets.map { it.cell }) ?: return TestWriteResult.CONFLICT
+            fun before(t:Target,s:CellSnapshot)=if(t.field==AthleteField.NOTES) NoteWritePreview.matchesExpected(s,t.cell.before)
+                else SheetWritePreview.canFill(s,s)
+            val baseline=read(req,windows,targets,cached.grid) ?: return TestWriteResult.CONFLICT
+            if(targets.indices.any { !before(targets[it],baseline[it].snapshot) }) return TestWriteResult.CONFLICT
+            val fresh=read(req,windows,targets,cached.grid) ?: return TestWriteResult.CONFLICT
+            if(targets.indices.any { i->!before(targets[i],fresh[i].snapshot) ||
+                    preflight(baseline[i].snapshot,fresh[i].snapshot)!=WriteDecision.ALLOW }) return TestWriteResult.CONFLICT
+            val changes=targets.filter { it.after!=it.cell.before }
+            if(changes.isEmpty()) return TestWriteResult.CONFLICT
             val requests=JSONArray()
-            for(i in note.changedIndices()) {
-                val cell=cells[i]
-                val range=JSONObject().put("sheetId",req.tab.id).put("rowIndex",cell.row).put("columnIndex",cell.column)
+            for(t in changes) {
+                val n=t.cell
+                val range=JSONObject().put("sheetId",req.tab.id).put("rowIndex",n.row).put("columnIndex",n.column)
                 val value=JSONObject()
-                if(note.values[i].isNotEmpty()) value.put("userEnteredValue",JSONObject().put("stringValue",note.values[i]))
+                if(t.after.isNotEmpty()) value.put("userEnteredValue",JSONObject().put("stringValue",t.after))
                 val update=JSONObject().put("start",range).put("rows",JSONArray().put(JSONObject().put("values",JSONArray().put(value))))
                     .put("fields","userEnteredValue")
                 requests.put(JSONObject().put("updateCells",update))
             }
-            if(requests.length()==0) return TestWriteResult.CONFLICT
             sent=true
             request(base(req)+":batchUpdate",JSONObject().put("requests",requests))
-            var formatMatches=true
-            val after=cells.mapIndexed { i,cell->snapshot(req,cell) { if(it!=note.values[i]) formatMatches=false } }
-            if(cells.indices.all { NoteWritePreview.matchesExpected(after[it],note.values[it]) }) {
-                if(formatMatches) patch(data,note.changedIndices().map { i->VerifiedCellChange(cells[i].row,cells[i].column,cells[i].before,note.values[i]) })
-                TestWriteResult.VERIFIED
-            } else TestWriteResult.UNCONFIRMED
-        } catch(_:Exception) { if(sent) TestWriteResult.UNCONFIRMED else TestWriteResult.FAILED }
-    }
-    fun execute(req:TestWriteRequest):TestWriteResult {
-        req.note?.let { return executeNote(req,it) }
-        var sent=false
-        return try {
-            // Compare cached mapping to fresh visible layout; read raw cell twice, then write once.
-            if(verifiedStructure(req)==null) return TestWriteResult.CONFLICT
-            val baseline=snapshot(req)
-            if(!SheetWritePreview.canFill(baseline,baseline)) return TestWriteResult.CONFLICT
-            val data=verifiedStructure(req) ?: return TestWriteResult.CONFLICT
-            val fresh=snapshot(req)
-            if(!SheetWritePreview.canFill(baseline,fresh)) return TestWriteResult.CONFLICT
-            val c=req.candidate
-            val range=JSONObject().put("sheetId",req.tab.id).put("rowIndex",c.row).put("columnIndex",c.column)
-            val value=JSONObject().put("userEnteredValue",JSONObject().put("stringValue",c.value))
-            val update=JSONObject().put("start",range).put("rows",JSONArray().put(JSONObject().put("values",JSONArray().put(value))))
-                .put("fields","userEnteredValue")
-            val body=JSONObject().put("requests",JSONArray().put(JSONObject().put("updateCells",update)))
-            // UpdateCells addresses sheet ID, not a potentially renamed tab. Only userEnteredValue is touched.
-            sent=true
-            request(base(req)+":batchUpdate",body)
-            var formatted=""
-            val after=snapshot(req) { formatted=it }
-            if(after.rawType=="string" && after.rawValue==c.value) {
-                if(formatted==c.value && preflight(after,after)==WriteDecision.ALLOW)
-                    patch(data,listOf(VerifiedCellChange(c.row,c.column,"",formatted)))
-                TestWriteResult.VERIFIED
-            } else TestWriteResult.UNCONFIRMED
+            // One GET of the affected destination column only, never a full-sheet reimport.
+            val after=read(req,listOf(readback),targets,null) ?: return TestWriteResult.UNCONFIRMED
+            val ok=targets.indices.all { i->
+                val t=targets[i];val s=after[i].snapshot
+                if(t.field==AthleteField.NOTES) NoteWritePreview.matchesExpected(s,t.after)
+                else s.rawType=="string" && s.rawValue==t.after && preflight(s,s)==WriteDecision.ALLOW
+            }
+            if(!ok) return TestWriteResult.UNCONFIRMED
+            if(targets.indices.all { after[it].formatted==targets[it].after }) {
+                verifiedGrid=VerifiedWritePatch.apply(cached.grid,changes.map { t->VerifiedCellChange(t.cell.row,t.cell.column,t.cell.before,t.after) })
+                    ?.let { cached.copy(grid=it) }
+            }
+            TestWriteResult.VERIFIED
         } catch(_:Exception) { if(sent) TestWriteResult.UNCONFIRMED else TestWriteResult.FAILED }
     }
 }

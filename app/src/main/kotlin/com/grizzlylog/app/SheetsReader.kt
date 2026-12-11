@@ -65,6 +65,10 @@ class SheetsReader(private val token: String,private val timing:(String,Int)->Un
             return conn.inputStream.bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
         } finally { conn.disconnect() }
     }
+    /** Read disjoint rich ranges in one quota-governed request. No mutation. */
+    internal fun richRanges(id:String,ranges:List<String>,fields:String):JSONObject =
+        get(id,mapOf("fields" to fields),ranges=ranges)
+
     fun tabs(id: String): List<SheetTab> {
         val sheets=get(id,mapOf("fields" to "sheets(properties(sheetId,title,sheetType,hidden))")).getJSONArray("sheets")
         return (0 until sheets.length()).mapNotNull { i ->
