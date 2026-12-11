@@ -29,7 +29,8 @@ data class ImportedMeasurement(
     val completionMarker:Boolean get()=(!repsDate && CompletionMarkers.isMarker(repsText)) || (!weightDate && CompletionMarkers.isMarker(weightText)) || (!rpeDate && CompletionMarkers.isMarker(rpeText)) || (!repsDate && !weightDate && !rpeDate && CompletionMarkers.isMarker(raw))
     val fractional:Boolean get()=reps?.stripTrailingZeros()?.scale()?.let { it>0 }==true
     val recognizedNotation:Boolean get()=completionMarker || hasKnownValues || listOf(repsText,weightText,rpeText).any { it.contains('?') } || raw.trim()=="?"
-    val isStrict:Boolean get()=editableActual!=null && annotation.isBlank() && rpeSides==null && (rpe!=null || rpeText=="?")
+    val isStrict:Boolean get()=actual!=null && annotation.isBlank() && rpeSides==null && (rpe!=null || rpeText=="?")
+    val isEditableStrict:Boolean get()=editableActual!=null && annotation.isBlank() && rpeSides==null && (rpe!=null || rpeText=="?")
     fun display():String {
         if(completionMarker && !hasKnownValues) return "✓"
         if(durationLoad) return weightText.ifBlank { "?" }+" kg"+(if(rpeText.isNotBlank()) " @ "+rpeText else "")

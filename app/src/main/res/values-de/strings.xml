@@ -431,4 +431,5 @@
     <string name="bodyweight">Bodyweight (BW)</string>
     <string name="half_rep">Halbe Wiederholung umschalten</string>
     <string name="rough_rep">Unsaubere Wiederholung (~) umschalten</string>
+    <string name="rep_swipe_hint">← ½ Wdh. · ~ →</string>
 </resources>

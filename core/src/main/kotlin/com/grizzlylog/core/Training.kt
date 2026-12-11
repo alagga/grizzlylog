@@ -40,7 +40,7 @@ object EntryCodec {
         val m = full.matchEntire(raw.trim()) ?: return null
         val explicit=m.groupValues[1]
         if(layout==Layout.GROUPED && explicit.isEmpty()) return null
-        val parsed=if(explicit.isEmpty()) prescribedReps?.let { RepNotation(it) } else RepNotation.parse(explicit)
+        val parsed=if(explicit.isEmpty()) prescribedReps?.takeIf { it in 0..1000 }?.let { RepNotation(it) } else RepNotation.parse(explicit)
         val reps=parsed ?: return null
         return runCatching { Actual(reps.whole,decimal(m.groupValues[2]),m.groupValues[3].takeUnless { it=="?" }?.let(::decimal),reps.half,reps.rough) }.getOrNull()
     }

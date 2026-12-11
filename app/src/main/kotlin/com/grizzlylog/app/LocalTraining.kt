@@ -234,6 +234,13 @@ class LocalTraining(context:Context) {
         updated
     }
     /** UI-only disposition: preserve actuals, timing, timestamps and sent receipts. */
+    fun attachVideo(id:String,key:String,uri:String):Boolean=synchronized(lock) {
+        val raw=prefs.getString(id,null) ?: return@synchronized false
+        val current=decode(id,raw)
+        if(key !in current.sets && current.feedbackSlots.orEmpty().none { it.key==key }) return@synchronized false
+        save(current.withVideo(key,uri))
+        true
+    }
     fun setFeedbackArchived(id:String,archived:Boolean):Boolean = synchronized(lock) {
         val raw=prefs.getString(id,null) ?: return@synchronized false
         val current=decode(id,raw)

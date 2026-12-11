@@ -62,3 +62,5 @@ Build 44 refinement: reconnect during foreground triggers pending sync via valid
 Build 45 feedback topic (DE/EN) covers root folder filters, dedicated day detail, training-first entry, actual messages and required repair only, manual send confirmation, left archive/right restore and Undo, no mutation or sent claim. Same Help available in detail via shared overflow; picker/repair dialogs explain their scope. No new tour.
 
 Build 45 refinement: DE/EN settings root category navigation and Training/General child Help; feedback Help explains optimistic auto-mark on chooser opening, no delivery verification, tap check to undo, missing-video warning and archive unchanged. No new tours.
+
+Build 46 localized Training help covers direct red/green camera, original-file URI and storage, tap/long hold set number, optional link/remove/film substitution, BW maps to zero additional kg, swipe left half/right rough and repeat to undo, menu fallback. Feedback help existing archive/receipt rules remain. Device test and help-route acceptance pending.

@@ -241,12 +241,14 @@ class MainActivity : ComponentActivity() {
         var job:AutoJob?=null
         for((s,p) in matched) {
             val state=syncLedger.state(sid,tab.id,s)
-            if(state.blocked || state.inFlight) { conflicts=true;continue }
+            if(state.blocked || state.inFlight) { conflicts=true;diagnostics.event("auto_sync_plan_journal");continue }
             val actuals=p.exercises.flatMap { e->e.sets.mapNotNull { set->
                 val k=WorkoutChecklist.key(e,set)
                 s.sets[k]?.takeIf { k !in s.reopenedKeys && it.name==e.name && it.number==set.index && it.total==e.sets.size }?.let { k to it.actual }
             } }.toMap()
-            if(s.personalNotes.values.any { it.writeBaseline==null && it.text.isNotBlank() }) conflicts=true
+            if(s.personalNotes.values.any { it.writeBaseline==null && it.text.isNotBlank() }) {
+                conflicts=true;diagnostics.event("auto_sync_plan_note_baseline")
+            }
             val notes=s.personalNotes.mapNotNull { (k,n)->n.writeBaseline?.let { k to (n.text to it) } }.toMap()
             val batch=AutoWritePlan.build(p,data.grid,actuals,s.checkedItems-s.sets.keys,s.reopenedKeys,notes,state.owned)
             if(batch.conflicts>0) {
@@ -522,14 +524,18 @@ class MainActivity : ComponentActivity() {
     private val pickVideo=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val target=videoTarget;videoTarget=null
         if(uri!=null && target!=null) {
-            val session=sessions.firstOrNull { it.id==target.first }
-            if(session!=null && (target.second in session.sets || session.feedbackSlots.orEmpty().any { it.key==target.second })) {
-                try {
-                    contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    diagnostics.event("video_selected")
-                    saveSession(session.withVideo(target.second,uri.toString()))
-                } catch(_:Exception) { diagnostics.event("video_permission_failed");toast(R.string.video_error) }
-            }
+            try {
+                contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                saving=true
+                sessionExecutor.execute {
+                    val result=runCatching { check(local.attachVideo(target.first,target.second,uri.toString()));local.all() }
+                    runOnUiThread { if(!isDestroyed) {
+                        saving=false
+                        result.onSuccess { publishSessions(it,schedule=false);diagnostics.event("video_selected") }
+                            .onFailure { diagnostics.event("video_reference_save_failed");toast(R.string.local_save_error) }
+                    } }
+                }
+            } catch(_:Exception) { saving=false;diagnostics.event("video_permission_failed");toast(R.string.video_error) }
         }
     }
     private val exportBackup=registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -933,8 +939,15 @@ class MainActivity : ComponentActivity() {
         sheetId?.let { getPreferences(MODE_PRIVATE).edit().remove(preferenceKey(it,"unread")).apply() }
         newBlocks=emptySet()
     }
+    override fun onSaveInstanceState(outState:Bundle) {
+        videoTarget?.let { outState.putString("video_session",it.first);outState.putString("video_key",it.second) }
+        super.onSaveInstanceState(outState)
+    }
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
+        val videoSession=savedInstanceState?.getString("video_session")
+        val videoKey=savedInstanceState?.getString("video_key")
+        if(videoSession!=null && videoKey!=null) videoTarget=videoSession to videoKey
         diagnostics.event("app_start")
         receiveWorkoutIntent(intent)
         local.observe(sessionObserver)

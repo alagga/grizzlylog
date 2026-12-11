@@ -431,4 +431,5 @@
     <string name="bodyweight">Bodyweight (BW)</string>
     <string name="half_rep">Toggle half repetition</string>
     <string name="rough_rep">Toggle imperfect repetition (~)</string>
+    <string name="rep_swipe_hint">← ½ rep · ~ →</string>
 </resources>

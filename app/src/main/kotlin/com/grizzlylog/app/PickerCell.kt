@@ -76,13 +76,14 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
     }
     LaunchedEffect(enabled) { if(!enabled) open=false }
     if(open && enabled) {
-        val options=remember(choices,value) {
-            val current=PlanParser.decimal(value)
+        val numericValue=if(repGestures) RepNotation.parse(value)?.whole?.toString().orEmpty() else value
+        val options=remember(choices,numericValue,repGestures) {
+            val current=PlanParser.decimal(numericValue)
             if(current!=null && choices.none { PlanParser.decimal(it)?.compareTo(current)==0 })
-                (choices+value).sortedBy { PlanParser.decimal(it) }
+                (choices+numericValue).sortedBy { PlanParser.decimal(it) }
             else choices
         }
-        val index=TrainingInputs.pickerStartIndex(options,target,value)
+        val index=TrainingInputs.pickerStartIndex(options,target,numericValue)
         val state=rememberLazyListState((index-2).coerceIn(0,(options.size-5).coerceAtLeast(0)))
         Dialog(onDismissRequest={open=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
             Surface(modifier=Modifier.padding(horizontal=16.dp).widthIn(max=224.dp).fillMaxWidth(),
@@ -91,14 +92,24 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
                     Text(stringResource(R.string.picker_select,label),style=MaterialTheme.typography.titleMedium,
                         modifier=Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=4.dp),textAlign=TextAlign.Center)
                     FieldTarget(target)
+                    if(repGestures) Text(stringResource(R.string.rep_swipe_hint),style=MaterialTheme.typography.labelSmall,
+                        textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth(),color=colors.onSurfaceVariant)
                 if(allowBlank) TextButton(onClick={onChange("");open=false},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
                     contentPadding=PaddingValues(horizontal=8.dp,vertical=4.dp),colors=ButtonDefaults.textButtonColors(contentColor=colors.onSurfaceVariant)) {
                     Text(stringResource(R.string.picker_clear),style=MaterialTheme.typography.bodyMedium)
                 }
                 LazyColumn(state=state,modifier=Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                     items(options,key={it}) { choice->
-                        val selected=PlanParser.decimal(choice)?.let { n->PlanParser.decimal(value)?.compareTo(n)==0 }==true
-                        Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+                        val selected=PlanParser.decimal(choice)?.let { n->PlanParser.decimal(numericValue)?.compareTo(n)==0 }==true
+                        val swipeChoice=if(repGestures) Modifier.pointerInput(choice,threshold) {
+                            var dx=0f
+                            detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={
+                                if(kotlin.math.abs(dx)>=threshold) RepNotation.parse(choice)?.let {
+                                    change(it.swipe(dx<0f).text);open=false
+                                }
+                            }) { pointer,amount->pointer.consume();dx+=amount }
+                        } else Modifier
+                        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).then(swipeChoice)
                             .background(if(selected) colors.onSurface.copy(alpha=.07f) else Color.Transparent,RoundedCornerShape(8.dp))
                             .selectable(selected=selected,role=Role.RadioButton,onClick={onChange(choice);open=false})
                             .padding(horizontal=10.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {

@@ -145,7 +145,7 @@ object PlanParser {
                 val reps=g.cell(row,c+1);val raw=g.cell(row,c+2)
                 val date=g.ambiguousDate(row,c+1)
                 val measured=if(g.ambiguousDate(row,c+2)) null else ImportMeasurements.grouped(raw,reps,count)
-                val strict=measured!=null && measured.all { it?.isStrict==true || it?.completionMarker==true }
+                val strict=measured!=null && measured.all { it?.isEditableStrict==true || it?.completionMarker==true }
                 val legacyReps=decimal(raw)!=null && abbreviated.containsMatchIn(reps.substringBefore(' '))
                 val sets=(1..count).map { i ->
                     PlanSet(i,row,if(legacyReps) "" else reps,g.cell(row,c+3),g.cell(row,c+4),"",

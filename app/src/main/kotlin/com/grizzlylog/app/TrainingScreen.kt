@@ -72,7 +72,7 @@ private fun NumericCell(value:String,onChange:(String)->Unit,label:String,target
                     }
                     FieldTarget(target)
                     if(bodyweight && enabled && value.isBlank()) Text("BW",style=MaterialTheme.typography.labelSmall,color=colors.primary,
-                        modifier=Modifier.clickable { onChange("BW") }.padding(horizontal=8.dp,vertical=4.dp).semantics { contentDescription="Bodyweight" })
+                        modifier=Modifier.clickable { onChange("BW") }.padding(horizontal=8.dp,vertical=4.dp).semantics { contentDescription=label+" BW" })
                 }
             })
     }
@@ -109,7 +109,8 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     val video=session.videoFor(k)
     val effective=session.effectiveFeedbackSlots.orEmpty().firstOrNull { it.key==k }
     val required=effective?.film ?: s.film
-    val videoAction=required || video!=null
+    val groupHasVideo=e.layout==Layout.GROUPED && e.sets.any { session.videoFor(setKey(e,it))!=null }
+    val videoAction=(required && !groupHasVideo) || video!=null
     var setMenu by rememberSaveable(session.id,k) { mutableStateOf(false) }
     val group=e.row.toString()
     val originals=session.feedbackSlots.orEmpty().filter { it.group==group && it.film && !it.grouped }
@@ -156,7 +157,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(compact) 4.dp else 7.dp)) {
         if(compact) Box(Modifier.width(48.dp)) {
             Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.fillMaxWidth()) {
-                Box(Modifier.fillMaxWidth().heightIn(min=32.dp)
+                Box(Modifier.fillMaxWidth().heightIn(min=if(videoAction) 24.dp else 48.dp)
                     .combinedClickable(onClickLabel=menuLabel,onLongClickLabel=menuLabel,onClick={setMenu=true},onLongClick={setMenu=true})
                     .semantics { contentDescription=setLabel },contentAlignment=Alignment.Center) {
                     Text(s.index.toString(),style=MaterialTheme.typography.labelLarge)

@@ -54,3 +54,5 @@ Build 44 GL-016: user explicitly requests automatic test-copy sync before finish
 GL-016 Build 44 refinement removes periodic 30s write eligibility checks in favor of validated network events and pending-only retries. GL-017 makes efficiency binding for all features and GL-009 audit, including remaining external coach-plan polling. No P1 scope deviation. User plans flight-mode workout next week after normal training tests.
 
 Build 45 GL-018 user-requested P0 feedback usability refinement during P1 full-workout acceptance. Separate day detail, focused queue and reversible archive. Continue normal training/feedback then flight-mode and roundtrip comparison; no priority deviation.
+
+Build 46 GL-019 P0/P1 acceptance fixes from first complete training: explicit date-target-independent writes, video/link and feedback improvements, BW and rep flags. Continue full workout and flight-mode comparison. GL-020 Garmin bodyweight import deferred P2; Health Connect first with optional official API evaluation. No priority deviation.
