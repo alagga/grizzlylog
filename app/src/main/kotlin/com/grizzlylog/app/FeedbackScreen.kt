@@ -29,7 +29,7 @@ fun LocalSession.captionFor(set:LocalSet):String {
     return part?.text ?: FeedbackWorkflow.caption(set.asEntry(),exerciseNotes[set.name].orEmpty())
 }
 private fun LocalSession.editableSlots():List<FeedbackSlot> {
-    val source=feedbackSlots.orEmpty()
+    val source=effectiveFeedbackSlots.orEmpty()
     val keys=source.map { it.key }.toSet()
     return (source+sets.values.filter { it.key !in keys }.map { s->
         FeedbackSlot(s.key,s.name,s.number,s.total,s.key.substringBefore(':'),false,false,s.actual)
@@ -134,11 +134,15 @@ private fun FeedbackSwipeCard(enabled:Boolean,archived:Boolean,onSwipe:()->Unit,
         if((!archived && v==SwipeToDismissBoxValue.EndToStart) || (archived && v==SwipeToDismissBoxValue.StartToEnd)) action()
         v==SwipeToDismissBoxValue.Settled
     })
-    SwipeToDismissBox(state=state,enableDismissFromStartToEnd=archived,enableDismissFromEndToStart=!archived,
+    SwipeToDismissBox(state=state,modifier=Modifier.clip(RoundedCornerShape(12.dp)),
+        enableDismissFromStartToEnd=archived,enableDismissFromEndToStart=!archived,
         backgroundContent={
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)
                 .padding(horizontal=20.dp),contentAlignment=if(archived) Alignment.CenterStart else Alignment.CenterEnd) {
-                Text(stringResource(if(archived) R.string.feedback_restore else R.string.feedback_archive_action),style=MaterialTheme.typography.labelLarge)
+                if(state.dismissDirection!=SwipeToDismissBoxValue.Settled && state.progress>.15f)
+                    Icon(painterResource(if(archived) R.drawable.ic_back else R.drawable.ic_review_archive),
+                        stringResource(if(archived) R.string.feedback_restore else R.string.feedback_archive_action),
+                        tint=MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }) { content() }
 }
@@ -288,7 +292,7 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
         if(slot!=null) {
             val old=session.sets[slot.key]
             val initial=old?.actual ?: slot.actual
-            var reps by rememberSaveable(session.id,slot.key) { mutableStateOf(initial?.reps?.toString().orEmpty()) }
+            var reps by rememberSaveable(session.id,slot.key) { mutableStateOf(initial?.repsText.orEmpty()) }
             var kg by rememberSaveable(session.id,slot.key) { mutableStateOf(initial?.kg?.stripTrailingZeros()?.toPlainString()?.replace('.',',').orEmpty()) }
             var rpe by rememberSaveable(session.id,slot.key) { mutableStateOf(initial?.rpe?.stripTrailingZeros()?.toPlainString()?.replace('.',',').orEmpty()) }
             val note=old?.note.orEmpty()
@@ -303,7 +307,7 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
                     }
                     if(note.isNotBlank()) Text(note,style=MaterialTheme.typography.bodyMedium)
                 }},confirmButton={TextButton(enabled=value!=null&&!saving,onClick={
-                    val v=LocalSet(slot.key,slot.exercise,slot.index,slot.total,requireNotNull(value),note,old?.video,false)
+                    val v=LocalSet(slot.key,slot.exercise,slot.index,slot.total,requireNotNull(value),note,session.videoFor(slot.key),false)
                     onSave(session.confirmSet(v.key,v,slot.exercise)) { if(it) { setEditor=null;if(pickAfterRepair) { pickAfterRepair=false;onVideo(session,v) } } }
                 }){Text(stringResource(R.string.save_local))}},
                 dismissButton={TextButton(onClick={setEditor=null;pickAfterRepair=false}){Text(stringResource(android.R.string.cancel))}})

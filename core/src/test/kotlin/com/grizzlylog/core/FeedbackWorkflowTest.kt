@@ -24,6 +24,15 @@ class FeedbackWorkflowTest {
         assertTrue(q.parts.first { it.id=="set:"+slot.key }.missing)
         assertFalse(q.complete(q.parts.associate { it.id to it.signature }))
     }
+    @Test fun explicitFilmMoveUsesActualReplacementNumber() {
+        val a=slot.copy(exercise="Bench\nWK Stil")
+        val b=a.copy(key="18:2",index=2,film=false)
+        val moved=FeedbackWorkflow.effectiveSlots(listOf(a,b),mapOf(a.key to b.key))
+        assertFalse(moved.first().film);assertTrue(moved.last().film)
+        val q=FeedbackWorkflow.queue("Montag",1,moved,listOf(entry.copy(key=b.key,exercise=b.exercise,index=2,note="")),emptyMap(),"",exerciseFeedback=true)
+        assertEquals("Bench Satz 2/2 5x150@8",q.parts.last().text)
+        assertFalse(q.parts.last().missingVideo)
+    }
     @Test fun orderCaptionAndReceipts() {
         val q=FeedbackWorkflow.queue("Montag",1,listOf(slot),listOf(entry),mapOf("Squat" to "Exercise note"),"Day note")
         assertEquals(listOf("heading","set:18:1","day"),q.parts.map { it.id })

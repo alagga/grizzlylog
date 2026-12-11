@@ -145,7 +145,7 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                             val reopened=key in item.session?.reopenedKeys.orEmpty()
                             val actual=if(reopened) null else item.session?.sets?.get(key)?.actual ?: s.actual
                             val measured=if(reopened) "" else actual?.let { a->
-                                "${a.reps} × ${a.kg.stripTrailingZeros().toPlainString()} kg @ ${a.rpe?.stripTrailingZeros()?.toPlainString() ?: "—"}"
+                                "${a.repsText} × ${a.kg.stripTrailingZeros().toPlainString()} kg @ ${a.rpe?.stripTrailingZeros()?.toPlainString() ?: "—"}"
                             } ?: s.measurement?.display() ?: if(item.session?.checked(key)==true) CompletionMarkers.CHECK else ""
                             if(measured.isNotBlank()) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Spacer(Modifier.weight(1f))

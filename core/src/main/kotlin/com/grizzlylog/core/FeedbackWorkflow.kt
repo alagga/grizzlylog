@@ -13,6 +13,18 @@ data class FeedbackQueue(val parts:List<FeedbackPart>,val known:Boolean) {
     fun complete(receipts:Map<String,String>)=known && parts.all { sent(it,receipts) }
 }
 object FeedbackWorkflow {
+    /** Local explicit substitutions, never change the coach's source film flags.
+     * Each original individual requirement maps to one unused slot of the same exercise. */
+    fun effectiveSlots(slots:List<FeedbackSlot>,moves:Map<String,String>):List<FeedbackSlot> {
+        val byKey=slots.associateBy { it.key }
+        val safe=moves.filter { (from,to)->
+            val a=byKey[from];val b=byKey[to]
+            a!=null && b!=null && a.film && !a.grouped && !b.film && !b.grouped &&
+                a.group==b.group && a.exercise==b.exercise && moves.values.count { it==to }==1
+        }
+        val targets=safe.values.toSet()
+        return slots.map { if(it.key in safe) it.copy(film=false) else if(it.key in targets) it.copy(film=true) else it }
+    }
     fun slots(plan:PlannedDay)=plan.exercises.filter { !it.warmup }.flatMap { e->
         e.sets.map { s->FeedbackSlot(e.row.toString()+":"+s.index,e.name,s.index,e.sets.size,e.row.toString(),
             s.film,e.layout==Layout.GROUPED,s.actual) }
@@ -55,7 +67,7 @@ object FeedbackWorkflow {
                 }
             }
             for(g in groups) if(chosen[g]==null) body.add(FeedbackPart("group:"+g,name,missing=true))
-            if(exNote.isNotBlank() && attach==null) body.add(FeedbackPart("exercise:"+PlanParser.digest(name),name+": "+exNote.trim()))
+            if(exNote.isNotBlank() && attach==null) body.add(FeedbackPart("exercise:"+PlanParser.digest(name),ExerciseNames.feedbackName(name)+": "+exNote.trim()))
         }
         if(general.isNotBlank()) body.add(FeedbackPart("day",general.trim()))
         if(body.isEmpty()) return FeedbackQueue(emptyList(),slots!=null)
@@ -94,7 +106,7 @@ object FeedbackWorkflow {
                 }
             }
             for(g in groupKeys) if(chosen[g]==null) body.add(FeedbackPart("group:"+g,name,missing=true))
-            if(exNote.isNotBlank() && attach==null) body.add(FeedbackPart("exercise:"+PlanParser.digest(name),name+": "+exNote.trim()))
+            if(exNote.isNotBlank() && attach==null) body.add(FeedbackPart("exercise:"+PlanParser.digest(name),ExerciseNames.feedbackName(name)+": "+exNote.trim()))
         }
         if(general.isNotBlank()) body.add(FeedbackPart("day",general.trim()))
         if(body.isEmpty()) return FeedbackQueue(emptyList(),slots!=null)

@@ -21,6 +21,18 @@ class AutoWritePlanTest {
         val m=ImportMeasurements.grouped(out.changes.last().after,"10",3)!!
         assertEquals(a,m[0]?.actual);assertNull(m[1]);assertNull(m[2])
     }
+    @Test fun explicitActualsWithDateFormattedRepRange() {
+        val (g0,_)=fixture()
+        val g=g0.copy(rows=g0.rows.mapIndexed { i,r->if(i==3) r.toMutableList().apply { set(4,"8-12") } else r },dateCells=setOf(3 to 4))
+        val d=GridDiscovery.discover(g).days.single()
+        val p=PlanParser.day(g,d,d.weeks.single())
+        assertTrue(p.exercises.last().sets.first().ambiguousReps)
+        val b=Actual(8,BigDecimal.ZERO,BigDecimal("10"),half=true,rough=true)
+        val result=AutoWritePlan.build(p,g,mapOf("3:1" to b),emptySet(),emptySet(),emptyMap(),emptyMap())
+        assertEquals(0,result.conflicts)
+        assertEquals("8,5~x0@10 – –",result.changes.single().after)
+        assertEquals(b,ImportMeasurements.grouped(result.changes.single().after,"8-12",3)!!.first()!!.editableActual)
+    }
     @Test fun ownershipAndReopen() {
         val old="10x50@8 – –";val (g,p)=fixture(old)
         val updated=a.copy(kg=BigDecimal("55"))
