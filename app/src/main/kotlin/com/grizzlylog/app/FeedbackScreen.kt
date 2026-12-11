@@ -8,6 +8,7 @@ import androidx.compose.ui.draw.clip
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,10 +28,13 @@ fun LocalSession.captionFor(set:LocalSet):String {
     val part=queue().parts.firstOrNull { it.id=="set:"+set.key && !it.missing }
     return part?.text ?: FeedbackWorkflow.caption(set.asEntry(),exerciseNotes[set.name].orEmpty())
 }
-private fun LocalSession.editableSlots():List<FeedbackSlot> =
-    (feedbackSlots.orEmpty()+sets.values.filter { s->feedbackSlots.orEmpty().none { it.key==s.key } }.map { s->
+private fun LocalSession.editableSlots():List<FeedbackSlot> {
+    val source=feedbackSlots.orEmpty()
+    val keys=source.map { it.key }.toSet()
+    return (source+sets.values.filter { it.key !in keys }.map { s->
         FeedbackSlot(s.key,s.name,s.number,s.total,s.key.substringBefore(':'),false,false,s.actual)
     }).distinctBy { it.key }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -204,9 +208,8 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
         } else item(key="messages-title") {
             Text(stringResource(R.string.feedback_send_title),style=MaterialTheme.typography.titleMedium)
         }
-        items(q.parts,key={"message:"+it.id}) { part->
+        itemsIndexed(q.parts,key={_,part->"message:"+part.id}) { index,part->
             val done=q.sent(part,w.receipts)
-            val index=q.parts.indexOf(part)
             val name=exerciseByPart[part.id]
             val repairSlots=remember(part,slots) { FeedbackPresentation.repairSlots(part,slots) }
             Card(Modifier.fillMaxWidth()) {
@@ -269,15 +272,15 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
                 }
             }
         }},confirmButton={TextButton(onClick={choosePart=null}) { Text(stringResource(android.R.string.cancel)) }})
-    if(session!=null && queue!=null) {
-        val slot=session.editableSlots().firstOrNull { it.key==setEditor }
+    run {
+        val slot=slots.firstOrNull { it.key==setEditor }
         if(slot!=null) {
             val old=session.sets[slot.key]
             val initial=old?.actual ?: slot.actual
             var reps by rememberSaveable(session.id,slot.key) { mutableStateOf(initial?.reps?.toString().orEmpty()) }
             var kg by rememberSaveable(session.id,slot.key) { mutableStateOf(initial?.kg?.stripTrailingZeros()?.toPlainString()?.replace('.',',').orEmpty()) }
             var rpe by rememberSaveable(session.id,slot.key) { mutableStateOf(initial?.rpe?.stripTrailingZeros()?.toPlainString()?.replace('.',',').orEmpty()) }
-            var note by rememberSaveable(session.id,slot.key) { mutableStateOf(old?.note.orEmpty()) }
+            val note=old?.note.orEmpty()
             val value=TrainingInputs.actual(reps,kg,rpe)
             AlertDialog(onDismissRequest={setEditor=null;pickAfterRepair=false},title={Text(slot.exercise+" · "+slot.index)},
                 text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -302,7 +305,9 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
             fun close() { exerciseEditor=null;dayEditor=false;reviewBeforeShare=false }
             fun persist(status:String?) {
                 val updated=if(name==null) session.copy(notes=note) else session.copy(exerciseNotes=session.exerciseNotes+(name to note),
-                    feedbackReviews=if(status==null) session.feedbackReviews-name else session.feedbackReviews+(name to status))
+                    feedbackReviews=if(status!=null) session.feedbackReviews+(name to status)
+                        else if(note.isNotBlank() && session.feedbackReviews[name]=="confirmed") session.feedbackReviews
+                        else session.feedbackReviews-name)
                 onSave(updated) { if(it) close() }
             }
             AlertDialog(onDismissRequest={close()},title={Text(name ?: stringResource(R.string.day_feedback))},
