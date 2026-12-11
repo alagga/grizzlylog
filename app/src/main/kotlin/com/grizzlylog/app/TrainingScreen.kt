@@ -3,6 +3,8 @@ package com.grizzlylog.app
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.alpha
@@ -46,11 +48,16 @@ private fun setKey(e:PlanExercise,s:PlanSet)=e.row.toString()+":"+s.index
 private fun PlanExercise.sheetNotes()=listOf(noteText()).filter { it.isNotBlank() }
 
 @Composable
-private fun NumericCell(value:String,onChange:(String)->Unit,label:String,target:String,integer:Boolean,enabled:Boolean,modifier:Modifier=Modifier,compact:Boolean=false) {
+private fun NumericCell(value:String,onChange:(String)->Unit,label:String,target:String,integer:Boolean,enabled:Boolean,modifier:Modifier=Modifier,compact:Boolean=false,bodyweight:Boolean=false) {
     val colors=MaterialTheme.colorScheme
     Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
         if(!compact) Text(label,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
-        BasicTextField(value=value,onValueChange={ v ->
+        if(value=="BW") OutlinedCard(onClick={onChange("")},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                Text("BW",style=MaterialTheme.typography.titleMedium)
+                FieldTarget(target)
+            }
+        } else BasicTextField(value=value,onValueChange={ v ->
             if(v.length<=12 && v.all { it.isDigit() || (!integer && (it==',' || it=='.')) }) onChange(v)
         },enabled=enabled,singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=if(integer) KeyboardType.Number else KeyboardType.Decimal),
             textStyle=MaterialTheme.typography.titleMedium.copy(color=if(enabled) colors.onSurface else colors.onSurfaceVariant.copy(alpha=.65f),textAlign=TextAlign.Center),
@@ -64,24 +71,29 @@ private fun NumericCell(value:String,onChange:(String)->Unit,label:String,target
                         inner()
                     }
                     FieldTarget(target)
+                    if(bodyweight && enabled && value.isBlank()) Text("BW",style=MaterialTheme.typography.labelSmall,color=colors.primary,
+                        modifier=Modifier.clickable { onChange("BW") }.padding(horizontal=8.dp,vertical=4.dp).semantics { contentDescription="Bodyweight" })
                 }
             })
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSession,saving:Boolean,
                       onSave:(LocalSession,(Boolean)->Unit)->Unit,onRest:()->Unit,
-                      onVideo:(LocalSession,LocalSet)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
+                      onVideo:(LocalSession,String)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
                       onEvent:(String)->Unit,priorActual:Actual?=null,priorSuppressed:Boolean=false,compact:Boolean=false) {
     val k=setKey(e,s)
     val local=session.sets[k]
     val initial=local?.actual ?: s.actual
     val suggested=plan.suggestedWeight(e,s)
     val sourceMarker=s.measurement?.takeIf { it.completionMarker }
-    val initialReps=if(sourceMarker!=null && local==null) decimalText(sourceMarker.reps) else initial?.reps?.toString() ?: s.target.reps?.toString().orEmpty()
+    val initialReps=if(sourceMarker!=null && local==null) decimalText(sourceMarker.reps) else initial?.repsText ?: s.target.reps?.toString().orEmpty()
     val shared=WorkoutChecklist.suggestedSharedWeight(e,s)
-    val initialKg=if(sourceMarker!=null && local==null) decimalText(sourceMarker.kg) else decimalText(initial?.kg ?: s.target.kg ?: suggested).ifBlank { shared.orEmpty() }
+    val bodyweight=ExerciseNames.bodyweightExercise(e.name)
+    val weightText=if(sourceMarker!=null && local==null) decimalText(sourceMarker.kg) else decimalText(initial?.kg ?: s.target.kg ?: suggested).ifBlank { shared.orEmpty() }
+    val initialKg=if(bodyweight && PlanParser.decimal(weightText)?.signum()==0) "BW" else weightText
     val initialRpe=if(sourceMarker!=null && local==null) decimalText(sourceMarker.rpe) else decimalText(TrainingInputs.defaultRpe(initial,s.target))
     var reps by rememberSaveable(session.id,k,initialReps) { mutableStateOf(initialReps) }
     var kg by rememberSaveable(session.id,k,initialKg) { mutableStateOf(initialKg) }
@@ -92,27 +104,71 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     val green=weekStatusColor(WeekStatus.COMPLETE)
     val old=plan.prior(e)?.takeIf { ExerciseNames.sameExercise(it.name,e.name) && it.layout==e.layout && !it.countMismatch && !e.countMismatch && plan.exercises.count { x->ExerciseNames.sameExercise(x.name,e.name) }==1 && plan.previous.count { x->ExerciseNames.sameExercise(x.name,e.name) }==1 }
     val prev=old?.sets?.getOrNull(s.index-1)
-    val before=if(priorSuppressed) "" else (priorActual ?: prev?.actual)?.let { "${it.reps} × ${decimalText(it.kg)} kg @ ${decimalText(it.rpe).ifBlank { "—" }}" } ?: prev?.measurement?.takeIf { it.hasKnownValues }?.display().orEmpty()
+    val before=if(priorSuppressed) "" else (priorActual ?: prev?.actual)?.let { "${it.repsText} × ${decimalText(it.kg)} kg @ ${decimalText(it.rpe).ifBlank { "—" }}" } ?: prev?.measurement?.takeIf { it.hasKnownValues }?.display().orEmpty()
     if(s.index>1 || !compact) HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
-    val videoAction=local!=null && (s.film || (e.layout==Layout.GROUPED && e.sets.any { it.film }) || local.video!=null)
-    if(!compact) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.set_number,s.index),style=MaterialTheme.typography.titleSmall,modifier=Modifier.weight(1f))
-        if(s.film) FilmIcon(e.layout==Layout.GROUPED)
-        if(videoAction && local!=null) IconButton(onClick={onVideo(session,local)},enabled=!saving) {
-            Icon(painterResource(R.drawable.ic_workout_camera),stringResource(if(local.video==null) R.string.pick_video else R.string.replace_video),
-                tint=if(local.video!=null) green else MaterialTheme.colorScheme.onSurfaceVariant)
+    val video=session.videoFor(k)
+    val effective=session.effectiveFeedbackSlots.orEmpty().firstOrNull { it.key==k }
+    val required=effective?.film ?: s.film
+    val videoAction=required || video!=null
+    var setMenu by rememberSaveable(session.id,k) { mutableStateOf(false) }
+    val group=e.row.toString()
+    val originals=session.feedbackSlots.orEmpty().filter { it.group==group && it.film && !it.grouped }
+    val moveSources=if(!required && e.layout==Layout.INDIVIDUAL && originals.none { it.key==k })
+        originals.filter { it.key !in session.filmMoves && session.videoFor(it.key)==null } else emptyList()
+    val movedFrom=session.filmMoves.entries.singleOrNull { it.value==k }?.key
+    val setLabel=stringResource(R.string.set_number,s.index)
+    val menuLabel=stringResource(R.string.set_options)
+    @Composable fun SetOptions() {
+        DropdownMenu(expanded=setMenu,onDismissRequest={setMenu=false}) {
+            DropdownMenuItem(text={Text(stringResource(if(video==null) R.string.pick_video else R.string.replace_video))},
+                enabled=!saving,onClick={setMenu=false;onVideo(session,k)})
+            if(video!=null) DropdownMenuItem(text={Text(stringResource(R.string.remove_video))},enabled=!saving,
+                onClick={setMenu=false;onSave(session.withVideo(k,null)) {}})
+            for(from in moveSources) DropdownMenuItem(text={Text(stringResource(R.string.move_film_request,from.index))},enabled=!saving,
+                onClick={setMenu=false;onSave(session.copy(filmMoves=session.filmMoves+(from.key to k))) { ok->if(ok) onVideo(session,k) }})
+            if(movedFrom!=null) DropdownMenuItem(text={Text(stringResource(R.string.restore_film_request))},enabled=!saving,
+                onClick={setMenu=false;onSave(session.copy(filmMoves=session.filmMoves-movedFrom)) {}})
+            if(!checked && bodyweight) DropdownMenuItem(text={Text(stringResource(R.string.bodyweight))},enabled=!saving,
+                onClick={setMenu=false;kg="BW"})
+            if(!checked && RepNotation.parse(reps)!=null) {
+                DropdownMenuItem(text={Text(stringResource(R.string.half_rep))},enabled=!saving,
+                    onClick={setMenu=false;reps=RepNotation.parse(reps)!!.swipe(true).text})
+                DropdownMenuItem(text={Text(stringResource(R.string.rough_rep))},enabled=!saving,
+                    onClick={setMenu=false;reps=RepNotation.parse(reps)!!.swipe(false).text})
+            }
         }
     }
+    @Composable fun Camera() {
+        if(videoAction) IconButton(onClick={onVideo(session,k)},enabled=!saving,modifier=Modifier.size(48.dp)) {
+            Icon(painterResource(R.drawable.ic_workout_camera),
+                stringResource(if(video==null) R.string.pick_video else R.string.replace_video),
+                modifier=Modifier.size(20.dp),tint=if(video!=null) green else MaterialTheme.colorScheme.error)
+        }
+    }
+    if(!compact) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.weight(1f)) {
+            Text(setLabel,style=MaterialTheme.typography.titleSmall,modifier=Modifier.fillMaxWidth()
+                .combinedClickable(onClickLabel=menuLabel,onLongClickLabel=menuLabel,onClick={setMenu=true},onLongClick={setMenu=true}).padding(vertical=10.dp))
+            SetOptions()
+        }
+        Camera()
+    }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(compact) 4.dp else 7.dp)) {
-        val setLabel=stringResource(R.string.set_number,s.index)
-        if(compact) Column(Modifier.width(38.dp).semantics { contentDescription=setLabel },horizontalAlignment=Alignment.CenterHorizontally) {
-            Text(s.index.toString(),style=MaterialTheme.typography.labelLarge)
-            if(s.film) FilmIcon(e.layout==Layout.GROUPED)
+        if(compact) Box(Modifier.width(48.dp)) {
+            Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().heightIn(min=32.dp)
+                    .combinedClickable(onClickLabel=menuLabel,onLongClickLabel=menuLabel,onClick={setMenu=true},onLongClick={setMenu=true})
+                    .semantics { contentDescription=setLabel },contentAlignment=Alignment.Center) {
+                    Text(s.index.toString(),style=MaterialTheme.typography.labelLarge)
+                }
+                Camera()
+            }
+            SetOptions()
         }
         val editable=!saving && !checked
         val emptyChecked=checked && initial==null && sourceMarker==null && session.checked(k)
-        NumericCell(if(emptyChecked) "" else kg,{kg=it},"kg",s.kg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),compact)
-        PickerCell(if(emptyChecked) "" else reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(reps),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact)
+        NumericCell(if(emptyChecked) "" else kg,{kg=it},"kg",s.kg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),compact,bodyweight=bodyweight)
+        PickerCell(if(emptyChecked) "" else reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(reps),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact,repGestures=true)
         PickerCell(if(emptyChecked) "" else rpe,{rpe=it},"RPE",s.rpe,TrainingInputs.rpeChoices,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact)
         FilledIconButton(onClick={
             if(checked) {
@@ -120,7 +176,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
             } else {
                 val actual=candidate
                 if(actual==null && !canCheckEmpty) return@FilledIconButton
-                val v=actual?.let { LocalSet(k,e.name,s.index,e.sets.size,it,local?.note.orEmpty(),local?.video,false) }
+                val v=actual?.let { LocalSet(k,e.name,s.index,e.sets.size,it,local?.note.orEmpty(),session.videoFor(k),false) }
                 onSave(session.confirmSet(k,v,e.name)) { ok ->
                     if(ok) { onEvent("set_saved");if(!session.finished) onRest() }
                 }
@@ -131,17 +187,9 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
             Icon(painterResource(R.drawable.ic_done),stringResource(if(checked) R.string.reopen_set else R.string.save_set))
         }
     }
-    if(compact && (before.isNotBlank() || videoAction)) {
-        Row(Modifier.fillMaxWidth().padding(start=42.dp),verticalAlignment=Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                if(before.isNotBlank()) Text(stringResource(R.string.previous_value,before),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if(videoAction && local!=null) IconButton(onClick={onVideo(session,local)},enabled=!saving) {
-                Icon(painterResource(R.drawable.ic_workout_camera),stringResource(if(local.video==null) R.string.pick_video else R.string.replace_video),
-                    tint=if(local.video!=null) green else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    } else if(before.isNotBlank()) Text(stringResource(R.string.previous_value,before),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    if(before.isNotBlank()) Text(stringResource(R.string.previous_value,before),
+        modifier=Modifier.padding(start=if(compact) 52.dp else 0.dp),
+        style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(local?.note?.isNotBlank()==true) Text(local.note,style=MaterialTheme.typography.bodySmall)
 
 }
@@ -153,7 +201,7 @@ private fun Color.luminanceCompat():Float=red*.2126f+green*.7152f+blue*.0722f
 fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,List<String>>,
                   persistentNotes:Map<String,PersonalNote>,changed:Boolean,saving:Boolean,
                   onSave:(LocalSession)->Unit,onSaveResult:(LocalSession,(Boolean)->Unit)->Unit,onFinishResult:(LocalSession,(Boolean)->Unit)->Unit,onLink:(String)->Unit,
-                  onVideo:(LocalSession,LocalSet)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
+                  onVideo:(LocalSession,String)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
                   onEvent:(String)->Unit,onPauseToggle:()->Unit,onFinished:()->Unit,modifier:Modifier=Modifier,
                   restEnabled:Boolean=true,restAsked:Boolean=true,onRestPreference:(Boolean)->Unit={},history:List<HistoryEntry> = emptyList(),noteHistory:List<WorkoutNoteHistory> = emptyList(),priorActuals:Map<String,Actual?> = emptyMap(),tabId:Int?=null,noteGrid:Grid?=null) {
     var feedback by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
@@ -400,7 +448,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                         val first=group.value.first()
                         Text(first.block+" · "+first.week+" · "+first.day,style=MaterialTheme.typography.labelMedium)
                         for(entry in group.value.sortedBy { it.index }) {
-                            val value=entry.actual?.let { "${it.reps} × ${decimalText(it.kg)} kg @ ${decimalText(it.rpe).ifBlank { "—" }}" } ?: entry.measurement?.display().orEmpty()
+                            val value=entry.actual?.let { "${it.repsText} × ${decimalText(it.kg)} kg @ ${decimalText(it.rpe).ifBlank { "—" }}" } ?: entry.measurement?.display().orEmpty()
                             Text(stringResource(R.string.set_number,entry.index)+": "+value,style=MaterialTheme.typography.bodyMedium)
                         }
                         HorizontalDivider(Modifier.padding(top=6.dp))

@@ -61,7 +61,8 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     val progressKeys:Set<String>?=null,val importedKeys:Set<String> = emptySet(),
     val reopenedKeys:Set<String> = emptySet(),val restHiddenFor:Long?=null,
     val feedbackReviews:Map<String,String> = emptyMap(),val noteRevisions:Map<String,List<PersonalNote>> = emptyMap(),
-    val feedbackArchived:Boolean=false) {
+    val feedbackArchived:Boolean=false,val videoDrafts:Map<String,String> = emptyMap(),
+    val filmMoves:Map<String,String> = emptyMap()) {
     // Only confirmed outbound data participates in sync scheduling; timer, media
     // and feedback changes must not restart the debounce or trigger a write scan.
     val writeIntent by lazy(LazyThreadSafetyMode.PUBLICATION) {
@@ -76,7 +77,20 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     fun checked(key:String)=key in checkedItems
     fun setComplete(key:String,imported:Boolean=false)=WorkoutChecklist.isDone(key,sets.keys,checkedItems,if(imported) setOf(key) else importedKeys,reopenedKeys)
     fun reopenSet(key:String,name:String)=copy(reopenedKeys=reopenedKeys+key,checkedItems=checkedItems-key,feedbackReviews=feedbackReviews-name)
-    fun confirmSet(key:String,value:LocalSet?,name:String)=copy(sets=if(value==null) sets else sets+(key to value),checkedItems=if(value==null) checkedItems+key else checkedItems-key,reopenedKeys=reopenedKeys-key,feedbackReviews=feedbackReviews-name)
+    fun videoFor(key:String):String?=sets[key]?.video ?: videoDrafts[key]
+    fun withVideo(key:String,uri:String?):LocalSession {
+        val old=sets[key]
+        return if(old!=null) copy(sets=sets+(key to old.copy(video=uri,sent=false)),videoDrafts=videoDrafts-key)
+        else copy(videoDrafts=if(uri==null) videoDrafts-key else videoDrafts+(key to uri))
+    }
+    val effectiveFeedbackSlots:List<FeedbackSlot>? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        feedbackSlots?.let { FeedbackWorkflow.effectiveSlots(it,filmMoves) }
+    }
+    fun confirmSet(key:String,value:LocalSet?,name:String)=copy(
+        sets=if(value==null) sets else sets+(key to value.copy(video=value.video ?: videoFor(key))),
+        videoDrafts=if(value==null) videoDrafts else videoDrafts-key,
+        checkedItems=if(value==null) checkedItems+key else checkedItems-key,
+        reopenedKeys=reopenedKeys-key,feedbackReviews=feedbackReviews-name)
     fun pendingExerciseFeedback(forSharing:Boolean=false):List<String> = feedbackSlots.orEmpty().filter { it.film }.map { it.exercise }.distinct().filter { name->
         val slots=feedbackSlots.orEmpty().filter { it.exercise==name };slots.isNotEmpty() && (forSharing || finished || slots.all { setComplete(it.key,it.actual!=null) }) && feedbackReviews[name] !in setOf("confirmed","declined")
     }
@@ -90,8 +104,10 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
             importedKeys=done)
     }
     fun progress():Pair<Int,Int>?=progressKeys?.let { keys->keys.count { setComplete(it) } to keys.size }
-    private val feedbackQueue by lazy(LazyThreadSafetyMode.PUBLICATION) { FeedbackWorkflow.queue(day,dayNumber,feedbackSlots,sets.values.map {
+    private val feedbackQueue by lazy(LazyThreadSafetyMode.PUBLICATION) { FeedbackWorkflow.queue(day,dayNumber,effectiveFeedbackSlots,sets.values.map {
         FeedbackEntry(it.key,it.name,it.number,it.total,it.actual,it.note,it.video)
+    }+effectiveFeedbackSlots.orEmpty().filter { it.key !in sets && it.key in videoDrafts && it.key !in reopenedKeys && it.actual!=null }.map {
+        FeedbackEntry(it.key,it.exercise,it.index,it.total,requireNotNull(it.actual),video=videoDrafts[it.key])
     },exerciseNotes,notes,exerciseFeedback=true,reopened=reopenedKeys) }
     fun queue()=feedbackQueue
     private val feedbackDone by lazy(LazyThreadSafetyMode.PUBLICATION) { finished && queue().complete(receipts) }
@@ -112,7 +128,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
         .put("progressKeys",progressKeys?.let { JSONArray(it.toList()) } ?: JSONObject.NULL).put("importedKeys",JSONArray(importedKeys.toList()))
         .put("reopenedKeys",JSONArray(reopenedKeys.toList())).put("restHiddenFor",restHiddenFor ?: JSONObject.NULL)
         .put("noteRevisions",JSONObject(noteRevisions.mapValues { (_,v)->JSONArray(v.map { it.json() }) }))
-        .put("feedbackArchived",feedbackArchived).put("feedbackReviews",JSONObject(feedbackReviews)).put("feedbackSlots",feedbackSlots?.let { slots->JSONArray(slots.map { s->
+        .put("videoDrafts",JSONObject(videoDrafts)).put("filmMoves",JSONObject(filmMoves)).put("feedbackArchived",feedbackArchived).put("feedbackReviews",JSONObject(feedbackReviews)).put("feedbackSlots",feedbackSlots?.let { slots->JSONArray(slots.map { s->
             JSONObject().put("key",s.key).put("exercise",s.exercise).put("index",s.index).put("total",s.total)
                 .put("group",s.group).put("film",s.film).put("grouped",s.grouped)
                 .put("actual",s.actual?.let { EntryCodec.encode(it,Prescription(null,null,null),Layout.GROUPED) } ?: JSONObject.NULL)
@@ -120,6 +136,11 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     companion object {
         fun context(sheet:String,tab:Int,p:PlannedDay)=PlanParser.digest("$sheet|$tab|"+p.day.headerRow+"|"+p.week.startColumn)
         fun fresh(context:String,block:String,dayNumber:Int,p:PlannedDay)=LocalSession(UUID.randomUUID().toString(),context,p.fingerprint,block,p.week.label,p.day.title,dayNumber,feedbackSlots=FeedbackWorkflow.slots(p)).withPlan(p)
+        private fun readStringMap(o:JSONObject,name:String):Map<String,String> {
+            val obj=o.optJSONObject(name) ?: return emptyMap()
+            require(obj.length()<=1000)
+            return obj.keys().asSequence().associateWith { obj.getString(it) }
+        }
         fun read(o:JSONObject):LocalSession {
             val a=o.getJSONArray("sets");require(a.length()<=1000)
             val sets=(0 until a.length()).map { LocalSet.read(a.getJSONObject(it)) }
@@ -149,13 +170,15 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
                 e.keys().asSequence().associateWith { e.getString(it) },o.optString("rpe"),o.optBoolean("finished"),o.getLong("changed"),o.optString("sheetScope"),p.keys().asSequence().associateWith { PersonalNote.read(p.getJSONObject(it)) },
                 WorkoutTiming(o.optLong("startedAt",0).takeIf { it>0 },o.optLong("endedAt",0).takeIf { it>0 },o.optLong("pausedAt",0).takeIf { it>0 },o.optLong("pausedMillis",0)),slots,receipts.keys().asSequence().associateWith { receipts.getString(it) },checked,keys("progressKeys"),keys("importedKeys").orEmpty(),keys("reopenedKeys").orEmpty(),o.optLong("restHiddenFor",0).takeIf { it>0 },reviews.keys().asSequence().associateWith { reviews.getString(it) },revisions.keys().asSequence().associateWith { k->
                     val a=revisions.getJSONArray(k);require(a.length()<=1000);(0 until a.length()).map { PersonalNote.read(a.getJSONObject(it)) }
-                },o.optBoolean("feedbackArchived",false)).also {
+                },o.optBoolean("feedbackArchived",false),readStringMap(o,"videoDrafts"),readStringMap(o,"filmMoves")).also {
                     require(it.id.length in 1..100 && it.dayNumber in 1..100 && it.notes.length<=20000)
                     require(it.context.matches(Regex("[0-9a-f]{64}")) && it.fingerprint.matches(Regex("[0-9a-f]{64}")))
                     require(it.sheetScope.isBlank() || it.sheetScope.matches(Regex("[0-9a-f]{64}")))
                     require(it.checkedItems.size<=1000 && it.checkedItems.all { k->k.matches(Regex("[0-9]+:[0-9]+")) })
                     require(it.receipts.size<=3000 && it.receipts.values.all { v->v.matches(Regex("[0-9a-f]{64}")) })
                     require(it.noteRevisions.size<=1000 && it.noteRevisions.values.sumOf { r->r.size }<=1000)
+                    require(it.videoDrafts.size<=1000 && it.videoDrafts.all { (k,v)->k.matches(Regex("[0-9]+:[0-9]+")) && v.startsWith("content://") && v.length<=8192 })
+                    require(it.filmMoves.size<=1000 && it.filmMoves.all { (k,v)->k.matches(Regex("[0-9]+:[0-9]+")) && v.matches(Regex("[0-9]+:[0-9]+")) })
                     require(it.feedbackReviews.size<=1000 && it.feedbackReviews.values.all { v->v in setOf("later","confirmed","declined") })
                     require(it.personalNotes.size<=1000 && it.personalNotes.keys.all { k->k.length in 1..1000 })
                     require(!it.finished || !it.timing.running)
@@ -230,7 +253,7 @@ class LocalTraining(context:Context) {
         save(current.copy(timing=next),true)
     }
     fun export():String=JSONObject().put("format","grizzlylog-v1").put("sessions",JSONArray(all().map { s ->
-        s.copy(sets=s.sets.mapValues { (_,v)->v.copy(video=null) }).json()
+        s.copy(sets=s.sets.mapValues { (_,v)->v.copy(video=null) },videoDrafts=emptyMap()).json()
     })).toString()
     fun restore(raw:String):Int = synchronized(lock) {
         require(raw.length<=12000000)
@@ -243,7 +266,7 @@ class LocalTraining(context:Context) {
         for(s in rows) if(!prefs.contains(s.id)) {
             val restored=if(s.timing.running && hasRunning) s.abort() else s
             if(restored.timing.running) hasRunning=true
-            edit.putString(s.id,restored.copy(sets=restored.sets.mapValues { (_,v)->v.copy(video=null) }).json().toString());count++
+            edit.putString(s.id,restored.copy(sets=restored.sets.mapValues { (_,v)->v.copy(video=null) },videoDrafts=emptyMap()).json().toString());count++
         }
         check(edit.commit());count
     }

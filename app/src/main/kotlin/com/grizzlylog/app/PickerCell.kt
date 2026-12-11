@@ -1,6 +1,12 @@
 package com.grizzlylog.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import com.grizzlylog.core.RepNotation
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
@@ -39,12 +45,27 @@ fun FilmIcon(grouped:Boolean) {
  * only; the existing explicit set-save button is still required. */
 @Composable
 fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,choices:List<String>,
-               enabled:Boolean,modifier:Modifier=Modifier,allowBlank:Boolean=false,compact:Boolean=false) {
+               enabled:Boolean,modifier:Modifier=Modifier,allowBlank:Boolean=false,compact:Boolean=false,repGestures:Boolean=false) {
     var open by rememberSaveable { mutableStateOf(false) }
     val colors=MaterialTheme.colorScheme
+    val currentValue by rememberUpdatedState(value)
+    val change by rememberUpdatedState(onChange)
+    val threshold=with(LocalDensity.current) { 28.dp.toPx() }
+    val halfLabel=stringResource(R.string.half_rep)
+    val roughLabel=stringResource(R.string.rough_rep)
+    val gestures=if(repGestures && enabled) Modifier.pointerInput(threshold) {
+        var dx=0f
+        detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={
+            if(kotlin.math.abs(dx)>=threshold) RepNotation.parse(currentValue)?.let { change(it.swipe(dx<0f).text) }
+        }) { pointer,amount->pointer.consume();dx+=amount }
+    }.semantics {
+        customActions=listOf(
+            CustomAccessibilityAction(halfLabel) { RepNotation.parse(currentValue)?.let { change(it.swipe(true).text);true } ?: false },
+            CustomAccessibilityAction(roughLabel) { RepNotation.parse(currentValue)?.let { change(it.swipe(false).text);true } ?: false })
+    } else Modifier
     Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
         if(!compact) Text(label,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
-        OutlinedCard(onClick={open=true},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).semantics { contentDescription=label },
+        OutlinedCard(onClick={open=true},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).then(gestures).semantics { contentDescription=label },
             colors=CardDefaults.outlinedCardColors(containerColor=colors.surface,disabledContainerColor=colors.surfaceVariant,disabledContentColor=colors.onSurfaceVariant.copy(alpha=.65f))) {
             Column(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=3.dp,vertical=3.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {

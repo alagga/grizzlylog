@@ -523,12 +523,11 @@ class MainActivity : ComponentActivity() {
         val target=videoTarget;videoTarget=null
         if(uri!=null && target!=null) {
             val session=sessions.firstOrNull { it.id==target.first }
-            val set=session?.sets?.get(target.second)
-            if(session!=null && set!=null) {
+            if(session!=null && (target.second in session.sets || session.feedbackSlots.orEmpty().any { it.key==target.second })) {
                 try {
                     contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     diagnostics.event("video_selected")
-                    saveSession(session.copy(sets=session.sets+(set.key to set.copy(video=uri.toString(),sent=false))))
+                    saveSession(session.withVideo(target.second,uri.toString()))
                 } catch(_:Exception) { diagnostics.event("video_permission_failed");toast(R.string.video_error) }
             }
         }
@@ -582,7 +581,12 @@ class MainActivity : ComponentActivity() {
             if(result.isSuccess) WorkoutNotification.sync(this)
         }
     }
-    private fun selectVideo(s:LocalSession,v:LocalSet) { videoTarget=s.id to v.key;pickVideo.launch(arrayOf("video/*")) }
+    private fun selectVideoKey(s:LocalSession,key:String) {
+        if(saving || pendingWrite!=null) return
+        videoTarget=s.id to key
+        runCatching { pickVideo.launch(arrayOf("video/*")) }.onFailure { videoTarget=null;toast(R.string.video_error) }
+    }
+    private fun selectVideo(s:LocalSession,v:LocalSet)=selectVideoKey(s,v.key)
     private fun shareFeedback(part:FeedbackPart):Boolean {
         if(part.missing) return false
         return runCatching {
@@ -1444,7 +1448,7 @@ class MainActivity : ComponentActivity() {
                             {startItem(detail)})
                         screen==1 && workoutOpen && plan!=null && active!=null && data!=null -> WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },{ s,done->saveTimingSession(s,done) },
                             ::openExerciseLink,
-                            ::selectVideo,{ feedbackDay=active.id;screen=2;workoutOpen=false;scheduleAutoSync(flush=true) },::copyText,{ event->diagnostics.event(event) },{changeWorkoutPause(active)},
+                            ::selectVideoKey,{ feedbackDay=active.id;screen=2;workoutOpen=false;scheduleAutoSync(flush=true) },::copyText,{ event->diagnostics.event(event) },{changeWorkoutPause(active)},
                             {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp),restEnabled,restAsked,::setRestPreference,workoutHistory,workoutNotes,priorActuals,chosen?.id,data.grid)
                         screen==1 -> TrainingWeekScreen(chosen?.name.orEmpty(),groups,trainingColumn,weekItems,running,saving||actionsBlocked,
                             {col->trainingWeek=col},
