@@ -69,6 +69,9 @@ object ExerciseNames {
         val redundant=redundantCompetition(full) ?: redundantPause(full)
         return key(if(redundant!=null) before(full,redundant) else full)
     }
+    /** Display-only feedback caption. Keep the entire raw name for matching and storage. */
+    fun feedbackName(raw:String):String= presentation(raw.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()).title.ifBlank { presentation(raw).title }
+    fun bodyweightExercise(raw:String):Boolean=Regex("\\b(?:klimmz[uü]ge?|pull[ -]?ups?|chin[ -]?ups?|dips?|liegest[uü]tze?|push[ -]?ups?)\\b",RegexOption.IGNORE_CASE).containsMatchIn(raw)
     fun sameExercise(a: String,b: String): Boolean = key(a).isNotBlank() && key(a)==key(b)
 }
 

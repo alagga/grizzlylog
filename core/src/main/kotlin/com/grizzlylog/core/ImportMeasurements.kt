@@ -13,14 +13,23 @@ data class ImportedMeasurement(
     val actual:Actual? get() {
         val n=reps?.let { runCatching { it.intValueExact() }.getOrNull() }
         val w=kg
-        return if(n!=null && n in 0..1000 && w!=null && w.signum()>=0) Actual(n,w,rpe) else null
+        return if(n!=null && n in 0..1000 && w!=null && w.signum()>=0) Actual(n,w,rpe,rough=repsText.trim().endsWith("~")) else null
+    }
+    /** Modern explicit half-rep entries are editable, historical partial evidence
+     * remains separate from the conservative integer-only actual projection. */
+    val editableActual:Actual? get() {
+        actual?.let { return it }
+        val n=RepNotation.parse(repsText) ?: return null
+        val w=kg ?: return null
+        if(!n.half || repsDate || weightDate || reps==null || w.signum()<0 || durationLoad) return null
+        return Actual(n.whole,w,rpe,n.half,n.rough)
     }
     val hasKnownValues:Boolean get()=reps!=null || kg!=null || rpe!=null || rpeRange!=null || rpeSides!=null
-    val recordEligible:Boolean get()=actual?.let { it.reps>0 }==true && annotation.isBlank()
+    val recordEligible:Boolean get()=actual?.recordEligible==true && annotation.isBlank()
     val completionMarker:Boolean get()=(!repsDate && CompletionMarkers.isMarker(repsText)) || (!weightDate && CompletionMarkers.isMarker(weightText)) || (!rpeDate && CompletionMarkers.isMarker(rpeText)) || (!repsDate && !weightDate && !rpeDate && CompletionMarkers.isMarker(raw))
     val fractional:Boolean get()=reps?.stripTrailingZeros()?.scale()?.let { it>0 }==true
     val recognizedNotation:Boolean get()=completionMarker || hasKnownValues || listOf(repsText,weightText,rpeText).any { it.contains('?') } || raw.trim()=="?"
-    val isStrict:Boolean get()=actual!=null && annotation.isBlank() && rpeSides==null && (rpe!=null || rpeText=="?")
+    val isStrict:Boolean get()=editableActual!=null && annotation.isBlank() && rpeSides==null && (rpe!=null || rpeText=="?")
     fun display():String {
         if(completionMarker && !hasKnownValues) return "✓"
         if(durationLoad) return weightText.ifBlank { "?" }+" kg"+(if(rpeText.isNotBlank()) " @ "+rpeText else "")

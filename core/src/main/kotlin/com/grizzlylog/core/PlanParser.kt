@@ -136,7 +136,7 @@ object PlanParser {
                     val reps=g.cell(r,c+1); val raw=g.cell(r,c+2);val date=g.ambiguousDate(r,c+1)
                     val measurement=if(g.ambiguousDate(r,c+2)) raw.takeIf { it.isNotBlank() }?.let { ImportedMeasurement(it,weightDate=true) } else ImportMeasurements.individual(raw,if(date) null else positiveInt(reps))
                     PlanSet(i+1,r,reps,g.cell(r,c+3),g.cell(r,c+4),raw,
-                        measurement?.actual,
+                        measurement?.editableActual,
                         film(r),g.rows.getOrNull(r)?.getOrNull(c+5).orEmpty(),date,ambiguousKg=g.ambiguousDate(r,c+3),ambiguousRpe=g.ambiguousDate(r,c+4),
                         identityAmbiguousReps=(r to c+1) in g.dateCells,measurement=measurement)
                 }
@@ -149,7 +149,7 @@ object PlanParser {
                 val legacyReps=decimal(raw)!=null && abbreviated.containsMatchIn(reps.substringBefore(' '))
                 val sets=(1..count).map { i ->
                     PlanSet(i,row,if(legacyReps) "" else reps,g.cell(row,c+3),g.cell(row,c+4),"",
-                        measured?.getOrNull(i-1)?.actual,film(row), "",date || legacyReps,ambiguousKg=g.ambiguousDate(row,c+3),ambiguousRpe=g.ambiguousDate(row,c+4),
+                        measured?.getOrNull(i-1)?.editableActual,film(row), "",date || legacyReps,ambiguousKg=g.ambiguousDate(row,c+3),ambiguousRpe=g.ambiguousDate(row,c+4),
                         identityAmbiguousReps=(row to c+1) in g.dateCells || legacyReps,measurement=measured?.getOrNull(i-1))
                 }
                 PlanExercise(name,row,count,Layout.GROUPED,sets,

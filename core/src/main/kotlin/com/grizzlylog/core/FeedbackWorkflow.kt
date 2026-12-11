@@ -55,7 +55,7 @@ object FeedbackWorkflow {
                 }
             }
             for(g in groups) if(chosen[g]==null) body.add(FeedbackPart("group:"+g,name,missing=true))
-            if(exNote.isNotBlank() && attach==null) body.add(FeedbackPart("exercise:"+PlanParser.digest(name),name+": "+exNote.trim()))
+            if(exNote.isNotBlank() && attach==null) body.add(FeedbackPart("exercise:"+PlanParser.digest(name),ExerciseNames.feedbackName(name)+": "+exNote.trim()))
         }
         if(general.isNotBlank()) body.add(FeedbackPart("day",general.trim()))
         if(body.isEmpty()) return FeedbackQueue(emptyList(),slots!=null)
@@ -94,7 +94,7 @@ object FeedbackWorkflow {
                 }
             }
             for(g in groupKeys) if(chosen[g]==null) body.add(FeedbackPart("group:"+g,name,missing=true))
-            if(exNote.isNotBlank() && attach==null) body.add(FeedbackPart("exercise:"+PlanParser.digest(name),name+": "+exNote.trim()))
+            if(exNote.isNotBlank() && attach==null) body.add(FeedbackPart("exercise:"+PlanParser.digest(name),ExerciseNames.feedbackName(name)+": "+exNote.trim()))
         }
         if(general.isNotBlank()) body.add(FeedbackPart("day",general.trim()))
         if(body.isEmpty()) return FeedbackQueue(emptyList(),slots!=null)

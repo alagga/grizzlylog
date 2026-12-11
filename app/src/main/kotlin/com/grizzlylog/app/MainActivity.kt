@@ -249,7 +249,10 @@ class MainActivity : ComponentActivity() {
             if(s.personalNotes.values.any { it.writeBaseline==null && it.text.isNotBlank() }) conflicts=true
             val notes=s.personalNotes.mapNotNull { (k,n)->n.writeBaseline?.let { k to (n.text to it) } }.toMap()
             val batch=AutoWritePlan.build(p,data.grid,actuals,s.checkedItems-s.sets.keys,s.reopenedKeys,notes,state.owned)
-            if(batch.conflicts>0) conflicts=true
+            if(batch.conflicts>0) {
+                conflicts=true
+                batch.reasons.forEach { (reason,count)->diagnostics.event("auto_sync_plan_"+reason,count) }
+            }
             if(batch.changes.isNotEmpty()) { job=AutoJob(sid,tab,s,p,data,batch,tabs,selectedFetchedAt);break }
         }
         if(job==null) {

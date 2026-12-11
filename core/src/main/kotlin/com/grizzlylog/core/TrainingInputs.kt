@@ -16,13 +16,13 @@ object TrainingInputs {
         return value.coerceIn(BigDecimal.ZERO,BigDecimal.TEN).stripTrailingZeros().toPlainString().replace('.',',')
     }
     fun actual(reps:String,kg:String,rpe:String):Actual? {
-        val n=reps.toIntOrNull()?.takeIf { it in 0..1000 } ?: return null
-        val weight=numeric(kg)?.takeIf { it>=BigDecimal.ZERO && it<=BigDecimal("2000") } ?: return null
+        val n=RepNotation.parse(reps) ?: return null
+        val weight=if(kg.equals("BW",true)) BigDecimal.ZERO else numeric(kg)?.takeIf { it>=BigDecimal.ZERO && it<=BigDecimal("2000") } ?: return null
         val intensity=if(rpe.isBlank()) null else (numeric(rpe) ?: return null)
-        return runCatching { Actual(n,weight,intensity) }.getOrNull()
+        return runCatching { Actual(n.whole,weight,intensity,n.half,n.rough) }.getOrNull()
     }
     val rpeChoices:List<String> = (0..20).map { if(it%2==0) (it/2).toString() else (it/2).toString()+",5" }
-    fun repsChoices(current:String):List<String> = (0..maxOf(50,current.toIntOrNull()?.coerceIn(0,1000) ?: 0)).map(Int::toString)
+    fun repsChoices(current:String):List<String> = (0..maxOf(50,RepNotation.parse(current)?.whole ?: 0)).map(Int::toString)
     /** Scroll to a numeric prescription, or the midpoint of an explicit range.
      * Text/unknown prescriptions fall back to the current editor value. Never change selection. */
     fun pickerStartIndex(choices:List<String>,target:String,current:String):Int {
