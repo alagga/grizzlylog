@@ -647,6 +647,90 @@ class MainActivity : ComponentActivity() {
     private val archive by lazy { BlockArchive(this) }
     private val archiveExecutor=Executors.newSingleThreadExecutor { task -> Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);task.run() },"GrizzlyLogArchive") }
     private var archiveState by mutableStateOf(ArchiveState())
+    private val statisticsArchive by lazy { StatisticsArchive(this) }
+    private val statisticsExecutor=Executors.newSingleThreadExecutor { task->
+        Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);task.run() },"GrizzlyLogStatistics")
+    }
+    private var statisticsSources by mutableStateOf<List<StatisticsSource>>(emptyList())
+    private var statisticsLoaded by mutableStateOf(false)
+    private var statisticsLoading by mutableStateOf(false)
+    private var statisticsImporting by mutableStateOf(false)
+    private var statisticsProgress by mutableStateOf<Pair<Int,Int>?>(null)
+    private var statisticsJob:java.util.concurrent.Future<*>?=null
+    private var statisticsGeneration=0L
+    private data class StatisticsRequest(val id:String,val title:String)
+    private var statisticsRequest:StatisticsRequest?=null
+    private val statisticsAuth=registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result->
+        val req=statisticsRequest
+        if(req!=null) {
+            val token=if(result.resultCode==RESULT_OK && result.data!=null)
+                runCatching { Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(result.data!!).accessToken }.getOrNull()
+                else null
+            if(token.isNullOrBlank()) failStatisticsImport() else readStatisticsSource(req,token)
+        }
+    }
+    private fun loadStatisticsSources() {
+        if(statisticsLoaded || statisticsLoading || isDestroyed) return
+        statisticsLoading=true
+        statisticsExecutor.execute {
+            val r=runCatching { statisticsArchive.load() }
+            runOnUiThread { if(!isDestroyed) {
+                statisticsLoading=false
+                r.onSuccess { statisticsSources=it;statisticsLoaded=true }
+                    .onFailure { toast(R.string.stats_import_error) }
+            } }
+        }
+    }
+    private fun failStatisticsImport() {
+        statisticsRequest=null;statisticsImporting=false;statisticsProgress=null
+        diagnostics.event("statistics_import_failed");toast(R.string.stats_import_error)
+    }
+    private fun importStatisticsSource(url:String,title:String) {
+        val id=SpreadsheetLink.parse(url) ?: return
+        if(id==sheetId || id==SpreadsheetLink.parse(link) || title.isBlank() || statisticsImporting || statisticsLoading ||
+            autoWriting || actionsBlocked || saving || archiveState.syncing || workoutOpen || sessions.any { it.timing.running }) return
+        if(!validatedOnline()) { toast(R.string.stats_import_error);return }
+        val req=StatisticsRequest(id,title.trim().take(80))
+        statisticsRequest=req;statisticsImporting=true;statisticsProgress=null
+        val auth=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets.readonly"))).build()
+        Identity.getAuthorizationClient(this).authorize(auth).addOnSuccessListener { result->
+            runOnUiThread {
+                if(isDestroyed || statisticsRequest!==req) return@runOnUiThread
+                if(result.hasResolution()) {
+                    val p=result.pendingIntent
+                    if(p==null) failStatisticsImport()
+                    else runCatching { statisticsAuth.launch(IntentSenderRequest.Builder(p.intentSender).build()) }.onFailure { failStatisticsImport() }
+                } else {
+                    val token=result.accessToken
+                    if(token.isNullOrBlank()) failStatisticsImport() else readStatisticsSource(req,token)
+                }
+            }
+        }.addOnFailureListener { runOnUiThread { if(!isDestroyed && statisticsRequest===req) failStatisticsImport() } }
+    }
+    private fun readStatisticsSource(req:StatisticsRequest,token:String) {
+        if(statisticsRequest!==req || req.id==sheetId || req.id==SpreadsheetLink.parse(link)) { failStatisticsImport();return }
+        val generation=++statisticsGeneration
+        statisticsJob=statisticsExecutor.submit {
+            val result=runCatching { statisticsArchive.import(req.id,req.title,token) { i,total->
+                runOnUiThread { if(!isDestroyed && statisticsGeneration==generation) statisticsProgress=i to total }
+            } }
+            runOnUiThread {
+                if(isDestroyed || statisticsGeneration!=generation) return@runOnUiThread
+                statisticsRequest=null;statisticsImporting=false;statisticsProgress=null
+                result.onSuccess { source->
+                    statisticsSources=(statisticsSources.filter { it.id!=source.id }+source).sortedBy { it.title.lowercase() }
+                    statisticsLoaded=true
+                    diagnostics.event("statistics_import_complete",source.tabs.size)
+                }.onFailure { diagnostics.event("statistics_import_failed");toast(R.string.stats_import_error) }
+            }
+        }
+    }
+    private fun cancelStatisticsImport() {
+        if(!statisticsImporting) return
+        statisticsGeneration++;statisticsJob?.cancel(true);statisticsJob=null
+        statisticsRequest=null;statisticsImporting=false;statisticsProgress=null
+        diagnostics.event("statistics_import_cancelled")
+    }
     private var archiveEpoch=0L
     @Volatile private var archiveGeneration=0L
     private var archiveJob:java.util.concurrent.Future<*>?=null
@@ -1175,7 +1259,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun refreshAfterWorkout() { scheduleAutoSync(flush=true);if(deferredRefresh) { lastAttempt=0;refresh() } }
-    override fun onDestroy() { local.unobserve(sessionObserver);refreshHandler.removeCallbacks(refreshTick);refreshHandler.removeCallbacks(autoTask);stopAutoNetwork();archiveGeneration=++archiveEpoch;archiveJob?.cancel(true);archiveExecutor.shutdownNow();refreshJob?.cancel(true);refreshExecutor.shutdownNow();writeExecutor.shutdownNow();executor.shutdownNow();sessionExecutor.shutdown();super.onDestroy() }
+    override fun onDestroy() { local.unobserve(sessionObserver);refreshHandler.removeCallbacks(refreshTick);refreshHandler.removeCallbacks(autoTask);stopAutoNetwork();archiveGeneration=++archiveEpoch;archiveJob?.cancel(true);archiveExecutor.shutdownNow();statisticsGeneration++;statisticsJob?.cancel(true);statisticsExecutor.shutdownNow();refreshJob?.cancel(true);refreshExecutor.shutdownNow();writeExecutor.shutdownNow();executor.shutdownNow();sessionExecutor.shutdown();super.onDestroy() }
     @Suppress("DEPRECATION")
     private fun fingerprint():String = runCatching {
         val cert=packageManager.getPackageInfo(packageName,android.content.pm.PackageManager.GET_SIGNATURES).signatures!!.first().toByteArray()
@@ -1193,6 +1277,9 @@ class MainActivity : ComponentActivity() {
             else lightColorScheme(primary=Color(0xFF765600),background=Color(0xFFF5F6F8),surface=Color(0xFFF5F6F8),surfaceVariant=Color(0xFFFFFFFF),outlineVariant=Color(0xFFDADCE2),surfaceContainer=Color(0xFFEBEDF1),surfaceContainerHigh=Color(0xFFE7E9EE),surfaceContainerHighest=Color(0xFFDFE2E8))
         MaterialTheme(colorScheme=scheme) {
             Surface(modifier=Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
+                LaunchedEffect(screen) {
+                    if(screen==4) loadStatisticsSources() else cancelStatisticsImport()
+                }
                 val stateHolder=rememberSaveableStateHolder()
                 var feedbackDay by rememberSaveable { mutableStateOf<String?>(null) }
                 fun navigateUp() {
@@ -1389,7 +1476,7 @@ class MainActivity : ComponentActivity() {
                     text={OutlinedTextField(editLink,{editLink=it},label={Text(stringResource(R.string.sheet_link))},modifier=Modifier.fillMaxWidth(),singleLine=true)},
                     confirmButton={TextButton(enabled=SpreadsheetLink.parse(editLink)!=null&&!autoWriting&&!actionsBlocked,onClick={connectionDialog=false;refresh(editLink,true)}) {Text(stringResource(R.string.connect))}},
                     dismissButton={TextButton(onClick={connectionDialog=false}){Text(stringResource(android.R.string.cancel))}})
-                if(help) GrizzlyHelpDialog(overview=when(screen){0->R.string.help_plan;1->R.string.help_training;2->R.string.help_feedback;else->R.string.help_history},includeReview=screen==0 || screen==3,onClose={help=false})
+                if(help) GrizzlyHelpDialog(overview=when(screen){0->R.string.help_plan;1->R.string.help_training;2->R.string.help_feedback;4->R.string.help_statistics;else->R.string.help_history},includeReview=screen==0 || screen==3,onClose={help=false})
                 abortTarget?.let { s->AlertDialog(onDismissRequest={abortTarget=null},title={Text(stringResource(R.string.abort_workout))},text={Text(stringResource(R.string.abort_workout_info))},confirmButton={TextButton(enabled=!saving,onClick={saveTimingSession(s.abort()) { ok->if(ok){abortTarget=null;workoutOpen=false;workoutId=null;detailContext=null;diagnostics.event("workout_aborted");refreshAfterWorkout()} }}){Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={abortTarget=null}){Text(stringResource(android.R.string.cancel))}}) }
                 val changed=context!=null && plan!=null && sessions.any { it.context==context && it.fingerprint!=plan.fingerprint }
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -1406,6 +1493,7 @@ class MainActivity : ComponentActivity() {
                         screen==0 -> chosen?.name ?: stringResource(R.string.nav_plan)
                         screen==1 -> stringResource(R.string.nav_training)
                         screen==2 -> stringResource(R.string.feedback)
+                        screen==4 -> stringResource(R.string.stats_title)
                         else -> stringResource(R.string.history)
                     }
                     GrizzlyTopBar(title,onUp=if(nested) ::navigateUp else null,branded=!nested,blockName=chosen?.name,offline=offline) {
@@ -1471,6 +1559,8 @@ class MainActivity : ComponentActivity() {
                             {s->abortTarget=s},Modifier.fillMaxSize(),weekStatuses)
                         screen==2 -> FeedbackScreen(feedbackSessions,saving||pendingWrite!=null,feedbackDay,{feedbackDay=it},::archiveFeedback,{ s,done->saveSession(s,done) },::selectVideo,::shareFeedback,::copyText,Modifier.fillMaxSize())
                         screen==3 -> HistoryScreen(sessions,sheetId,chosen,projection,archiveState,Modifier.fillMaxSize().padding(horizontal=12.dp),reviewRecheck,::recheckReview,::reviewLinkOpened,!autoWriting && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
+                        screen==4 -> StatisticsScreen(sessions,sheetId,chosen,projection,archiveState,statisticsSources,statisticsLoading,statisticsImporting,statisticsProgress,
+                            !autoWriting && !actionsBlocked && !saving && !archiveState.syncing && running.isEmpty() && !workoutOpen,::importStatisticsSource,Modifier.fillMaxSize())
                         else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
                             if(data==null && tabs.isEmpty()) item {
                                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -1530,8 +1620,8 @@ class MainActivity : ComponentActivity() {
                     }
                     }
                     if(!nested) NavigationBar(containerColor=MaterialTheme.colorScheme.surface,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)) {
-                        val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.history)
-                        val icons=listOf(R.drawable.ic_nav_plan,R.drawable.ic_nav_training,R.drawable.ic_nav_feedback,R.drawable.ic_nav_history)
+                        val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.history,R.string.stats_nav)
+                        val icons=listOf(R.drawable.ic_nav_plan,R.drawable.ic_nav_training,R.drawable.ic_nav_feedback,R.drawable.ic_nav_history,R.drawable.ic_nav_statistics)
                         labels.forEachIndexed { index,id ->
                             NavigationBarItem(selected=screen==index,onClick={detailContext=null;feedbackDay=null;if(index==1 && screen==1) workoutOpen=false;if(index==0){if(screen!=0){blockPicker=false};acknowledgeBlocks();workoutOpen=false};screen=index;diagnostics.event("navigation_changed",index);scheduleAutoSync(flush=true)},
                                 icon={BadgedBox(badge={if(index==0 && newBlocks.isNotEmpty()) Badge {Text(newBlocks.size.toString())}}) { Icon(painterResource(icons[index]),contentDescription=null,modifier=Modifier.size(24.dp)) }},
