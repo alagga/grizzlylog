@@ -73,7 +73,7 @@ object TrainingStatistics {
     private fun discontinuity(previous:StatsMoment?,current:StatsMoment):Boolean {
         if(previous==null) return true
         if(previous.block!=current.block) return previous.blockNumber==null || current.blockNumber==null ||
-            current.blockNumber!!-previous.blockNumber!!!=1
+            current.blockNumber!! - previous.blockNumber!! != 1
         val a=previous.weekNumber;val b=current.weekNumber
         return a==null || b==null || b-a>1 || b<a
     }
