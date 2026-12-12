@@ -68,3 +68,7 @@ Build 46 localized Training help covers direct red/green camera, original-file U
 Build 47: DE/EN Feedback Help explains camera select/replace and pencil edit existing exercise/day feedback, not set values. Existing completion, repair, archive and training-first instructions remain. Device check pending.
 
 Build 48: new root Stats contextual DE/EN help describes source filters, views, variants, range, units, point selection, formulas/coverage, BW, chronological limits, read-only disconnected Google Sheets import dialog and overlapping block treatment. Training help describes Session RPE on completed days. No new tour; device/help audit pending.
+
+Build 49 route inventory: root calendar and nested saved-workout detail use same shared overflow and DE/EN help_calendar topic. Competition editor exposes Help icon, result states, kg, valid total, save/cancel/delete, date and countdown rules; date picker and deletion dialog contextual labels. No tour or forced prompt. Backup help must explain optional competitions array and existing-ID merge; full registry/device audit remains pending.
+
+Build 49 refinement: tapping a calendar date with one completed workout and no meet opens the saved workout directly; multiple entries remain selectable below the grid. Distinct saveable detail key preserves selected month/day on Up. Backup Help includes competition restore/merge, older backups may restore deleted meets; no source writes. Device verification pending.
