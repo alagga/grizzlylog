@@ -109,7 +109,10 @@ fun DayCard(item:TrainingDayItem,onOpen:()->Unit) {
                 else Icon(painterResource(R.drawable.ic_chevron_right),null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(item.plan.exercises.filter { !it.warmup }.joinToString(" · ") { it.label.title },style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.progress_sets,item.recorded,item.total),style=MaterialTheme.typography.labelMedium)
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.progress_sets,item.recorded,item.total),style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f))
+                item.sessionRpe?.let { Text(stringResource(R.string.stats_session_value,it),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary) }
+            }
             if(item.complete) Text(stringResource(if(item.session?.feedbackComplete()==true) R.string.feedback_done else R.string.feedback_pending),style=MaterialTheme.typography.labelMedium,color=weekStatusColor(if(item.session?.feedbackComplete()==true) WeekStatus.COMPLETE else WeekStatus.IN_PROGRESS))
         }
     }
@@ -119,7 +122,7 @@ fun DayCard(item:TrainingDayItem,onOpen:()->Unit) {
 fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onStart:()->Unit,modifier:Modifier=Modifier) {
     Column(modifier.fillMaxSize().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(item.plan.week.label,style=MaterialTheme.typography.labelMedium)
-        if(item.plan.week.sessionRpeText.isNotBlank()) Text("Session RPE: "+item.plan.week.sessionRpeText,style=MaterialTheme.typography.labelMedium)
+        (item.sessionRpe ?: item.plan.week.sessionRpeText.takeIf { TrainingStatistics.scalar(it)!=null })?.let { Text(stringResource(R.string.stats_session_value,it),style=MaterialTheme.typography.labelMedium) }
         if(item.plan.week.legacy) Text(stringResource(R.string.legacy_read_only),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
         Text(stringResource(R.string.progress_sets,item.recorded,item.total))
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
