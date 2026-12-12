@@ -222,10 +222,28 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
             val done=q.sent(part,w.receipts)
             val name=exerciseByPart[part.id]
             val repairSlots=remember(part,slots) { FeedbackPresentation.repairSlots(part,slots) }
+            val editExerciseNote=name!=null && name !in pending && w.exerciseNotes[name].orEmpty().isNotBlank() && editAnchor[name]==part.id
+            fun openRepair() {
+                if(repairSlots.size>1) choosePart=part.id else repairSlots.singleOrNull()?.let { repair(it,!part.missing) }
+            }
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Text(stringResource(R.string.feedback_step,index+1),style=MaterialTheme.typography.labelLarge,modifier=Modifier.weight(1f))
+                        if(!part.missing && repairSlots.isNotEmpty()) {
+                            IconButton(onClick=::openRepair,enabled=!saving,modifier=Modifier.size(48.dp)) {
+                                Icon(painterResource(R.drawable.ic_workout_camera),
+                                    stringResource(if(part.video!=null) R.string.replace_video else R.string.feedback_select_video),
+                                    tint=if(part.missingVideo && !saving) MaterialTheme.colorScheme.error else LocalContentColor.current)
+                            }
+                        }
+                        if(editExerciseNote || part.id=="day") {
+                            IconButton(onClick={ if(part.id=="day") dayEditor=true else name?.let(::editExercise) },
+                                enabled=!saving,modifier=Modifier.size(48.dp)) {
+                                Icon(painterResource(R.drawable.ic_edit_note),
+                                    stringResource(if(part.id=="day") R.string.feedback_edit_day else R.string.feedback_edit_exercise))
+                            }
+                        }
                         if(!part.missing) {
                             val green=weekStatusColor(WeekStatus.COMPLETE)
                             FilledIconButton(onClick={
@@ -247,19 +265,9 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
                     }
                     if(part.missingVideo) Text(stringResource(if(done) R.string.feedback_sent_without_video else R.string.feedback_video_missing),
                         color=weekStatusColor(WeekStatus.IN_PROGRESS),style=MaterialTheme.typography.bodySmall)
-                    if(repairSlots.isNotEmpty()) TextButton(enabled=!saving,onClick={
-                        if(repairSlots.size>1) choosePart=part.id else repair(repairSlots.single(),!part.missing)
-                    }) {
-                        Text(stringResource(when {
-                            repairSlots.size>1 -> R.string.feedback_choose_required_set
-                            part.missing -> R.string.edit_set
-                            part.video!=null -> R.string.replace_video
-                            else -> R.string.pick_video
-                        }))
+                    if(part.missing && repairSlots.isNotEmpty()) TextButton(enabled=!saving,onClick=::openRepair) {
+                        Text(stringResource(if(repairSlots.size>1) R.string.feedback_choose_required_set else R.string.edit_set))
                     }
-                    if(part.id=="day") TextButton(onClick={dayEditor=true},enabled=!saving) { Text(stringResource(R.string.day_feedback)) }
-                    if(name!=null && name !in pending && w.exerciseNotes[name].orEmpty().isNotBlank() && editAnchor[name]==part.id)
-                        TextButton(onClick={editExercise(name)},enabled=!saving) { Text(stringResource(R.string.exercise_feedback)) }
                     if(!part.missing) {
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Button(onClick={
