@@ -28,6 +28,8 @@ data class TrainingDayItem(val plan:PlannedDay,val context:String,val dayNumber:
     val complete:Boolean=session?.finished==true
     val importedFull:Boolean=session==null && total>0 && plan.exercises.any { it.sets.isNotEmpty() } && recorded==total && plan.exercises.none { it.countMismatch || (!it.warmup && it.sets.isEmpty()) }
     val importedProgress:Boolean=WorkoutChecklist.importedKeys(plan).isNotEmpty() || plan.exercises.any { e->e.raw.isNotBlank() || e.sets.any { s->s.actual!=null || s.measurement!=null || s.rawActual.isNotBlank() } }
+    val sessionRpe:String?=(if(complete) session?.rpe else if(importedFull) plan.week.sessionRpeText else null)
+        ?.takeIf { TrainingStatistics.scalar(it)!=null }
     val evidence:DayEvidence=DayEvidence(Publication.AVAILABLE,complete,session?.let { it.timing.startedAt!=null || it.sets.isNotEmpty() || it.checkedItems.isNotEmpty() }==true,importedProgress,importedFull)
 }
 

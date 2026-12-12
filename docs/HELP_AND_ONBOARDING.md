@@ -66,3 +66,5 @@ Build 45 refinement: DE/EN settings root category navigation and Training/Genera
 Build 46 localized Training help covers direct red/green camera, original-file URI and storage, tap/long hold set number, optional link/remove/film substitution, BW maps to zero additional kg, swipe left half/right rough and repeat to undo, menu fallback. Feedback help existing archive/receipt rules remain. Device test and help-route acceptance pending.
 
 Build 47: DE/EN Feedback Help explains camera select/replace and pencil edit existing exercise/day feedback, not set values. Existing completion, repair, archive and training-first instructions remain. Device check pending.
+
+Build 48: new root Stats contextual DE/EN help describes source filters, views, variants, range, units, point selection, formulas/coverage, BW, chronological limits, read-only disconnected Google Sheets import dialog and overlapping block treatment. Training help describes Session RPE on completed days. No new tour; device/help audit pending.

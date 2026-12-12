@@ -1,0 +1,76 @@
+package com.grizzlylog.app
+
+import android.content.Context
+import com.grizzlylog.core.*
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class StatisticsSource(val id:String,val title:String,val tabs:List<SheetTab>,val total:Int,val data:StatsDataset)
+
+/** Disconnected read-only imports have a separate manifest and cache namespace.
+ * They never enter the active plan, write candidate or background refresh catalog. */
+class StatisticsArchive(context:Context) {
+    private val app=context.applicationContext
+    private val prefs=app.getSharedPreferences("statistics_sources_v1",Context.MODE_PRIVATE)
+    private fun cache(id:String,tab:SheetTab)=PlanCache(app,"statistics-archive/"+PlanParser.digest(id)+"/"+tab.id+".json")
+    private fun manifest(id:String,title:String,tabs:List<SheetTab>,total:Int)=JSONObject()
+        .put("id",id).put("title",title).put("total",total)
+        .put("tabs",JSONArray(tabs.map { JSONObject().put("id",it.id).put("name",it.name) }))
+    @Synchronized fun load():List<StatisticsSource> {
+        val sources=mutableListOf<StatisticsSource>()
+        for((id,value) in prefs.all) {
+            if(Thread.currentThread().isInterrupted) throw InterruptedException()
+            try {
+                val o=JSONObject(value as String)
+                check(id==o.getString("id") && SpreadsheetLink.parse(id)==id)
+                val arr=o.getJSONArray("tabs")
+                val tabs=(0 until arr.length()).map { i->arr.getJSONObject(i).let { SheetTab(it.getInt("id"),it.getString("name")) } }
+                var dataset=StatsDataset()
+                val loaded=mutableListOf<SheetTab>()
+                for(tab in tabs) {
+                    if(Thread.currentThread().isInterrupted) throw InterruptedException()
+                    val p=runCatching { cache(id,tab).read() }.getOrNull()?.takeIf { it.sheet==id && it.tab==tab } ?: continue
+                    val block=ArchivedBlock(tab,PlanProjection.build(p.data,p.names),p.fetchedAt)
+                    dataset=dataset.plus(StatisticsProjection.build(emptyList(),id,listOf(block)));loaded.add(tab)
+                }
+                sources.add(StatisticsSource(id,o.getString("title"),loaded,o.getInt("total"),dataset))
+            } catch(e:InterruptedException) { throw e } catch(_:Exception) { /* isolate malformed source */ }
+        }
+        return sources.sortedBy { it.title.lowercase() }
+    }
+    @Synchronized fun import(id:String,title:String,token:String,progress:(Int,Int)->Unit):StatisticsSource {
+        val reader=SheetsReader(token)
+        val tabs=reader.tabs(id)
+        val candidates=PlanSelection.blocks(tabs.map { BlockEntry(it.id,it.name) }).mapNotNull { b->tabs.firstOrNull { it.id==b.id } }
+        require(candidates.isNotEmpty())
+        var data=StatsDataset()
+        val loaded=mutableListOf<SheetTab>()
+        val previous=prefs.getString(id,null)?.let { JSONObject(it).getJSONArray("tabs") }
+        val priorTabs=(0 until (previous?.length() ?: 0)).map { i->previous!!.getJSONObject(i).let { SheetTab(it.getInt("id"),it.getString("name")) } }
+        for((index,tab) in candidates.withIndex()) {
+            if(Thread.currentThread().isInterrupted) throw InterruptedException()
+            progress(index+1,candidates.size)
+            try {
+                val grid=reader.grid(id,tab,compact=true)
+                val names=emptyMap<Pair<Int,Int>,String>()
+                val projection=PlanProjection.build(grid,names)
+                if(projection.days.isEmpty()) continue
+                cache(id,tab).save(CachedPlan(id,tab,tabs,grid,names,System.currentTimeMillis()))
+                data=data.plus(StatisticsProjection.build(emptyList(),id,listOf(ArchivedBlock(tab,projection,0))))
+                loaded.add(tab)
+            } catch(e:InterruptedException) { throw e }
+            catch(_:Exception) {
+                // A failed refresh never drops a previously readable snapshot.
+                val old=priorTabs.firstOrNull { it==tab }?.let { runCatching { cache(id,it).read() }.getOrNull() }
+                if(old!=null && old.sheet==id && old.tab==tab) {
+                    val p=PlanProjection.build(old.data,old.names)
+                    data=data.plus(StatisticsProjection.build(emptyList(),id,listOf(ArchivedBlock(tab,p,old.fetchedAt))))
+                    loaded.add(tab)
+                }
+            }
+        }
+        check(loaded.isNotEmpty())
+        check(prefs.edit().putString(id,manifest(id,title,loaded,candidates.size).toString()).commit())
+        return StatisticsSource(id,title,loaded,candidates.size,data)
+    }
+}

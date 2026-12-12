@@ -56,3 +56,5 @@ GL-016 Build 44 refinement removes periodic 30s write eligibility checks in favo
 Build 45 GL-018 user-requested P0 feedback usability refinement during P1 full-workout acceptance. Separate day detail, focused queue and reversible archive. Continue normal training/feedback then flight-mode and roundtrip comparison; no priority deviation.
 
 Build 46 GL-019 P0/P1 acceptance fixes from first complete training: explicit date-target-independent writes, video/link and feedback improvements, BW and rep flags. Continue full workout and flight-mode comparison. GL-020 Garmin bodyweight import deferred P2; Health Connect first with optional official API evaluation. No priority deviation.
+
+Build 48 GL-006/GL-021: user explicitly requests P2 stats before remaining P1 full copy/offline acceptance. Implement bounded first statistics view and isolated Google Sheets archive snapshot import; current synchronization unchanged. GL-020 and advanced statistics/file formats deferred. Continue P1 verification, then complete device and metric audit; no main release.
