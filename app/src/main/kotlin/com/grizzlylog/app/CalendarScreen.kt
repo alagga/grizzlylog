@@ -68,7 +68,8 @@ fun CalendarScreen(sessions:List<LocalSession>,meets:List<Competition>?,busy:Boo
     val green=workoutGreen()
     val gold=MaterialTheme.colorScheme.primary
     val currentMeets=meetsByDate[selected].orEmpty()
-    val currentWorkouts=dated[selected].orEmpty().sortedBy { it.timing.endedAt }
+    val currentWorkouts=remember(dated,selected) { dated[selected].orEmpty().sortedBy { it.timing.endedAt } }
+    val undated=remember(sessions,dated) { sessions.count { it.finished }-dated.values.sumOf { it.size } }
     editor?.let { id->
         val existing=meets?.firstOrNull { it.id==id }
         if(id=="new" || existing!=null) CompetitionEditor(existing,selected,busy,
@@ -105,7 +106,7 @@ fun CalendarScreen(sessions:List<LocalSession>,meets:List<Competition>?,busy:Boo
                         }
                     }
                     Row(Modifier.fillMaxWidth()) {
-                        for(day in DayOfWeek.entries) Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
+                        for(day in DayOfWeek.values()) Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
                             Text(day.getDisplayName(TextStyle.SHORT,Locale.getDefault()),style=MaterialTheme.typography.labelSmall,
                                 maxLines=1,overflow=TextOverflow.Clip)
                         }
@@ -189,7 +190,6 @@ fun CalendarScreen(sessions:List<LocalSession>,meets:List<Competition>?,busy:Boo
                 }
             }
         }
-        val undated=remember(sessions,dated) { sessions.count { it.finished }-dated.values.sumOf { it.size } }
         if(undated>0) item {
             Text(stringResource(R.string.calendar_undated,undated),modifier=Modifier.padding(horizontal=GrizzlyLayout.pageInset),
                 style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)

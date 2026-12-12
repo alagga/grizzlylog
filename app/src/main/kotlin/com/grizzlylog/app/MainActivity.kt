@@ -51,6 +51,33 @@ import java.security.MessageDigest
 class MainActivity : ComponentActivity() {
     private val local by lazy { LocalTraining(this) }
     private val cache by lazy { PlanCache(this) }
+    private val competitionStore by lazy { CompetitionStore(this) }
+    private var calendarMeets by mutableStateOf<List<Competition>?>(null)
+    private var calendarBusy by mutableStateOf(false)
+    private var calendarLoadFailed by mutableStateOf(false)
+    private fun loadCompetitions() {
+        if(calendarBusy || calendarMeets!=null || isDestroyed) return
+        calendarBusy=true;calendarLoadFailed=false
+        sessionExecutor.execute {
+            val result=runCatching { competitionStore.all() }
+            runOnUiThread { if(!isDestroyed) {
+                calendarBusy=false
+                result.onSuccess { calendarMeets=it }.onFailure { calendarLoadFailed=true;diagnostics.event("calendar_load_failed") }
+            } }
+        }
+    }
+    private fun mutateCompetition(action:()->List<Competition>,onResult:(Boolean)->Unit) {
+        if(calendarBusy || calendarMeets==null || isDestroyed) { onResult(false);return }
+        calendarBusy=true
+        sessionExecutor.execute {
+            val result=runCatching(action)
+            runOnUiThread { if(!isDestroyed) {
+                calendarBusy=false
+                result.onSuccess { calendarMeets=it;diagnostics.event("calendar_saved");onResult(true) }
+                    .onFailure { diagnostics.event("calendar_save_failed");toast(R.string.local_save_error);onResult(false) }
+            } }
+        }
+    }
     private var sessions by mutableStateOf<List<LocalSession>>(emptyList())
     private var screen by mutableIntStateOf(1)
     private var settingsSection by mutableStateOf(SettingsSection.ROOT)
@@ -549,9 +576,9 @@ class MainActivity : ComponentActivity() {
         if(uri!=null && pendingWrite==null && !autoWriting) executor.execute {
             val result=runCatching {
                 val raw=contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(12000001) }
-                require(raw.size<=12000000);val count=local.restore(raw.toString(Charsets.UTF_8));diagnostics.event("backup_imported",count);count to local.all()
+                require(raw.size<=12000000);val count=local.restore(raw.toString(Charsets.UTF_8));diagnostics.event("backup_imported",count);Triple(count,local.all(),competitionStore.all())
             }
-            runOnUiThread { result.onSuccess { (count,rows)->publishSessions(rows);sessionExecutor.execute { WorkoutNotification.sync(this) };Toast.makeText(this,getString(R.string.backup_count,count),Toast.LENGTH_LONG).show() }.onFailure { diagnostics.event("backup_import_failed");toast(R.string.backup_error) } }
+            runOnUiThread { result.onSuccess { (count,rows,meets)->calendarMeets=meets;calendarLoadFailed=false;publishSessions(rows);sessionExecutor.execute { WorkoutNotification.sync(this) };Toast.makeText(this,getString(R.string.backup_count,count),Toast.LENGTH_LONG).show() }.onFailure { diagnostics.event("backup_import_failed");toast(R.string.backup_error) } }
         }
     }
     private fun java.io.InputStream.readNBytesCompat(max:Int):ByteArray {
@@ -1279,13 +1306,16 @@ class MainActivity : ComponentActivity() {
             Surface(modifier=Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
                 LaunchedEffect(screen) {
                     if(screen==4) loadStatisticsSources() else cancelStatisticsImport()
+                    if(screen==5) loadCompetitions()
                 }
                 val stateHolder=rememberSaveableStateHolder()
                 var feedbackDay by rememberSaveable { mutableStateOf<String?>(null) }
+                var calendarWorkoutId by rememberSaveable { mutableStateOf<String?>(null) }
                 fun navigateUp() {
                     when {
                         settings -> if(settingsSection==SettingsSection.ROOT) settings=false else settingsSection=SettingsSection.ROOT
                         screen==2 && feedbackDay!=null -> feedbackDay=null
+                        screen==5 && calendarWorkoutId!=null -> calendarWorkoutId=null
                         detailContext!=null -> detailContext=null
                         screen==1 && workoutOpen -> workoutOpen=false
                         screen==0 && blockPicker -> blockPicker=false
@@ -1476,7 +1506,7 @@ class MainActivity : ComponentActivity() {
                     text={OutlinedTextField(editLink,{editLink=it},label={Text(stringResource(R.string.sheet_link))},modifier=Modifier.fillMaxWidth(),singleLine=true)},
                     confirmButton={TextButton(enabled=SpreadsheetLink.parse(editLink)!=null&&!autoWriting&&!actionsBlocked,onClick={connectionDialog=false;refresh(editLink,true)}) {Text(stringResource(R.string.connect))}},
                     dismissButton={TextButton(onClick={connectionDialog=false}){Text(stringResource(android.R.string.cancel))}})
-                if(help) GrizzlyHelpDialog(overview=when(screen){0->R.string.help_plan;1->R.string.help_training;2->R.string.help_feedback;4->R.string.help_statistics;else->R.string.help_history},includeReview=screen==0 || screen==3,onClose={help=false})
+                if(help) GrizzlyHelpDialog(overview=when(screen){0->R.string.help_plan;1->R.string.help_training;2->R.string.help_feedback;4->R.string.help_statistics;5->R.string.help_calendar;else->R.string.help_history},includeReview=screen==0 || screen==3,onClose={help=false})
                 abortTarget?.let { s->AlertDialog(onDismissRequest={abortTarget=null},title={Text(stringResource(R.string.abort_workout))},text={Text(stringResource(R.string.abort_workout_info))},confirmButton={TextButton(enabled=!saving,onClick={saveTimingSession(s.abort()) { ok->if(ok){abortTarget=null;workoutOpen=false;workoutId=null;detailContext=null;diagnostics.event("workout_aborted");refreshAfterWorkout()} }}){Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={abortTarget=null}){Text(stringResource(android.R.string.cancel))}}) }
                 val changed=context!=null && plan!=null && sessions.any { it.context==context && it.fingerprint!=plan.fingerprint }
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -1484,8 +1514,10 @@ class MainActivity : ComponentActivity() {
                     val isDetail=screen==1 && detail!=null
                     val isBlockPicker=screen==0 && blockPicker
                     val feedbackDetail=if(screen==2) feedbackSessions.firstOrNull { it.id==feedbackDay } else null
-                    val nested=isWorkout || isDetail || isBlockPicker || feedbackDetail!=null
+                    val calendarWorkout=if(screen==5) sessions.firstOrNull { it.id==calendarWorkoutId && it.finished && it.timing.endedAt!=null } else null
+                    val nested=isWorkout || isDetail || isBlockPicker || feedbackDetail!=null || calendarWorkout!=null
                     val title=when {
+                        calendarWorkout!=null -> calendarWorkout.day
                         feedbackDetail!=null -> feedbackDetail.day
                         isDetail -> detail!!.plan.day.title
                         isWorkout -> plan!!.day.title
@@ -1494,6 +1526,7 @@ class MainActivity : ComponentActivity() {
                         screen==1 -> stringResource(R.string.nav_training)
                         screen==2 -> stringResource(R.string.feedback)
                         screen==4 -> stringResource(R.string.stats_title)
+                        screen==5 -> stringResource(R.string.calendar_title)
                         else -> stringResource(R.string.history)
                     }
                     GrizzlyTopBar(title,onUp=if(nested) ::navigateUp else null,branded=!nested,blockName=chosen?.name,offline=offline) {
@@ -1559,6 +1592,10 @@ class MainActivity : ComponentActivity() {
                             {s->abortTarget=s},Modifier.fillMaxSize(),weekStatuses)
                         screen==2 -> FeedbackScreen(feedbackSessions,saving||pendingWrite!=null,feedbackDay,{feedbackDay=it},::archiveFeedback,{ s,done->saveSession(s,done) },::selectVideo,::shareFeedback,::copyText,Modifier.fillMaxSize())
                         screen==3 -> HistoryScreen(sessions,sheetId,chosen,projection,archiveState,Modifier.fillMaxSize().padding(horizontal=12.dp),reviewRecheck,::recheckReview,::reviewLinkOpened,!autoWriting && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
+                        screen==5 && calendarWorkout!=null -> CalendarWorkoutDetail(calendarWorkout,Modifier.fillMaxSize())
+                        screen==5 -> CalendarScreen(sessions,calendarMeets,calendarBusy,calendarLoadFailed,::loadCompetitions,{calendarWorkoutId=it},
+                            {meet,done->mutateCompetition({competitionStore.save(meet)},done)},
+                            {id,done->mutateCompetition({competitionStore.delete(id)},done)},Modifier.fillMaxSize())
                         screen==4 -> StatisticsScreen(sessions,sheetId,chosen,projection,archiveState,statisticsSources,statisticsLoading,statisticsImporting,statisticsProgress,
                             !autoWriting && !actionsBlocked && !saving && !archiveState.syncing && running.isEmpty() && !workoutOpen,::importStatisticsSource,Modifier.fillMaxSize())
                         else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
@@ -1620,12 +1657,12 @@ class MainActivity : ComponentActivity() {
                     }
                     }
                     if(!nested) NavigationBar(containerColor=MaterialTheme.colorScheme.surface,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)) {
-                        val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.history,R.string.stats_nav)
-                        val icons=listOf(R.drawable.ic_nav_plan,R.drawable.ic_nav_training,R.drawable.ic_nav_feedback,R.drawable.ic_nav_history,R.drawable.ic_nav_statistics)
+                        val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.history,R.string.stats_nav,R.string.calendar_nav)
+                        val icons=listOf(R.drawable.ic_nav_plan,R.drawable.ic_nav_training,R.drawable.ic_nav_feedback,R.drawable.ic_nav_history,R.drawable.ic_nav_statistics,R.drawable.ic_nav_calendar)
                         labels.forEachIndexed { index,id ->
-                            NavigationBarItem(selected=screen==index,onClick={detailContext=null;feedbackDay=null;if(index==1 && screen==1) workoutOpen=false;if(index==0){if(screen!=0){blockPicker=false};acknowledgeBlocks();workoutOpen=false};screen=index;diagnostics.event("navigation_changed",index);scheduleAutoSync(flush=true)},
-                                icon={BadgedBox(badge={if(index==0 && newBlocks.isNotEmpty()) Badge {Text(newBlocks.size.toString())}}) { Icon(painterResource(icons[index]),contentDescription=null,modifier=Modifier.size(24.dp)) }},
-                                label={Text(stringResource(id),maxLines=1,style=MaterialTheme.typography.labelSmall)},
+                            NavigationBarItem(selected=screen==index,onClick={detailContext=null;feedbackDay=null;calendarWorkoutId=null;if(index==1 && screen==1) workoutOpen=false;if(index==0){if(screen!=0){blockPicker=false};acknowledgeBlocks();workoutOpen=false};screen=index;diagnostics.event("navigation_changed",index);scheduleAutoSync(flush=true)},
+                                icon={BadgedBox(badge={if(index==0 && newBlocks.isNotEmpty()) Badge {Text(newBlocks.size.toString())}}) { Icon(painterResource(icons[index]),contentDescription=stringResource(id),modifier=Modifier.size(24.dp)) }},
+                                label={Text(stringResource(id),maxLines=1,style=MaterialTheme.typography.labelSmall)},alwaysShowLabel=false,
                                 colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.primary,
                                     selectedTextColor=MaterialTheme.colorScheme.primary,indicatorColor=MaterialTheme.colorScheme.primary.copy(alpha=.12f)))
                         }

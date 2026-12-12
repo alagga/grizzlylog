@@ -58,3 +58,5 @@ Build 45 GL-018 user-requested P0 feedback usability refinement during P1 full-w
 Build 46 GL-019 P0/P1 acceptance fixes from first complete training: explicit date-target-independent writes, video/link and feedback improvements, BW and rep flags. Continue full workout and flight-mode comparison. GL-020 Garmin bodyweight import deferred P2; Health Connect first with optional official API evaluation. No priority deviation.
 
 Build 48 GL-006/GL-021: user explicitly requests P2 stats before remaining P1 full copy/offline acceptance. Implement bounded first statistics view and isolated Google Sheets archive snapshot import; current synchronization unchanged. GL-020 and advanced statistics/file formats deferred. Continue P1 verification, then complete device and metric audit; no main release.
+
+Build 49 GL-022: user requests calendar and meet tracking as a second explicit early P2 slice. Preserve training/Sheet write isolation, no new periodic reads. Continue P1 full normal and offline acceptance and GL-009 focused foundation audit; later competition statistics, historical actual date assignment and GL-020 only after core validation.
