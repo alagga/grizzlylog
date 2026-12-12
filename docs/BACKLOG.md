@@ -124,3 +124,5 @@ GL-022 implemented and CI verified in Build49 (PR #53); on-device acceptance rem
 
 ## GL-023 — Unified statistics and detached-plan settings (P2 UX refinement)
 Issue #54. Remove separate History root, keep raw exercise/session history under Statistics, five bottom labels. Move import/refresh and per-source import review to Settings > Archived plans. Reuse existing review classifications and acknowledge keys scoped to source; detached historical full-block explicit read-only recheck, no automatic recheck or active-plan write path. Retain statistics source filters, cached blocks, local data and active Plan review. Device and CI acceptance pending; source removal, backup of detached snapshots and advanced analytics remain deferred.
+
+GL-023 implemented and CI verified Build50; device labels and live detached review acceptance pending. See [audit](audits/2026-12-12-build50.md).

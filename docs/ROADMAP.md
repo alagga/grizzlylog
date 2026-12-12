@@ -64,3 +64,5 @@ Build 49 GL-022: user requests calendar and meet tracking as a second explicit e
 Build49 integrated, CI verified and standalone APK extracted; see [focused audit](audits/2026-12-12-build49.md). Keep GL-022 device acceptance and GL-021 coverage comparison open, then P1 normal/offline acceptance and GL-009. No main release.
 
 Build 50 GL-023: consolidate statistics/history and move detached plan management to Settings. Small usability refinement of GL-021, no additional P0–P3 deviation. Continue actual data and device acceptance, P1 and GL-009.
+
+Build50 integrated with CI verification; device/source acceptance remains open. See [focused audit](audits/2026-12-12-build50.md).
