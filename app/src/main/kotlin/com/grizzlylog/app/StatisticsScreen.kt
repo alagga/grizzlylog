@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -26,18 +27,36 @@ private fun formatted(n:Double?):String=n?.let { NumberFormat.getNumberInstance(
 
 @Composable
 fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab?,selectedPlan:PlanProjection?,archive:ArchiveState,
-                     sources:List<StatisticsSource>,loading:Boolean,importing:Boolean,importProgress:Pair<Int,Int>?,
-                     canImport:Boolean,onImport:(String,String)->Unit,modifier:Modifier=Modifier) {
-    var source by rememberSaveable { mutableStateOf("all") }
+                     sources:List<StatisticsSource>,loading:Boolean,modifier:Modifier=Modifier) {
     var mode by rememberSaveable { mutableStateOf("overview") }
+    val holder=rememberSaveableStateHolder()
+    Column(modifier.fillMaxSize()) {
+        GrizzlyChipStrip {
+            item { FilterChip(mode=="overview",{mode="overview"},{Text(stringResource(R.string.stats_overview))}) }
+            item { FilterChip(mode=="exercises",{mode="exercises"},{Text(stringResource(R.string.stats_exercises))}) }
+            item { FilterChip(mode=="sessions",{mode="sessions"},{Text("Session RPE")}) }
+            item { FilterChip(mode=="history",{mode="history"},{Text(stringResource(R.string.history))}) }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if(mode=="history") holder.SaveableStateProvider("history") {
+                HistoryScreen(sessions,sheet,selectedTab,selectedPlan,archive,Modifier.fillMaxSize())
+            } else holder.SaveableStateProvider("charts") {
+                StatisticsCharts(sessions,sheet,selectedTab,selectedPlan,archive,sources,loading,mode,{mode=it},Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatisticsCharts(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab?,selectedPlan:PlanProjection?,archive:ArchiveState,
+                     sources:List<StatisticsSource>,loading:Boolean,mode:String,onMode:(String)->Unit,modifier:Modifier=Modifier) {
+    var source by rememberSaveable { mutableStateOf("all") }
     var category by rememberSaveable { mutableStateOf(StatsCategory.MAIN.name) }
     var query by rememberSaveable { mutableStateOf("") }
     var exercise by rememberSaveable { mutableStateOf<String?>(null) }
     var range by rememberSaveable { mutableIntStateOf(30) }
     var weekly by rememberSaveable { mutableStateOf(false) }
-    var importDialog by rememberSaveable { mutableStateOf(false) }
-    var url by rememberSaveable { mutableStateOf("") }
-    var title by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(mode) { if(mode!="exercises") exercise=null }
     val blocks=remember(sheet,selectedTab,selectedPlan,archive.blocks,archive.sheet) {
         val map=if(archive.sheet==sheet) archive.blocks.toMutableMap() else mutableMapOf()
         if(selectedTab!=null && selectedPlan!=null) map[selectedTab.id]=ArchivedBlock(selectedTab,selectedPlan,0)
@@ -75,15 +94,10 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
     LazyColumn(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
         item {
             Column(Modifier.padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.stats_title),style=MaterialTheme.typography.titleLarge)
-                Text(stringResource(R.string.stats_chronology),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                 Text(stringResource(R.string.stats_chronology),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 if(archive.syncing || loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if(archive.sheet==sheet && archive.total>0) Text(stringResource(R.string.stats_blocks,blocks.size,archive.total),style=MaterialTheme.typography.labelMedium)
-                if(importing) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                    importProgress?.let { Text(stringResource(R.string.stats_import_progress,it.first,it.second)) }
-                }
-            }
+             }
         }
         item {
             GrizzlyChipStrip {
@@ -97,17 +111,9 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
                 if(source=="all" && (combined?.second ?: 0)>0) Text(stringResource(R.string.stats_overlap,combined!!.second),style=MaterialTheme.typography.bodySmall)
                 sources.firstOrNull { it.id==source }?.let { Text(stringResource(R.string.stats_blocks,it.tabs.size,it.total),style=MaterialTheme.typography.labelMedium) }
                 if((data?.excluded ?: 0)>0) Text(stringResource(R.string.stats_excluded,data!!.excluded),style=MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick={importDialog=true},enabled=canImport&&!importing&&!loading,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.stats_import)) }
-            }
+             }
         }
-        item {
-            GrizzlyChipStrip {
-                item { FilterChip(mode=="overview",{mode="overview";exercise=null},{Text(stringResource(R.string.stats_overview))}) }
-                item { FilterChip(mode=="exercises",{mode="exercises";exercise=null},{Text(stringResource(R.string.stats_exercises))}) }
-                item { FilterChip(mode=="sessions",{mode="sessions";exercise=null},{Text("Session RPE")}) }
-            }
-        }
-        item {
+         item {
             GrizzlyChipStrip {
                 for(n in listOf(12,30,60,0)) item(key=n) { FilterChip(range==n,{range=n},{Text(if(n==0) stringResource(R.string.stats_all_points) else n.toString())}) }
             }
@@ -119,7 +125,7 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
             }
             if(mainCards.isEmpty()) item { Text(stringResource(R.string.stats_no_data),modifier=Modifier.padding(horizontal=12.dp)) }
             items(mainCards,key={it.first.key}) { (e,points)->
-                Card(onClick={mode="exercises";category=e.category.name;exercise=e.key},modifier=Modifier.padding(horizontal=12.dp).fillMaxWidth()) {
+                Card(onClick={onMode("exercises");category=e.category.name;exercise=e.key},modifier=Modifier.padding(horizontal=12.dp).fillMaxWidth()) {
                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Text(e.name,style=MaterialTheme.typography.titleMedium)
                         val best=remember(points) { points.mapNotNull { it.value }.maxOrNull() }
@@ -129,7 +135,7 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
                 }
             }
             item {
-                Card(onClick={mode="sessions"},modifier=Modifier.padding(horizontal=12.dp).fillMaxWidth()) {
+                Card(onClick={onMode("sessions")},modifier=Modifier.padding(horizontal=12.dp).fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) { StatsChart("Session RPE","",sessionPoints,range,10.0) }
                 }
             }
@@ -211,14 +217,7 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
             }
         }
     }
-    if(importDialog) AlertDialog(onDismissRequest={importDialog=false},title={Text(stringResource(R.string.stats_import))},
-        text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.stats_import_info))
-            OutlinedTextField(title,{title=it.take(80)},label={Text(stringResource(R.string.stats_source_name))},singleLine=true)
-            OutlinedTextField(url,{url=it.take(1000)},label={Text(stringResource(R.string.sheet_link))},singleLine=true)
-        }},confirmButton={TextButton(enabled=canImport && title.isNotBlank() && SpreadsheetLink.parse(url)!=null && SpreadsheetLink.parse(url)!=sheet,
-            onClick={importDialog=false;onImport(url,title);url="";title=""}) { Text(stringResource(R.string.stats_import)) }},
-        dismissButton={TextButton(onClick={importDialog=false}) { Text(stringResource(android.R.string.cancel)) }})
+
 }
 
 @Composable

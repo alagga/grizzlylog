@@ -16,9 +16,10 @@ class StatisticsArchive(context:Context) {
     private fun manifest(id:String,title:String,tabs:List<SheetTab>,total:Int)=JSONObject()
         .put("id",id).put("title",title).put("total",total)
         .put("tabs",JSONArray(tabs.map { JSONObject().put("id",it.id).put("name",it.name) }))
-    @Synchronized fun load():List<StatisticsSource> {
+    @Synchronized fun load(onlyId:String?=null):List<StatisticsSource> {
         val sources=mutableListOf<StatisticsSource>()
         for((id,value) in prefs.all) {
+            if(onlyId!=null && id!=onlyId) continue
             if(Thread.currentThread().isInterrupted) throw InterruptedException()
             try {
                 val o=JSONObject(value as String)
@@ -37,6 +38,35 @@ class StatisticsArchive(context:Context) {
             } catch(e:InterruptedException) { throw e } catch(_:Exception) { /* isolate malformed source */ }
         }
         return sources.sortedBy { it.title.lowercase() }
+    }
+    @Synchronized fun review(source:StatisticsSource):ArchiveState {
+        val blocks=mutableMapOf<Int,ArchivedBlock>()
+        val failed=mutableSetOf<Int>()
+        for(tab in source.tabs) {
+            if(Thread.currentThread().isInterrupted) throw InterruptedException()
+            val block=runCatching {
+                val p=requireNotNull(cache(source.id,tab).read())
+                require(p.sheet==source.id && p.tab==tab)
+                ArchivedBlock(tab,PlanProjection.build(p.data,p.names),p.fetchedAt)
+            }.getOrNull()
+            if(block==null) failed.add(tab.id) else blocks[tab.id]=block
+        }
+        return ArchiveState(source.id,blocks,failed,source.total)
+    }
+    /** Explicit read-only full-block recheck within the detached cache namespace. */
+    @Synchronized fun recheck(source:StatisticsSource,tabId:Int,token:String):Pair<StatisticsSource,ArchiveState> {
+        val tab=source.tabs.single { it.id==tabId }
+        val old=requireNotNull(cache(source.id,tab).read())
+        require(old.sheet==source.id && old.tab==tab)
+        val grid=SheetsReader(token).grid(source.id,tab,compact=true)
+        val projection=PlanProjection.build(grid,old.names)
+        require(projection.days.isNotEmpty())
+        if(Thread.currentThread().isInterrupted) throw InterruptedException()
+        cache(source.id,tab).save(CachedPlan(source.id,tab,old.tabs,grid,old.names,System.currentTimeMillis()))
+        val updated=load(source.id).single()
+        val state=review(updated)
+        require(tabId in state.blocks)
+        return updated to state
     }
     @Synchronized fun import(id:String,title:String,token:String,progress:(Int,Int)->Unit):StatisticsSource {
         val reader=SheetsReader(token)

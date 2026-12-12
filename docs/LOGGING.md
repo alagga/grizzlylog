@@ -42,3 +42,5 @@ Build 44 auto_sync_enabled/disabled/auth_needed, auto_sync_requested/verified/co
 Build 46: Build45 recording contains 9 verified auto batches, 3036–4933 ms (mean 4382 ms), 16 local set confirmations, no transport failure events. Backup shows 11 imported of 16 for most recent finished session. Read-only inspection of authorized copy confirms two blank grouped actual cells alongside date-formatted displayed rep ranges, matching planner exclusion. Add privacy-safe auto_sync_plan_destination/layout/prescription/remote_slot/roundtrip/note/journal/note_baseline counters, video_reference_save_failed. No cell text, user IDs, URI, source name, or personal feedback stored in diagnostic events. No developer write; pending recovery on app test.
 
 Build 49 calendar uses fixed event codes calendar_load_failed, calendar_saved, calendar_save_failed, without competition names, dates, attempts, IDs or workout details. Backup event counts retain session semantics; no new network diagnostics or polling.
+
+Build 50 adds statistics_recheck_complete/failed fixed event codes, no IDs, names, actual values or links. No new network polling.

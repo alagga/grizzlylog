@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 
-enum class SettingsSection { ROOT, TRAINING, GENERAL, DIAGNOSTICS, BACKUP, DEVELOPER }
+enum class SettingsSection { ROOT, TRAINING, GENERAL, ARCHIVES, DIAGNOSTICS, BACKUP, DEVELOPER }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

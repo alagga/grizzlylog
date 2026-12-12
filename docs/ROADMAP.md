@@ -62,3 +62,5 @@ Build 48 GL-006/GL-021: user explicitly requests P2 stats before remaining P1 fu
 Build 49 GL-022: user requests calendar and meet tracking as a second explicit early P2 slice. Preserve training/Sheet write isolation, no new periodic reads. Continue P1 full normal and offline acceptance and GL-009 focused foundation audit; later competition statistics, historical actual date assignment and GL-020 only after core validation.
 
 Build49 integrated, CI verified and standalone APK extracted; see [focused audit](audits/2026-12-12-build49.md). Keep GL-022 device acceptance and GL-021 coverage comparison open, then P1 normal/offline acceptance and GL-009. No main release.
+
+Build 50 GL-023: consolidate statistics/history and move detached plan management to Settings. Small usability refinement of GL-021, no additional P0–P3 deviation. Continue actual data and device acceptance, P1 and GL-009.
