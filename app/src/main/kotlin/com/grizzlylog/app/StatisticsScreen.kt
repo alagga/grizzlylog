@@ -47,7 +47,10 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
     LaunchedEffect(sessions,sheet,blocks) {
         active=withContext(Dispatchers.Default) { StatisticsProjection.build(sessions,sheet,blocks) }
     }
-    val combined=remember(active,sources) { active?.let { TrainingStatistics.combined(it,sources.filter { it.id!=sheet }.map { it.data }) } }
+    var combined by remember(active,sources,sheet) { mutableStateOf<Pair<StatsDataset,Int>?>(null) }
+    LaunchedEffect(active,sources,sheet) {
+        combined=active?.let { a->withContext(Dispatchers.Default) { TrainingStatistics.combined(a,sources.filter { it.id!=sheet }.map { it.data }) } }
+    }
     val data=when(source) {
         "all"->combined?.first
         "current"->active
@@ -56,8 +59,10 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
     var exercises by remember(data) { mutableStateOf<List<ExerciseStats>?>(null) }
     LaunchedEffect(data) { exercises=data?.let { withContext(Dispatchers.Default) { TrainingStatistics.exercises(it) } } }
     val selected=exercises?.firstOrNull { it.key==exercise }
-    val visible=remember(exercises,category,query) { exercises.orEmpty().filter {
-        it.category.name==category && (query.isBlank() || it.name.contains(query,true) || it.key.contains(query,true))
+    var family by rememberSaveable { mutableStateOf("all") }
+    val visible=remember(exercises,category,query,family) { exercises.orEmpty().filter {
+        it.category.name==category && (category!=StatsCategory.VARIANT.name || family=="all" || it.family?.name==family) &&
+            (query.isBlank() || it.name.contains(query,true) || it.key.contains(query,true))
     } }
     var charts by remember(selected,weekly) { mutableStateOf<Map<StatsMetric,List<StatsPoint>>?>(null) }
     LaunchedEffect(selected,weekly) {
@@ -117,6 +122,8 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
                 Card(onClick={mode="exercises";category=e.category.name;exercise=e.key},modifier=Modifier.padding(horizontal=12.dp).fillMaxWidth()) {
                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Text(e.name,style=MaterialTheme.typography.titleMedium)
+                        val best=remember(points) { points.mapNotNull { it.value }.maxOrNull() }
+                        if(best!=null) Text(stringResource(R.string.stats_best,formatted(best)),style=MaterialTheme.typography.labelMedium)
                         StatsChart(stringResource(R.string.stats_e1rm),"kg",points,range)
                     }
                 }
@@ -127,7 +134,14 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
                 }
             }
         } else if(mode=="sessions") {
-            item { Card(Modifier.padding(horizontal=12.dp).fillMaxWidth()) { Column(Modifier.padding(12.dp)) { StatsChart("Session RPE","",sessionPoints,range,10.0) } } }
+            item { Card(Modifier.padding(horizontal=12.dp).fillMaxWidth()) {
+                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    val values=remember(sessionPoints,range) { (if(range==0) sessionPoints else sessionPoints.takeLast(range)).mapNotNull { it.value } }
+                    if(values.isNotEmpty()) Text(stringResource(R.string.stats_session_summary,values.size,formatted(values.average())),style=MaterialTheme.typography.labelMedium)
+                    StatsChart("Session RPE","",sessionPoints,range,10.0)
+                }
+            } }
+        
         } else {
             item {
                 GrizzlyChipStrip {
@@ -141,6 +155,18 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
                 }
             }
             if(selected==null) {
+                if(category==StatsCategory.VARIANT.name) item {
+                    GrizzlyChipStrip {
+                        item { FilterChip(family=="all",{family="all"},{Text(stringResource(R.string.stats_all_points))}) }
+                        for(f in LiftFamily.entries) item(key=f.name) {
+                            FilterChip(family==f.name,{family=f.name},{Text(stringResource(when(f) {
+                                LiftFamily.SQUAT->R.string.stats_squat
+                                LiftFamily.BENCH->R.string.stats_bench
+                                LiftFamily.DEADLIFT->R.string.stats_deadlift
+                            }))})
+                        }
+                    }
+                }
                 item { OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.search_history))},singleLine=true,modifier=Modifier.padding(horizontal=12.dp).fillMaxWidth()) }
                 if(visible.isEmpty()) item { Text(stringResource(R.string.stats_no_data),modifier=Modifier.padding(horizontal=12.dp)) }
                 items(visible,key={it.key}) { e->
@@ -173,7 +199,7 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
                         StatsMetric.RPE->R.string.stats_rpe
                         StatsMetric.E1RM->R.string.stats_e1rm
                     })
-                    val unit=when(metric) { StatsMetric.LOAD,StatsMetric.E1RM->"kg";StatsMetric.VOLUME->"kg × Wdh.";StatsMetric.RPE->"" }
+                    val unit=when(metric) { StatsMetric.LOAD,StatsMetric.E1RM->"kg";StatsMetric.VOLUME->stringResource(R.string.stats_volume_unit);StatsMetric.RPE->"" }
                     Card(Modifier.padding(horizontal=12.dp).fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             StatsChart(label,unit,charts.orEmpty()[metric].orEmpty(),range,if(metric==StatsMetric.RPE) 10.0 else null)

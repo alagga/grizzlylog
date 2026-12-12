@@ -107,3 +107,5 @@ Build 44 refinement: replace 30s auto-write eligibility polling with confirmed-e
 Build 45 user feedback: separate per-day feedback navigation, sharing queue only plus pending required feedback and repairs. Optional feedback authored during training, existing optional content retained. Archive old days rather than falsely mark them sent; completed folder derived from existing receipt/review status, archive/restore and Undo local-only.
 
 Build 45 refinement user approves automatic local feedback completion after share chooser opens, reversible via compact check icon (not delivery confirmation); same explicit missing-video gate, no automatic sending. Settings organized by category, uniform overflow alignment.
+
+Build 48 user requested: Session RPE on completed day cards, dedicated Statistics tab with mainlift focus, variant/accessory filters, actual load/volume/RPE/e1RM and session RPE charts. Older plans import one-time read-only Google Sheets snapshots independent of active plan, selectable source; conservative combined nonoverlapping numbered blocks. No new write authorization. Remaining offline/current acceptance not waived.

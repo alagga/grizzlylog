@@ -8,7 +8,8 @@ object StatisticsProjection {
         val observations=mutableListOf<StatsSet>()
         val rpes=mutableListOf<StatsSession>()
         val scope=sheet?.let(PlanParser::digest)
-        val eligible=sessions.filter { scope!=null && it.sheetScope==scope }
+        val eligible=sessions.filter { scope!=null && (it.sheetScope==scope ||
+            (it.sheetScope.isBlank() && blocks.any { b->b.projection.days.any { (_,p)->LocalSession.context(requireNotNull(sheet),b.tab.id,p)==it.context && p.fingerprint==it.fingerprint } })) }
         val byContext=eligible.groupBy { it.context }
         val seen=mutableSetOf<String>()
         val blockNames=blocks.map { it.tab.name }.toMutableSet()

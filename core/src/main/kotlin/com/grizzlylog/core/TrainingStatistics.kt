@@ -6,7 +6,7 @@ enum class StatsCategory { MAIN, VARIANT, ACCESSORY }
 enum class StatsMetric { LOAD, VOLUME, RPE, E1RM }
 data class StatsMoment(val id:String,val block:String,val week:String,val day:String,
     val weekNumber:Int?,val dayNumber:Int?,val weekColumn:Int?=null) {
-    val blockNumber:Int? get()=PlanSelection.number(block)
+    val blockNumber:Int?=PlanSelection.number(block)
     val label:String get()=block+" · "+week+" · "+day
     val weekLabel:String get()=block+" · "+week
 }
@@ -78,7 +78,7 @@ object TrainingStatistics {
         return a==null || b==null || b-a>1 || b<a
     }
     fun points(sets:List<StatsSet>,metric:StatsMetric,weekly:Boolean=false):List<StatsPoint> {
-        val grouped=sets.groupBy { if(weekly) listOf(it.moment.block,it.moment.week,it.moment.weekColumn.toString()).joinToString("|") else it.moment.id }
+        val grouped=sets.groupBy { if(weekly) listOf(it.moment.block,it.moment.weekNumber?.toString() ?: it.moment.week).joinToString("|") else it.moment.id }
             .values.sortedWith { a,b->order.compare(a.first().moment,b.first().moment) }
         var previous:StatsMoment?=null
         return grouped.map { group->

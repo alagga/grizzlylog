@@ -29,6 +29,14 @@ class TrainingStatisticsTest {
         val (all,skipped)=TrainingStatistics.combined(data,listOf(older))
         assertEquals(setOf("Block 1","Block 2"),all.blocks);assertEquals(2,skipped)
     }
+    @Test fun weeklyGroupingDoesNotSplitDaySpecificColumns() {
+        val a=set("1")
+        val b=a.copy(id="2",moment=m.copy(id="d2",day="Tag 2",dayNumber=2,weekColumn=25))
+        val points=TrainingStatistics.points(listOf(a,b),StatsMetric.VOLUME,weekly=true)
+        assertEquals(1,points.size);assertEquals(1000.0,points.single().value)
+        val rpe=TrainingStatistics.sessionPoints(listOf(StatsSession(m,8.0),StatsSession(m,9.0)))
+        assertEquals(1,rpe.size);assertEquals(8.0,rpe.single().value)
+    }
     @Test fun halfRepsAreNotCleanAndGapsDoNotInventZero() {
         val a=TrainingStatistics.local("1","Bankdrücken",m,Actual(8,BigDecimal("100"),BigDecimal("9"),half=true))
         assertEquals(850.0,TrainingStatistics.points(listOf(a),StatsMetric.VOLUME).single().value)
