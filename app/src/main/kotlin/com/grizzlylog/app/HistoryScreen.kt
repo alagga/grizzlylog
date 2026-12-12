@@ -76,7 +76,7 @@ fun workoutNoteEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<Arc
     return local+imported
 }
 @Composable
-fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab?,selectedPlan:PlanProjection?,archive:ArchiveState,modifier:Modifier=Modifier,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,allowTour:Boolean) {
+fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab?,selectedPlan:PlanProjection?,archive:ArchiveState,modifier:Modifier=Modifier) {
     var query by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var mode by rememberSaveable { mutableIntStateOf(0) }
@@ -85,28 +85,28 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
         if(selectedTab!=null && selectedPlan!=null) map[selectedTab.id]=ArchivedBlock(selectedTab,selectedPlan,0)
         map.values.sortedByDescending { PlanSelection.number(it.tab.name) ?: -1 }
     }
-    var grouped by remember(sessions,sheet,blocks) { mutableStateOf<Map<String,List<HistoryEntry>>?>(null) }
-    LaunchedEffect(sessions,sheet,blocks) {
-        val result=withContext(Dispatchers.Default) { historyEntries(sessions,sheet,blocks).groupBy { ExerciseNames.historyKey(it.name) } }
-        grouped=result
+    var grouped by remember(sessions,sheet,blocks,mode) { mutableStateOf<Map<String,List<HistoryEntry>>?>(null) }
+    LaunchedEffect(sessions,sheet,blocks,mode) {
+        if(mode==0) grouped=withContext(Dispatchers.Default) { historyEntries(sessions,sheet,blocks).groupBy { ExerciseNames.historyKey(it.name) } }
     }
     val visible=remember(grouped,query) { grouped.orEmpty().entries.filter { (_,v)->v.any { it.name.contains(query,true) } }.sortedBy { it.value.first().label.title.lowercase() } }
     LazyColumn(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)) {
         item {
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                FilterChip(mode==0,{mode=0;selected=null},{Text(stringResource(R.string.history_exercises))})
-                FilterChip(mode==1,{mode=1;selected=null},{Text(stringResource(R.string.history_sessions))})
+            GrizzlyChipStrip {
+                item { FilterChip(mode==0,{mode=0;selected=null},{Text(stringResource(R.string.history_exercises))}) }
+                item { FilterChip(mode==1,{mode=1;selected=null},{Text(stringResource(R.string.history_sessions))}) }
             }
-            OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.search_history))},singleLine=true,modifier=Modifier.fillMaxWidth())
-            Text(stringResource(R.string.history_scope),style=MaterialTheme.typography.bodySmall)
-            if(archive.sheet==sheet) ArchiveSummary(archive,selectedTab?.id,recheck,onRecheck,onExternal,allowTour)
+            Column(Modifier.padding(horizontal=GrizzlyLayout.pageInset),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.search_history))},singleLine=true,modifier=Modifier.fillMaxWidth())
+                Text(stringResource(R.string.history_scope),style=MaterialTheme.typography.bodySmall)
+            }
         }
         if(mode==0) {
             if(grouped==null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            else if(visible.isEmpty()) item { Text(stringResource(R.string.no_local_workouts)) }
+            else if(visible.isEmpty()) item { Text(stringResource(R.string.no_local_workouts),modifier=Modifier.padding(horizontal=GrizzlyLayout.pageInset)) }
             for(entry in visible) {
                 item(key="exercise:"+entry.key) {
-                    Card(onClick={selected=if(selected==entry.key) null else entry.key},modifier=Modifier.fillMaxWidth()) {
+                    Card(onClick={selected=if(selected==entry.key) null else entry.key},modifier=Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset)) {
                         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                             val label=entry.value.firstOrNull { it.label.detail.isBlank() }?.label ?: entry.value.first().label
                             Text(label.title,style=MaterialTheme.typography.titleMedium)
@@ -121,7 +121,7 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
                     }
                 }
                 if(selected==entry.key) items(entry.value,key={it.id}) { s->
-                    Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=3.dp)) {
                         Text(s.block+" · "+s.week+" · "+s.day,style=MaterialTheme.typography.labelMedium)
                         if(s.label.detail.isNotBlank()) Text(s.label.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         val source=s.measurement?.display() ?: s.actual?.let { EntryCodec.encode(it,Prescription(null,null,null),Layout.GROUPED) }.orEmpty()
@@ -131,9 +131,9 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
             }
         } else {
             val visibleSessions=sessions.filter { it.block.contains(query,true) || it.day.contains(query,true) || it.sets.values.any { s->s.name.contains(query,true) } }
-            if(visibleSessions.isEmpty()) item {Text(stringResource(R.string.no_local_workouts))}
+            if(visibleSessions.isEmpty()) item {Text(stringResource(R.string.no_local_workouts),modifier=Modifier.padding(horizontal=GrizzlyLayout.pageInset))}
             items(visibleSessions,key={it.id}) { w->
-                Card(onClick={selected=if(selected==w.id) null else w.id},modifier=Modifier.fillMaxWidth()) {
+                Card(onClick={selected=if(selected==w.id) null else w.id},modifier=Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset)) {
                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Text(w.block+" · "+w.week+" · "+w.day,style=MaterialTheme.typography.titleMedium)
                         Text(stringResource(if(w.finished) R.string.finished_local else R.string.draft_local))

@@ -101,7 +101,7 @@ private fun ReviewRow.filter():ReviewFilter=when(section) {
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,allowTour:Boolean,onClose:()->Unit) {
+fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,allowTour:Boolean,historicalOnly:Boolean=false,onClose:()->Unit) {
     val context=LocalContext.current
     val prefs=context.getSharedPreferences("import-review",android.content.Context.MODE_PRIVATE)
     val scope=remember(state.sheet) { PlanParser.digest(state.sheet) }
@@ -114,7 +114,7 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
     var block by rememberSaveable { mutableStateOf<Int?>(null) }
     var blockMenu by remember { mutableStateOf(false) }
     val blocks=remember(state.blocks) { state.blocks.values.sortedByDescending { PlanSelection.number(it.tab.name) ?: -1 } }
-    val current=remember(blocks) { blocks.firstOrNull { PlanSelection.number(it.tab.name)!=null }?.tab?.id }
+    val current=remember(blocks,historicalOnly) { if(historicalOnly) null else blocks.firstOrNull { PlanSelection.number(it.tab.name)!=null }?.tab?.id }
     val rows=remember(blocks,state.sheet,current) {
         blocks.flatMap { b->b.projection.review.sortedWith(compareBy<ImportFinding>{ it.row ?: -1 }.thenBy { it.column ?: -1 }.thenBy { it.set ?: -1 }).map {
             ReviewRow(b.tab.name,b.tab.id,it,it.acknowledgementKey(state.sheet,b.tab.id),it.priority(b.tab.id==current),it.section(b.tab.id==current))
@@ -261,7 +261,10 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                         }
                     }
                 }
-                if(helpOpen) GrizzlyHelpDialog(includeReview=true,onReplay={startTour()},replayEnabled=safe,onClose={helpOpen=false})
+                if(helpOpen) {
+                    if(historicalOnly) GrizzlyHelpDialog(overview=R.string.help_archive_review,onClose={helpOpen=false})
+                    else GrizzlyHelpDialog(includeReview=true,onReplay={startTour()},replayEnabled=safe,onClose={helpOpen=false})
+                }
                 if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=10.dp)) {
                     item(key="review_controls") {
