@@ -119,3 +119,5 @@ Build 48 first GL-006 analytics slice: completed-day Session RPE; dedicated Stat
 
 ## GL-022 — Calendar and competitions (P2, user requested early)
 Issue #52. Build 49 candidate: monthly calendar with actual dated completed local sessions, read-only snapshot detail, multiple entries/date, manual dated meets and three attempts per S/B/D (open/good/no lift), best valid total and next-meet countdown; local edit/delete and backup merge, no source writes. Explicitly do not date undated historical imports or add failed attempts to training analytics. Acceptance: core calendar/time zone/leap/countdown/meet-total tests; on-device month navigation, large fonts/accessibility, date picker, nine attempts, rotation, persistence/restore, delete, running workout continuity and no new network traffic. P1/GL-009 outstanding. Future: competition PR overlays and manual date reconciliation for old plans; no invented dates.
+
+GL-022 implemented and CI verified in Build49 (PR #53); on-device acceptance remains open, see [focused audit](audits/2026-12-12-build49.md). GL-021 Build48 integrated and CI verified, device/source comparison remains open.

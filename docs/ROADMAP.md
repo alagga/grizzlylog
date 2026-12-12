@@ -60,3 +60,5 @@ Build 46 GL-019 P0/P1 acceptance fixes from first complete training: explicit da
 Build 48 GL-006/GL-021: user explicitly requests P2 stats before remaining P1 full copy/offline acceptance. Implement bounded first statistics view and isolated Google Sheets archive snapshot import; current synchronization unchanged. GL-020 and advanced statistics/file formats deferred. Continue P1 verification, then complete device and metric audit; no main release.
 
 Build 49 GL-022: user requests calendar and meet tracking as a second explicit early P2 slice. Preserve training/Sheet write isolation, no new periodic reads. Continue P1 full normal and offline acceptance and GL-009 focused foundation audit; later competition statistics, historical actual date assignment and GL-020 only after core validation.
+
+Build49 integrated, CI verified and standalone APK extracted; see [focused audit](audits/2026-12-12-build49.md). Keep GL-022 device acceptance and GL-021 coverage comparison open, then P1 normal/offline acceptance and GL-009. No main release.
