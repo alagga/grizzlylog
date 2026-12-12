@@ -93,7 +93,7 @@
     <string name="details">Details</string>
     <string name="copy_packet">Feedback kopieren</string>
     <string name="backup_title">Lokale Sicherung</string>
-    <string name="backup_info">Sichert Sätze und Notizen als JSON, ohne Videos, Plancache oder Zugangsdaten. Vorhandene Trainings werden beim Import nicht überschrieben.</string>
+    <string name="backup_info">Sichert Sätze, Notizen und Wettkämpfe als JSON, ohne Videos, Plancache oder Zugangsdaten. Import ergänzt fehlende Trainings und Wettkämpfe; vorhandene IDs bleiben unverändert.</string>
     <string name="backup_export">Sicherung exportieren</string>
     <string name="backup_import">Sicherung importieren</string>
     <string name="backup_saved">Sicherung gespeichert</string>
@@ -115,7 +115,7 @@
     <string name="edit_note">Notiz bearbeiten</string>
     <string name="personal_note_info">Diese Übungsnotiz bleibt lokal editierbar, alte Stände bleiben in der Historie. Der ausdrückliche Schreibtest kann sie in die Testkopie übertragen. Kein automatischer Versand oder Schreibzugriff.</string>
     <string name="current_feedback">Coach-Feedback: %1$s</string>
-    <string name="backup_count">%1$d neue Trainings importiert; vorhandene bleiben unverändert.</string>
+    <string name="backup_count">%1$d neue Trainings importiert. Wettkämpfe falls vorhanden ergänzt; bestehende Einträge unverändert.</string>
     <string name="clear_local_confirm">Diesen lokalen Satz samt Feedback und Videolink entfernen? Die Tabelle bleibt unverändert.</string>
     <string name="week_overview">Trainingswoche</string>
     <string name="workout_duration">Dauer: %1$s</string>
@@ -505,5 +505,5 @@
     <string name="meet_delete">Wettkampf löschen</string>
     <string name="meet_delete_info">Diesen lokalen Wettkampf samt Versuchen löschen? Trainingsdaten und Coach-Plan bleiben unverändert.</string>
     <string name="meet_editor_info">Pro Lift bis zu drei Versuche in kg eintragen. Unbekannte Versuche offen lassen; gültig oder ungültig nur für tatsächliche Versuche wählen.</string>
-    <string name="help_calendar">Mit den Pfeilen wechselst du den Monat, Heute führt zurück. Grüne Kreise markieren abgeschlossene lokale Trainings nach ihrem gespeicherten Endzeitpunkt in der Gerätezeitzone. Goldene Rauten markieren Wettkämpfe. Tippe auf einen Tag und danach auf ein Training für lokale Satzwerte und Session RPE oder einen Wettkampf zum Bearbeiten. Mehrere Einträge pro Tag sind möglich. Importierte Pläne ohne echtes Abschlussdatum bleiben im Verlauf bzw. in der Statistik. Erstelle am gewählten Datum einen Wettkampf, vergib einen Namen und ändere bei Bedarf das Datum über den Kalender. Erfasse drei Versuche je Lift in kg; Offen kann leer oder ein geplantes Gewicht sein, Gültig und Ungültig benötigen ein positives Gewicht. Nur der höchste gültige Versuch pro Lift zählt; ein Total gibt es erst mit einem gültigen Versuch in allen drei Lifts. Beim nächsten zukünftigen Termin stehen die days out, am Wettkampftag Heute. Speichern bestätigt die lokale Ablage, Abbrechen verwirft nicht gespeicherte Änderungen; Löschen erfordert Bestätigung. Wettkämpfe funktionieren offline und sind im JSON-Backup enthalten (bestehende IDs haben beim Import Vorrang). Keine Änderung am Sheet oder Training, Fehlversuche zählen nie als Trainingsrekorde. Wettkämpfe sind noch nicht in Statistikdiagrammen enthalten.</string>
+    <string name="help_calendar">Mit den Pfeilen wechselst du den Monat, Heute führt zurück. Grüne Kreise markieren abgeschlossene lokale Trainings nach ihrem gespeicherten Endzeitpunkt in der Gerätezeitzone. Goldene Rauten markieren Wettkämpfe. Tippe auf einen Tag mit genau einem Training, um direkt lokale Satzwerte und Session RPE zu sehen. Bei mehreren Einträgen wählst du darunter das Training oder den Wettkampf. Mehrere Einträge pro Tag sind möglich. Importierte Pläne ohne echtes Abschlussdatum bleiben im Verlauf bzw. in der Statistik. Erstelle am gewählten Datum einen Wettkampf, vergib einen Namen und ändere bei Bedarf das Datum über den Kalender. Erfasse drei Versuche je Lift in kg; Offen kann leer oder ein geplantes Gewicht sein, Gültig und Ungültig benötigen ein positives Gewicht. Nur der höchste gültige Versuch pro Lift zählt; ein Total gibt es erst mit einem gültigen Versuch in allen drei Lifts. Beim nächsten zukünftigen Termin stehen die days out, am Wettkampftag Heute. Speichern bestätigt die lokale Ablage, Abbrechen verwirft nicht gespeicherte Änderungen; Löschen erfordert Bestätigung. Eine ältere Sicherung kann gelöschte Wettkämpfe wiederherstellen. Wettkämpfe funktionieren offline und sind im JSON-Backup enthalten (bestehende IDs haben beim Import Vorrang). Keine Änderung am Sheet oder Training, Fehlversuche zählen nie als Trainingsrekorde. Wettkämpfe sind noch nicht in Statistikdiagrammen enthalten.</string>
 </resources>

@@ -120,7 +120,10 @@ fun CalendarScreen(sessions:List<LocalSession>,meets:List<Competition>?,busy:Boo
                                     val workoutCount=dated[date].orEmpty().size
                                     val meetCount=meetsByDate[date].orEmpty().size
                                     val desc=stringResource(R.string.calendar_day_access,date.localized(),workoutCount,meetCount)
-                                    Surface(onClick={select(date)},modifier=Modifier.weight(1f).heightIn(min=48.dp)
+                                    Surface(onClick={
+                                        select(date)
+                                        if(workoutCount==1 && meetCount==0) onWorkout(dated.getValue(date).single().id)
+                                    },modifier=Modifier.weight(1f).heightIn(min=48.dp)
                                         .semantics { contentDescription=desc },
                                         shape=MaterialTheme.shapes.small,
                                         color=if(date==selected) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent) {

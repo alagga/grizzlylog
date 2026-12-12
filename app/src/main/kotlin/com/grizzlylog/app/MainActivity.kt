@@ -573,12 +573,15 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val importBackup=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if(uri!=null && pendingWrite==null && !autoWriting) executor.execute {
+        if(uri!=null && pendingWrite==null && !autoWriting && !calendarBusy) {
+            calendarBusy=true
+            executor.execute {
             val result=runCatching {
                 val raw=contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(12000001) }
                 require(raw.size<=12000000);val count=local.restore(raw.toString(Charsets.UTF_8));diagnostics.event("backup_imported",count);Triple(count,local.all(),competitionStore.all())
             }
-            runOnUiThread { result.onSuccess { (count,rows,meets)->calendarMeets=meets;calendarLoadFailed=false;publishSessions(rows);sessionExecutor.execute { WorkoutNotification.sync(this) };Toast.makeText(this,getString(R.string.backup_count,count),Toast.LENGTH_LONG).show() }.onFailure { diagnostics.event("backup_import_failed");toast(R.string.backup_error) } }
+            runOnUiThread { if(!isDestroyed) { calendarBusy=false;result.onSuccess { (count,rows,meets)->calendarMeets=meets;calendarLoadFailed=false;publishSessions(rows);sessionExecutor.execute { WorkoutNotification.sync(this) };Toast.makeText(this,getString(R.string.backup_count,count),Toast.LENGTH_LONG).show() }.onFailure { calendarMeets=null;diagnostics.event("backup_import_failed");toast(R.string.backup_error);if(screen==5) loadCompetitions() } } }
+            }
         }
     }
     private fun java.io.InputStream.readNBytesCompat(max:Int):ByteArray {
@@ -1576,7 +1579,7 @@ class MainActivity : ComponentActivity() {
                     }
                     PlanRefreshContainer(enabled=pullEnabled,refreshing=busy && request?.interactive==true,
                         onRefresh={if(!autoWriting && !actionsBlocked && !saving) refresh(interactive=true)},modifier=Modifier.weight(1f).fillMaxWidth()) {
-                    stateHolder.SaveableStateProvider(screen) {
+                    stateHolder.SaveableStateProvider(if(screen==5 && calendarWorkout!=null) "calendar-detail" else screen) {
                     when {
                         screen==1 && detail!=null -> PlanDayDetail(detail,startBlocked,running.any { it.id!=detail.session?.id },
                             {startItem(detail)})

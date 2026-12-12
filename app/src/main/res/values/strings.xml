@@ -93,7 +93,7 @@
     <string name="details">Details</string>
     <string name="copy_packet">Copy feedback</string>
     <string name="backup_title">Local backup</string>
-    <string name="backup_info">Exports saved sets and notes as JSON, without videos, cached plan or credentials. Restore skips existing sessions.</string>
+    <string name="backup_info">Exports saved sets, notes and competitions as JSON, without videos, cached plan or credentials. Restore merges missing sessions and competitions; existing IDs are preserved.</string>
     <string name="backup_export">Export backup</string>
     <string name="backup_import">Restore backup</string>
     <string name="backup_saved">Backup saved</string>
@@ -115,7 +115,7 @@
     <string name="edit_note">Edit note</string>
     <string name="personal_note_info">This exercise note stays editable locally, older versions remain in history. An explicit write test can transfer it to the test copy. Nothing is sent or written automatically.</string>
     <string name="current_feedback">Coach feedback: %1$s</string>
-    <string name="backup_count">Imported %1$d new sessions; existing sessions unchanged.</string>
+    <string name="backup_count">Imported %1$d new sessions. Competitions merged if present; existing records unchanged.</string>
     <string name="clear_local_confirm">Remove this locally saved set and its feedback/video link? The sheet remains unchanged.</string>
     <string name="week_overview">Training week</string>
     <string name="workout_duration">Duration: %1$s</string>
@@ -505,5 +505,5 @@
     <string name="meet_delete">Delete competition</string>
     <string name="meet_delete_info">Delete this local competition and its attempts? Training records and the coach plan are unaffected.</string>
     <string name="meet_editor_info">Enter up to three attempts for each lift in kg. Leave unknown attempts open; choose Good lift or No lift only for actual attempts.</string>
-    <string name="help_calendar">Use the arrows to change month, Today to return. Green circles mark completed local workouts by their recorded end time in your device time zone. Gold diamonds mark competitions. Tap a date, then a workout to see its saved local sets and Session RPE, or a competition to edit. Multiple entries on a date are supported. Imported plans without real completion dates remain in History/Statistics. Add a competition on a selected date, name it and use the date picker to move it. Record three attempts per lift in kg; Open can be blank or a planned weight, Good lift and No lift require a positive weight. Only the highest successful attempt per lift counts; Total is available only when all three lifts have a successful attempt. The nearest upcoming date shows days out (today separately). Save confirms local storage, Cancel discards unsaved changes; Delete requires confirmation. Competitions are offline and included in JSON backup (existing IDs win during restore). No Sheet or training record is changed, and failed attempts never count as training PRs. Competition records are not yet charted in Statistics.</string>
+    <string name="help_calendar">Use the arrows to change month, Today to return. Green circles mark completed local workouts by their recorded end time in your device time zone. Gold diamonds mark competitions. Tap a date with one workout to open its saved local sets and Session RPE directly; on days with multiple entries, choose the workout or competition below. Multiple entries on a date are supported. Imported plans without real completion dates remain in History/Statistics. Add a competition on a selected date, name it and use the date picker to move it. Record three attempts per lift in kg; Open can be blank or a planned weight, Good lift and No lift require a positive weight. Only the highest successful attempt per lift counts; Total is available only when all three lifts have a successful attempt. The nearest upcoming date shows days out (today separately). Save confirms local storage, Cancel discards unsaved changes; Delete requires confirmation. Restoring an older backup can restore a deleted competition. Competitions are offline and included in JSON backup (existing IDs win during restore). No Sheet or training record is changed, and failed attempts never count as training PRs. Competition records are not yet charted in Statistics.</string>
 </resources>
