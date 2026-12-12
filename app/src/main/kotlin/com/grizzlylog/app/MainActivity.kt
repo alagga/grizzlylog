@@ -1368,8 +1368,8 @@ class MainActivity : ComponentActivity() {
             Surface(modifier=Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
                 val archiveSettings=settings && settingsSection==SettingsSection.ARCHIVES
                 LaunchedEffect(screen,settings,settingsSection) {
-                    if((screen==3 && !settings) || archiveSettings) loadStatisticsSources()
                     if(!archiveSettings) closeDetachedReview()
+                    if((screen==3 && !settings) || archiveSettings) loadStatisticsSources()
                     if(screen==4) loadCompetitions()
                 }
                 val stateHolder=rememberSaveableStateHolder()

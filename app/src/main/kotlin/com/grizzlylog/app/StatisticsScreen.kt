@@ -70,6 +70,11 @@ private fun StatisticsCharts(sessions:List<LocalSession>,sheet:String?,selectedT
     LaunchedEffect(active,sources,sheet) {
         combined=active?.let { a->withContext(Dispatchers.Default) { TrainingStatistics.combined(a,sources.filter { it.id!=sheet }.map { it.data }) } }
     }
+    LaunchedEffect(sources,sheet,loading) {
+        if(!loading && source!="all" && source!="current" && (source==sheet || sources.none { it.id==source })) {
+            source="all";exercise=null
+        }
+    }
     val data=when(source) {
         "all"->combined?.first
         "current"->active

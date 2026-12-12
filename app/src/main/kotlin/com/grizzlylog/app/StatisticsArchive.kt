@@ -58,15 +58,21 @@ class StatisticsArchive(context:Context) {
         val tab=source.tabs.single { it.id==tabId }
         val old=requireNotNull(cache(source.id,tab).read())
         require(old.sheet==source.id && old.tab==tab)
+        val prior=review(source)
+        require(prior.blocks.size==source.tabs.size)
         val grid=SheetsReader(token).grid(source.id,tab,compact=true)
         val projection=PlanProjection.build(grid,old.names)
         require(projection.days.isNotEmpty())
+        val fetchedAt=System.currentTimeMillis()
+        val block=ArchivedBlock(tab,projection,fetchedAt)
+        val state=prior.copy(blocks=prior.blocks+(tabId to block))
+        val dataset=state.blocks.values.fold(StatsDataset()) { result,b->
+            result.plus(StatisticsProjection.build(emptyList(),source.id,listOf(b)))
+        }
+        // Complete parsing and dataset construction before replacing the one cached block.
         if(Thread.currentThread().isInterrupted) throw InterruptedException()
-        cache(source.id,tab).save(CachedPlan(source.id,tab,old.tabs,grid,old.names,System.currentTimeMillis()))
-        val updated=load(source.id).single()
-        val state=review(updated)
-        require(tabId in state.blocks)
-        return updated to state
+        cache(source.id,tab).save(CachedPlan(source.id,tab,old.tabs,grid,old.names,fetchedAt))
+        return source.copy(data=dataset) to state
     }
     @Synchronized fun import(id:String,title:String,token:String,progress:(Int,Int)->Unit):StatisticsSource {
         val reader=SheetsReader(token)
