@@ -1,16 +1,41 @@
 name: Android CI
 on:
   push:
-    branches: [main, 'integration/**', 'feature/**']
+    branches: [main, 'integration/**']
+    paths-ignore: ['**/*.md', 'LICENSE', 'NOTICE']
   pull_request:
+    branches: [main, 'integration/**']
+    paths-ignore: ['**/*.md', 'LICENSE', 'NOTICE']
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  build:
+  untrusted-check:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle --no-daemon :core:test :app:assembleDebug :app:lintDebug
+  build:
+    if: github.event_name != 'pull_request' && github.repository == 'alagga/grizzylog'
+    environment: stable-signing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
