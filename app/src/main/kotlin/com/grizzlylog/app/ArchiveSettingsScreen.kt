@@ -95,7 +95,7 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
             OutlinedTextField(connectLink,{connectLink=it.take(1000)},label={Text(stringResource(R.string.sheet_link))},singleLine=true,
                 modifier=Modifier.fillMaxWidth(),trailingIcon={
                     if(connectLink.isNotEmpty()) IconButton(onClick={connectLink=""}) {
-                        Icon(painterResource(R.drawable.ic_close),stringResource(R.string.plan_link_clear))
+                        Icon(painterResource(R.drawable.ic_workout_close),stringResource(R.string.plan_link_clear))
                     }
                 })
         }},confirmButton={TextButton(enabled=enabled&&SpreadsheetLink.parse(connectLink)!=null,onClick={connectOpen=false;onConnect(connectLink)}) { Text(stringResource(R.string.connect)) }},

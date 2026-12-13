@@ -117,7 +117,45 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    private data class RefreshRequest(val url:String,val id:String,val interactive:Boolean,val target:Int?,val freeze:Boolean,val driveExport:Boolean=false)
+    private data class RefreshRequest(val url:String,val id:String,val interactive:Boolean,val target:Int?,val freeze:Boolean,val driveExport:Boolean=false,
+        val manualExport:ByteArray?=null)
+    private data class SwitchRecovery(val url:String,val oldId:String,val message:Int)
+    private var switchRecovery by mutableStateOf<SwitchRecovery?>(null)
+    private var manualSwitchTarget:SwitchRecovery?=null
+    private val outgoingXlsx=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri->
+        val recovery=manualSwitchTarget;manualSwitchTarget=null
+        if(uri!=null && recovery!=null && sheetId==recovery.oldId && backupAllowed) {
+            backupBusy=true
+            executor.execute {
+                val loaded=runCatching {
+                    val bytes=contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(XlsxWorkbook.MAX_FILE+1) }
+                    require(bytes.size in 1..XlsxWorkbook.MAX_FILE)
+                    XlsxWorkbook.read(bytes);bytes
+                }
+                runOnUiThread {
+                    if(isDestroyed) return@runOnUiThread
+                    backupBusy=false
+                    loaded.onSuccess { bytes->
+                        if(sheetId==recovery.oldId && switchRecovery==recovery) {
+                            refresh(recovery.url,true,manualExport=bytes)
+                        }
+                    }.onFailure { toast(R.string.xlsx_error);diagnostics.event("plan_switch_manual_invalid") }
+                }
+            }
+        } else if(uri!=null) toast(R.string.plan_library_busy)
+    }
+    private fun openOutgoingDownload(recovery:SwitchRecovery) {
+        if(sheetId!=recovery.oldId) return
+        val url="https://docs.google.com/spreadsheets/d/"+recovery.oldId+"/export?format=xlsx"
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }
+            .onFailure { toast(R.string.network_error) }
+    }
+    private fun chooseOutgoingWorkbook(recovery:SwitchRecovery) {
+        if(!backupAllowed || sheetId!=recovery.oldId) { toast(R.string.plan_library_busy);return }
+        manualSwitchTarget=recovery
+        runCatching { outgoingXlsx.launch(arrayOf(DriveWorkbookExport.MIME,"application/octet-stream")) }
+            .onFailure { manualSwitchTarget=null;toast(R.string.xlsx_error) }
+    }
     private var autoPaused by mutableStateOf(false)
     private var autoWriting by mutableStateOf(false)
     private var autoStatus by mutableStateOf<Int?>(null)
@@ -983,7 +1021,8 @@ class MainActivity : ComponentActivity() {
                         else toast(R.string.xlsx_saved)
                     }.onFailure { e->
                         diagnostics.event("drive_xlsx_failed",(e as? DriveExportFailure)?.status)
-                        toast(R.string.xlsx_google_failed)
+                        if(e is DriveExportFailure) diagnostics.event("drive_export_"+e.reason.code,e.status)
+                        toast((e as? DriveExportFailure)?.reason?.message ?: R.string.xlsx_google_failed)
                     }
                 }
             }
@@ -1359,7 +1398,7 @@ class MainActivity : ComponentActivity() {
         busy=false;request=null;token=null;fullArchiveRequested=false;status=message;offline=imported!=null && !online()
         diagnostics.event("refresh_failed")
     }
-    private fun refresh(url:String=link,interactive:Boolean=false,target:Int?=null) {
+    private fun refresh(url:String=link,interactive:Boolean=false,target:Int?=null,manualExport:ByteArray?=null) {
         if(backupBusy || !cacheReady || actionsBlocked || saving || url.isBlank()) return
         if(autoWriting || busy && !interactive) return
         // The archive already uses the network; automatic polling must not compete for quota.
@@ -1389,13 +1428,15 @@ class MainActivity : ComponentActivity() {
         // when replacing it, never on first connection or ordinary refresh.
         val replacing=priorId!=null && priorId!=id
         if(replacing && !interactive) return
-        val read=RefreshRequest(url,id,interactive,target,freeze,driveExport=replacing)
+        if(manualExport!=null && (!replacing || switchRecovery?.oldId!=priorId || switchRecovery?.url!=url)) return
+        if(interactive && manualExport==null) switchRecovery=null
+        val read=RefreshRequest(url,id,interactive,target,freeze,driveExport=replacing,manualExport=manualExport)
         request=read
         diagnostics.event(if(interactive) "connect_requested" else "auto_refresh_requested")
         busy=true;status=null
         val scope=if(interactive && !autoPaused) "https://www.googleapis.com/auth/spreadsheets" else "https://www.googleapis.com/auth/spreadsheets.readonly"
         val scopes=mutableListOf(Scope(scope))
-        if(read.driveExport) scopes.add(Scope(DriveWorkbookExport.SCOPE))
+        if(read.driveExport && read.manualExport==null) scopes.add(Scope(DriveWorkbookExport.SCOPE))
         val req=AuthorizationRequest.builder().setRequestedScopes(scopes).build()
         Identity.getAuthorizationClient(this).authorize(req)
             .addOnSuccessListener(this) { result ->
@@ -1481,8 +1522,20 @@ class MainActivity : ComponentActivity() {
                     // Only the outgoing workbook is exported. Validate the incoming
                     // plan above, then retain the outgoing original before switching.
                     val oldId=requireNotNull(previousId)
-                    val oldBytes=DriveWorkbookExport.download(oldId,value)
+                    diagnostics.event("plan_switch_outgoing_export_start")
+                    val oldBytes=req.manualExport ?: DriveWorkbookExport.download(oldId,value)
+                    diagnostics.event("plan_switch_outgoing_export_ready")
                     val oldTabs=reader.tabs(oldId)
+                    if(req.manualExport!=null) {
+                        val prior=previousSnapshot?.takeIf { it.sheet==oldId } ?: throw ManualExportMismatch()
+                        val freshOld=reader.grid(oldId,prior.tab,compact=true)
+                        val book=XlsxWorkbook.read(oldBytes).filterNot { it.hidden }
+                        val oldBlockNames=catalog(oldTabs).map { it.name }.toSet()
+                        val match=book.singleOrNull { it.name==prior.tab.name }
+                        if(!book.map { it.name }.toSet().containsAll(oldBlockNames) || match==null ||
+                            !OutgoingWorkbookMatch.matches(freshOld.grid,match.grid)) throw ManualExportMismatch()
+                        diagnostics.event("plan_switch_manual_verified")
+                    }
                     if(Thread.currentThread().isInterrupted) return@submit
                     if(previousSnapshot!=null && previousSnapshot.sheet==oldId) {
                         statisticsArchive.retainCloud(statisticsArchive.connectedSnapshot(previousSnapshot,archive,previousTitle),oldBytes,oldTabs)
@@ -1490,7 +1543,7 @@ class MainActivity : ComponentActivity() {
                         statisticsArchive.upgradeCloud(oldId,reader.workbookTitle ?: previousTitle,oldBytes,oldTabs)
                     }
                     diagnostics.event("plan_library_archived")
-                    diagnostics.event("drive_xlsx_saved")
+                    diagnostics.event(if(req.manualExport==null) "drive_xlsx_saved" else "manual_xlsx_saved")
                 } else if(previousId!=null) {
                     throw IllegalStateException("Plan switch requires explicit export")
                 }
@@ -1511,6 +1564,7 @@ class MainActivity : ComponentActivity() {
                         selectedDay=null;trainingWeek=null;workoutOpen=false;workoutId=null;detailContext=null;workoutColumn=null
                     }
                     manualBlockId=if(req.target!=null) target.id else if(same) manual?.takeIf { id->blocks.any { it.id==id } } else null
+                    switchRecovery=null
                     sheetId=req.id;link=req.url;tabs=result;chosen=target;historicalNames=names;imported=grid;projection=parsed;selectedFetchedAt=fetchedAt
                     connectedTitle=newTitle ?: if(same) connectedTitle else ""
                     if(!same) {
@@ -1543,7 +1597,18 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { if(!isDestroyed && request===req) failRefresh(R.string.network_error) }
             } catch(e:Exception) {
                 diagnostics.event("load_failed",(e as? SheetsFailure)?.status ?: (e as? DriveExportFailure)?.status)
-                runOnUiThread { if(!isDestroyed && request===req) failRefresh(if(req.driveExport && e is DriveExportFailure) R.string.xlsx_google_failed else error(e)) }
+                if(e is DriveExportFailure) diagnostics.event("drive_export_"+e.reason.code,e.status)
+                if(e is ManualExportMismatch) diagnostics.event("plan_switch_manual_mismatch")
+                runOnUiThread { if(!isDestroyed && request===req) {
+                    if(req.driveExport && previousId!=null && (e is DriveExportFailure || e is ManualExportMismatch)) {
+                        val message=when(e) {
+                            is DriveExportFailure -> e.reason.message
+                            else -> R.string.xlsx_manual_mismatch
+                        }
+                        switchRecovery=SwitchRecovery(req.url,previousId,message)
+                        failRefresh(message)
+                    } else failRefresh(error(e))
+                } }
             } finally { diagnostics.event("refresh_ms",(SystemClock.elapsedRealtime()-started).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }
         }
     }
@@ -1961,6 +2026,17 @@ class MainActivity : ComponentActivity() {
         var settingsHelp by rememberSaveable { mutableStateOf(false) }
         var activeReview by rememberSaveable { mutableStateOf(false) }
         var restoreConfirm by rememberSaveable { mutableStateOf(false) }
+        switchRecovery?.takeIf { settingsSection==SettingsSection.ARCHIVES && !busy && !backupBusy }?.let { recovery->
+            AlertDialog(onDismissRequest={switchRecovery=null},title={Text(stringResource(R.string.plan_switch_export_error))},
+                text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(recovery.message))
+                    Text(stringResource(R.string.plan_switch_manual_help))
+                    OutlinedButton(onClick={openOutgoingDownload(recovery)},modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.plan_switch_download_old)) }
+                    OutlinedButton(onClick={chooseOutgoingWorkbook(recovery)},enabled=backupAllowed,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.plan_switch_choose_old)) }
+                }},
+                confirmButton={TextButton(enabled=backupAllowed,onClick={refresh(recovery.url,true)}) { Text(stringResource(R.string.plan_switch_retry)) }},
+                dismissButton={TextButton(onClick={switchRecovery=null}) { Text(stringResource(android.R.string.cancel)) }})
+        }
         if(backupBusy) AlertDialog(onDismissRequest={},title={Text(stringResource(R.string.backup_working))},
             text={LinearProgressIndicator(Modifier.fillMaxWidth())},confirmButton={})
         if(restoreConfirm) AlertDialog(onDismissRequest={restoreConfirm=false},title={Text(stringResource(R.string.backup_import))},
