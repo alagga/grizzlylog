@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
     }
     private var sessions by mutableStateOf<List<LocalSession>>(emptyList())
     private var screen by mutableIntStateOf(1)
+    private var statsCoverageRequest by mutableLongStateOf(0L)
     private var settingsSection by mutableStateOf(SettingsSection.ROOT)
     private var detailContext by mutableStateOf<String?>(null)
     private var blockPicker by mutableStateOf(false)
@@ -1624,6 +1625,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if(isWorkout && active?.timing?.running==true) DropdownMenuItem(text={Text(stringResource(if(active.timing.paused) R.string.workout_resume else R.string.workout_pause))},onClick={planMenu=false;changeWorkoutPause(active)},enabled=!saving)
                                 if(isWorkout && active?.timing?.running==true) DropdownMenuItem(text={Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)},onClick={planMenu=false;abortTarget=active},enabled=!saving)
+                                if(screen==3) DropdownMenuItem(text={Text(stringResource(R.string.stats_data_info))},onClick={planMenu=false;statsCoverageRequest=SystemClock.elapsedRealtime().coerceAtLeast(1L)})
                                 DropdownMenuItem(text={Text(stringResource(R.string.help_title))},onClick={planMenu=false;help=true})
                                 DropdownMenuItem(text={Text(stringResource(R.string.settings))},onClick={planMenu=false;settingsSection=SettingsSection.ROOT;settings=true})
                             }
@@ -1658,7 +1660,7 @@ class MainActivity : ComponentActivity() {
                         screen==4 -> CalendarScreen(sessions,calendarMeets,calendarBusy,calendarLoadFailed,::loadCompetitions,{calendarWorkoutId=it},
                             {meet,done->mutateCompetition({competitionStore.save(meet)},done)},
                             {id,done->mutateCompetition({competitionStore.delete(id)},done)},Modifier.fillMaxSize())
-                        screen==3 -> StatisticsScreen(sessions,sheetId,chosen,projection,archiveState,statisticsSources,statisticsLoading,Modifier.fillMaxSize())
+                        screen==3 -> StatisticsScreen(sessions,sheetId,chosen,projection,archiveState,statisticsSources,statisticsLoading,Modifier.fillMaxSize(),statsCoverageRequest)
                         else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
                             if(data==null && tabs.isEmpty()) item {
                                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {

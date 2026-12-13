@@ -54,6 +54,7 @@ object StatisticsProjection {
             w.sets.values.filter { it.key !in w.reopenedKeys }.forEach { s-> observations.add(TrainingStatistics.local(w.id+":"+s.key,s.name,moment,s.actual)) }
             if(w.finished) TrainingStatistics.scalar(w.rpe)?.let { rpes.add(StatsSession(moment,it)) }
         }
-        return StatsDataset(observations.distinctBy { it.id },rpes.distinctBy { it.moment.id },blockNames,excluded)
+        return StatsDataset(observations.distinctBy { it.id },rpes.distinctBy { it.moment.id },blockNames,excluded,
+            blocks.mapNotNull { b->b.projection.blockDate?.let { b.tab.name to it } }.toMap())
     }
 }

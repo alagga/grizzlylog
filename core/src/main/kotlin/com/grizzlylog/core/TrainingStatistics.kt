@@ -6,7 +6,7 @@ import java.time.LocalDate
 enum class StatsCategory { MAIN, VARIANT, ACCESSORY }
 enum class StatsMetric { LOAD, VOLUME, RPE, E1RM }
 data class StatsMoment(val id:String,val block:String,val week:String,val day:String,
-    val weekNumber:Int?,val dayNumber:Int?,val weekColumn:Int?=null,val date:LocalDate?=null) {
+    val weekNumber:Int?,val dayNumber:Int?,val weekColumn:Int?=null,val date:LocalDate?=null,val estimatedDate:Boolean=false) {
     val blockNumber:Int?=PlanSelection.number(block)
     val label:String get()=block+" · "+week+" · "+day
     val weekLabel:String get()=block+" · "+week
@@ -21,13 +21,24 @@ data class StatsSet(val id:String,val name:String,val moment:StatsMoment,
     val timed:Boolean=false,val comparable:Boolean=true)
 data class StatsSession(val moment:StatsMoment,val rpe:Double)
 data class StatsDataset(val sets:List<StatsSet> = emptyList(),val sessions:List<StatsSession> = emptyList(),
-    val blocks:Set<String> = emptySet(),val excluded:Int=0) {
-    fun plus(other:StatsDataset)=StatsDataset(sets+other.sets,sessions+other.sessions,blocks+other.blocks,excluded+other.excluded)
+    val blocks:Set<String> = emptySet(),val excluded:Int=0,val blockDates:Map<String,StatsBlockDate> = emptyMap()) {
+    fun plus(other:StatsDataset)=StatsDataset(sets+other.sets,sessions+other.sessions,blocks+other.blocks,excluded+other.excluded,blockDates+other.blockDates)
     fun onlyBlocks(keep:Set<String>)=copy(sets=sets.filter { it.moment.block in keep },
-        sessions=sessions.filter { it.moment.block in keep },blocks=blocks.intersect(keep))
+        sessions=sessions.filter { it.moment.block in keep },blocks=blocks.intersect(keep),blockDates=blockDates.filterKeys { it in keep })
+    fun withPlanDates():StatsDataset {
+        val starts=StatsBlockTimeline.resolve(blockDates)
+        fun dated(m:StatsMoment):StatsMoment {
+            if(m.date!=null) return m
+            val start=starts[m.block] ?: return m
+            val week=m.weekNumber?.takeIf { it in 1..520 } ?: return m
+            val date=start.plusWeeks((week-1).toLong())
+            return if(date.year in 1900..2200) m.copy(date=date,estimatedDate=true) else m
+        }
+        return copy(sets=sets.map { it.copy(moment=dated(it.moment)) },sessions=sessions.map { it.copy(moment=dated(it.moment)) })
+    }
 }
 data class StatsPoint(val label:String,val value:Double?,val known:Int,val recorded:Int,val breakBefore:Boolean=false,val axisLabel:String?=null,
-    val block:String?=null,val weekNumber:Int?=null,val date:LocalDate?=null)
+    val block:String?=null,val weekNumber:Int?=null,val date:LocalDate?=null,val estimatedDate:Boolean=false)
 data class ExerciseStats(val key:String,val name:String,val family:LiftFamily?,val category:StatsCategory,
     val sets:List<StatsSet>)
 object TrainingStatistics {
@@ -101,14 +112,14 @@ object TrainingStatistics {
             val dates=group.map { it.moment.date }
             val date=if(dates.all { it!=null }) dates.filterNotNull().minOrNull() else null
             StatsPoint(if(weekly) moment.weekLabel else moment.label,value,values.size,group.size,discontinuity(previous,moment),moment.axisLabel(weekly),
-                moment.block,moment.weekNumber,date).also { previous=moment }
+                moment.block,moment.weekNumber,date,date!=null && group.any { it.moment.estimatedDate }).also { previous=moment }
         }
     }
     fun sessionPoints(sessions:List<StatsSession>):List<StatsPoint> {
         var previous:StatsMoment?=null
         return sessions.distinctBy { it.moment.id }.sortedWith { a,b->order.compare(a.moment,b.moment) }.map {
             StatsPoint(it.moment.label,it.rpe,1,1,discontinuity(previous,it.moment),it.moment.axisLabel(false),
-                it.moment.block,it.moment.weekNumber,it.moment.date).also { _->previous=it.moment }
+                it.moment.block,it.moment.weekNumber,it.moment.date,it.moment.estimatedDate).also { _->previous=it.moment }
         }
     }
     /** Current source wins for overlapping block numbers. Other overlapping or
