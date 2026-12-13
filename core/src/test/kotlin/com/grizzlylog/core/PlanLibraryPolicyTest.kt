@@ -21,6 +21,13 @@ class PlanLibraryPolicyTest {
         assertEquals(listOf(a,newer),PlanLibraryPolicy.merge(listOf(a,b),listOf(stale,newer),{it.id},{it.stamp},false))
         assertEquals(listOf(a,b),PlanLibraryPolicy.merge(listOf(a,b),emptyList(),{it.id},{it.stamp},false))
     }
+    @Test fun removalOnlyAllowsKnownDetachedPlans() {
+        assertTrue(PlanLibraryPolicy.canRemove("old","active","active",true))
+        assertFalse(PlanLibraryPolicy.canRemove("active","active","active",true))
+        assertFalse(PlanLibraryPolicy.canRemove("configured",null,"configured",true))
+        assertFalse(PlanLibraryPolicy.canRemove("missing","active","active",false))
+        assertFalse(PlanLibraryPolicy.canRemove("",null,null,true))
+    }
     @Test fun connectedPlanAlwaysVisible() {
         assertTrue(PlanLibraryPolicy.visible("active","active",setOf("active","archive")))
         assertFalse(PlanLibraryPolicy.visible("archive","active",setOf("archive")))

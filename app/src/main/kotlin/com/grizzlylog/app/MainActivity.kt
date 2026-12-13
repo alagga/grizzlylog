@@ -101,6 +101,39 @@ class MainActivity : ComponentActivity() {
         if(planVisibility.edit().putBoolean(id,!visible).commit()) loadVisibility()
         else toast(R.string.local_save_error)
     }
+    private fun removeArchivedPlan(source:StatisticsSource) {
+        val id=source.id
+        val active=sheetId
+        val configured=SpreadsheetLink.parse(link)
+        if(!backupAllowed || !PlanLibraryPolicy.canRemove(id,active,configured,statisticsSources.any { it.id==id })) return
+        // Preserve independent sessions but exclude the removed source's scope
+        // from statistics/history/calendar, just like hiding an archived plan.
+        val wasHidden=id in hiddenPlans
+        if(!planVisibility.edit().putBoolean(id,true).commit()) { toast(R.string.local_save_error);return }
+        loadVisibility()
+        statisticsImporting=true;statisticsOperation=OperationProgress(R.string.progress_remove_plan)
+        val generation=++statisticsGeneration
+        statisticsJob=statisticsExecutor.submit {
+            val result=runCatching { statisticsArchive.remove(id,active,configured) }
+            val removed=!statisticsArchive.contains(id)
+            runOnUiThread {
+                if(isDestroyed || generation!=statisticsGeneration) return@runOnUiThread
+                statisticsImporting=false;statisticsOperation=null
+                if(removed) {
+                    statisticsSources=statisticsSources.filterNot { it.id==id }
+                    if(detachedReview?.sheet==id) closeDetachedReview()
+                    diagnostics.event("archive_removed")
+                    toast(if(result.getOrDefault(false)) R.string.plan_removed else R.string.plan_remove_cleanup)
+                } else {
+                    if(!wasHidden) planVisibility.edit().remove(id).commit()
+                    loadVisibility()
+                    diagnostics.event("archive_remove_failed")
+                    toast(R.string.plan_remove_failed)
+                }
+                scheduleAutoSync()
+            }
+        }
+    }
     private fun activeSnapshot():CachedPlan? {
         val sid=sheetId ?: return null;val tab=chosen ?: return null;val grid=imported ?: return null
         return CachedPlan(sid,tab,tabs,grid,historicalNames,selectedFetchedAt)
@@ -2110,7 +2143,7 @@ class MainActivity : ComponentActivity() {
                     onConnect={url->refresh(url,true)},onCurrentReview={activeReview=true},
                     onImportXlsx={importXlsx.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/octet-stream"))},
                      onExportCurrent={sheetId?.let { downloadGoogleOriginal(it,connectedTitle.ifBlank { getString(R.string.plan_library_current) },true) }},
-                    onDownloadOriginal={source->downloadGoogleOriginal(source.id,source.title)})
+                    onDownloadOriginal={source->downloadGoogleOriginal(source.id,source.title)},onRemove=::removeArchivedPlan)
                 if(activeReview && sheetId!=null) ImportReviewDialog(archiveState,reviewRecheck,::recheckReview,::reviewLinkOpened,false,operationProgress=archiveProgress,onClose={activeReview=false})
                 detachedReview?.let { state->
                     ImportReviewDialog(state,detachedRecheck,::recheckDetached,{},false,historicalOnly=true,
