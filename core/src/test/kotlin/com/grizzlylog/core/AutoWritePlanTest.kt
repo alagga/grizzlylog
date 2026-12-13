@@ -79,4 +79,21 @@ class AutoWritePlanTest {
         val same=AutoWritePlan.build(p,g,mapOf("3:1" to a),emptySet(),emptySet(),emptyMap(),emptyMap())
         assertTrue(same.changes.isEmpty());assertEquals(0,same.conflicts)
     }
+    @Test fun individualScalarRequiresExactApprovalAndDoesNotCountAsCompleted() {
+        val (base,_)=fixture()
+        val g=base.copy(rows=base.rows.mapIndexed { i,r->r.toMutableList().apply {
+            if(i==3) { set(3,"2");set(4,"10");set(5,"45") }
+            if(i==4) { set(4,"10");set(5,"46") }
+        } },merges=listOf(MergeRegion(3,5,2,3),MergeRegion(3,5,3,4)))
+        val d=GridDiscovery.discover(g).days.single()
+        val p=PlanParser.day(g,d,d.weeks.single())
+        assertFalse(p.exercises.last().sets.first().completed)
+        fun build(approved:Set<SyncCell> = emptySet())=AutoWritePlan.build(p,g,mapOf("3:1" to a),emptySet(),emptySet(),emptyMap(),emptyMap(),approved)
+        val blocked=build()
+        assertEquals(1,blocked.conflicts)
+        val c=blocked.sharedWeightConflicts.single()
+        assertEquals("45",c.cell.before)
+        assertEquals("50@8",c.after)
+        assertEquals(c,build(setOf(c)).changes.single())
+    }
 }

@@ -6,8 +6,7 @@ object WorkoutChecklist {
     fun eligible(e:PlanExercise,s:PlanSet):Boolean =
         !s.film && !e.countMismatch && s.kg.isBlank() && s.rpe.isBlank()
     fun suggestedSharedWeight(e:PlanExercise,s:PlanSet):String? =
-        e.raw.trim().takeIf { e.layout==Layout.GROUPED && eligible(e,s) && !s.ambiguousReps &&
-            s.target.reps!=null && it.matches(Regex("[0-9]{1,4}(?:[.,][0-9]{1,4})?")) &&
+        s.coachWeight.takeIf { e.layout==Layout.GROUPED && !e.countMismatch && s.kg.isBlank() &&
             PlanParser.decimal(it)?.let { n->n.signum()>=0 && n<=java.math.BigDecimal("2000") }==true }
     fun total(plan:PlannedDay)=plan.exercises.sumOf { if(it.warmup) 1 else it.sets.size }
     fun isDone(key:String,actualKeys:Set<String>,checked:Set<String>,imported:Set<String>,reopened:Set<String>) =

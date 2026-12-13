@@ -68,7 +68,7 @@ object AutoWritePlan {
                         // A complete explicit triple is independent of that target.
                         val value=EntryCodec.encode(a,s.target,if(s.ambiguousReps) Layout.GROUPED else Layout.INDIVIDUAL)
                         if(!same(ImportMeasurements.individual(value,s.target.reps)?.editableActual,a)) { conflict("roundtrip");continue }
-                        add(s.row,value,same(s.actual,a))
+                        add(s.row,value,same(s.actual,a),sharedWeight=s.coachWeight.isNotBlank())
                     } else if(k in checks) add(s.row,CompletionMarkers.CHECK,s.measurement?.completionMarker==true)
                 }
             } else {
