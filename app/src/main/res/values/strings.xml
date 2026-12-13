@@ -113,7 +113,7 @@
     <string name="personal_notes">Personal notes</string>
     <string name="add_note">Add note</string>
     <string name="edit_note">Edit note</string>
-    <string name="personal_note_info">This exercise note stays editable locally, older versions remain in history. An explicit write test can transfer it to the test copy. Nothing is sent or written automatically.</string>
+    <string name="personal_note_info">This exercise note stays editable locally, older versions remain in history. When automatic synchronization is enabled, eligible confirmed note changes are synced to the connected plan. Offline changes stay local until synchronization is possible.</string>
     <string name="current_feedback">Coach feedback: %1$s</string>
     <string name="backup_count">Imported %1$d new sessions. Competitions merged if present; existing records unchanged.</string>
     <string name="clear_local_confirm">Remove this locally saved set and its feedback/video link? The sheet remains unchanged.</string>
