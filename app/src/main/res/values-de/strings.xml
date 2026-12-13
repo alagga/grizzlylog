@@ -631,7 +631,7 @@
     <string name="help_plan_sync_title">Was wird synchronisiert?</string>
     <string name="help_plan_sync_body">Nur der aktuelle Plan wird mit Google Sheets synchronisiert. Alte Pläne bleiben offline. Über die drei Punkte am aktuellen Plan kannst du ihn bei Bedarf separat exportieren. Die Vollsicherung enthält auch gespeicherte Pläne und lokale Korrekturen.</string>
     <string name="help_review_colors_title">Hinweise verstehen</string>
-    <string name="help_review_colors_body">Rot: Fehler. Gelb: Warnungen. Grau: weniger wichtige oder ignorierte Hinweise. Wähle einen Block, um die Liste zu filtern.</string>
+    <string name="help_review_colors_body">Rot: Fehler. Gelb: Warnungen. Grau: weniger wichtige oder ignorierte Hinweise. Wähle einen Block, um die Liste zu filtern. Der neueste Block wird in jedem Plan gleich bewertet, egal ob verbunden oder archiviert. Frühere Blöcke gelten als historisch. Ignorierte Hinweise werden für jeden Plan separat gespeichert.</string>
     <string name="help_review_correct_title">Hinweis korrigieren</string>
     <string name="help_review_correct_body">Tippe auf einen Hinweis, ändere den Wert und speichere. Nur der betroffene Block wird neu geprüft. Das Original bleibt unverändert. Formeln, geschützte oder ausgeblendete Zellen und verbundene Nicht-Anker sind nicht editierbar.</string>
     <string name="help_review_gestures_title">Schnellaktionen</string>

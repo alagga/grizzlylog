@@ -114,18 +114,19 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
     var block by rememberSaveable { mutableStateOf<Int?>(null) }
     var blockMenu by remember { mutableStateOf(false) }
     val blocks=remember(state.blocks) { state.blocks.values.sortedByDescending { PlanSelection.number(it.tab.name) ?: -1 } }
-    val current=remember(blocks,historicalOnly) { if(historicalOnly) null else blocks.firstOrNull { PlanSelection.number(it.tab.name)!=null }?.tab?.id }
+    val current=remember(blocks) { ImportReview.referenceBlock(blocks.map { BlockEntry(it.tab.id,it.tab.name) }) }
     val rows=remember(blocks,state.sheet,current) {
         blocks.flatMap { b->b.projection.review.sortedWith(compareBy<ImportFinding>{ it.row ?: -1 }.thenBy { it.column ?: -1 }.thenBy { it.set ?: -1 }).map {
             ReviewRow(b.tab.name,b.tab.id,it,it.acknowledgementKey(state.sheet,b.tab.id),it.priority(b.tab.id==current),it.section(b.tab.id==current))
         } }.distinctBy { it.key }
     }
+    fun ReviewRow.visibleFilter():ReviewFilter =
+        if(ImportReview.isIgnored(finding,tab==current,key in ignored)) ReviewFilter.IGNORED else filter()
     val scoped=remember(rows,block) { rows.filter { block==null || it.tab==block } }
-    val buckets=remember(scoped,ignored) {
+    val buckets=remember(scoped,ignored,current) {
         ReviewFilter.entries.map { section->
             scoped.filter { row->
-                if(section==ReviewFilter.IGNORED) row.priority!=ReviewPriority.PLAN && row.key in ignored
-                else row.filter()==section && (row.priority==ReviewPriority.PLAN || row.key !in ignored)
+                row.visibleFilter()==section
             }.let { list->
                 if(section==ReviewFilter.MAIN_WARNING || section==ReviewFilter.WARNING)
                     list.sortedBy { when(it.finding.kind) {
@@ -134,6 +135,37 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                         else->2
                     } }
                 else list
+            }
+        }
+    }
+    // Log the same deduplicated categories as the UI, across all blocks,
+    // not just the user's selected filter. No sheet ID, title or cell value.
+    LaunchedEffect(rows,ignored,state.syncing,state.total,historicalOnly) {
+        if(!state.syncing) {
+            val perBlock=blocks.mapIndexed { index,b->
+                val findings=rows.filter { it.tab==b.tab.id }
+                Triple(index+1,b.tab.id==current,findings.map { it.finding to it.visibleFilter() })
+            }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val log=Diagnostics(context)
+                log.event(if(historicalOnly) "archive_review_view_detached" else "archive_review_view_connected",blocks.size)
+                log.event("archive_review_view_expected_blocks",state.total)
+                var budget=100
+                for((ordinal,reference,findings) in perBlock) {
+                    log.event("archive_review_view_reference",if(reference) 1 else 0,ordinal)
+                    log.event("archive_review_view_raw_findings",findings.size,ordinal)
+                    log.event("archive_review_view_raw_count_mismatch",findings.count { it.first.kind==ReviewKind.COUNT_MISMATCH },ordinal)
+                    for(filter in ReviewFilter.entries)
+                        log.event("archive_review_view_"+filter.name.lowercase(java.util.Locale.ROOT),findings.count { it.second==filter },ordinal)
+                    for((f,_) in findings) {
+                        val r=f.row;val c=f.column
+                        if(budget>0 && f.kind==ReviewKind.COUNT_MISMATCH && r!=null && c!=null) {
+                            log.event("import_review_view_count_mismatch",r+1,c+1,ordinal)
+                            budget--
+                        }
+                    }
+                }
+                log.event("archive_review_view_complete",blocks.size)
             }
         }
     }

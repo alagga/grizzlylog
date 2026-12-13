@@ -631,7 +631,7 @@
     <string name="help_plan_sync_title">What syncs?</string>
     <string name="help_plan_sync_body">Only the active plan syncs with Google Sheets. Older plans stay offline. Use the active plan’s three-dot menu to export it separately if needed. The full backup also includes saved plans and local corrections.</string>
     <string name="help_review_colors_title">Understand findings</string>
-    <string name="help_review_colors_body">Red: errors. Yellow: warnings. Grey: less important or ignored findings. Choose a block to filter the list.</string>
+    <string name="help_review_colors_body">Red: errors. Yellow: warnings. Grey: less important or ignored findings. Choose a block to filter the list. The newest block uses the same error categories in every plan, whether connected or archived. Earlier blocks are evaluated as historical. Ignored findings are saved separately for each plan.</string>
     <string name="help_review_correct_title">Correct a finding</string>
     <string name="help_review_correct_body">Tap a finding, enter the corrected value and save. Only that block is checked again. The original file stays unchanged. Formulas, protected or hidden cells and merged continuations cannot be edited.</string>
     <string name="help_review_gestures_title">Quick actions</string>

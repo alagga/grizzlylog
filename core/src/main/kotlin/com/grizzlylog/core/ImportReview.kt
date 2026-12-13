@@ -46,6 +46,18 @@ data class ImportFinding(
 }
 
 object ImportReview {
+    /** The newest numbered block of each source is the review reference,
+     * regardless of whether its connection is active. Offline status controls
+     * editing and sync actions, never the severity of the same evidence. */
+    fun referenceBlock(blocks:List<BlockEntry>):Int? = blocks
+        .filter { PlanSelection.number(it.title)!=null }
+        .sortedWith(compareByDescending<BlockEntry> { PlanSelection.number(it.title) ?: -1 }.thenBy { it.id })
+        .firstOrNull()?.id
+
+    /** Plan errors are never hidden by a stale acknowledgement. */
+    fun isIgnored(finding:ImportFinding,reference:Boolean,acknowledged:Boolean):Boolean =
+        acknowledged && finding.priority(reference)!=ReviewPriority.PLAN
+
     fun collect(grid:Grid,discovery:Discovery,plans:List<PlannedDay>):List<ImportFinding> {
         val out=mutableListOf<ImportFinding>()
         for(warning in discovery.warnings) out.add(ImportFinding(ReviewKind.LAYOUT,"","",null,null,raw=warning))
