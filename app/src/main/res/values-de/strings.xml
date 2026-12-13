@@ -399,7 +399,7 @@
     <string name="auto_sync_consent">Nur für den aktuell verbundenen Testplan aktivieren? Bestätigte lokale Sätze und Übungsnotizen des ausgewählten Blocks werden automatisch übertragen, auch bereits gespeicherte passende Einheiten. Nach 15 Sekunden Ruhe, spätestens nach 60 Sekunden, und beim Verlassen oder Beenden wird synchronisiert. Offline bleiben Eingaben lokal gespeichert. Andere Tabellen bleiben schreibgeschützt. Konflikte und unklare Ergebnisse müssen geprüft werden.</string>
     <string name="auto_sync_now">Jetzt synchronisieren</string>
     <string name="auto_sync_retry_info">Bitte prüfe die betroffenen Zellen in Sheets und aktualisiere den Plan bei Änderungen. Bestätige erst dann einen neuen Versuch. Fremde Messwerte bleiben geschützt.</string>
-    <string name="auto_sync_shared_weight_info">Für diese vollständig erfassten Satzgruppen steht bisher nur ein gemeinsames Gewicht in Sheets. Prüfe die alten und neuen Werte. Nur die angezeigten Ersetzungen werden einmalig freigegeben; Änderungen seit der Vorschau werden blockiert.</string>
+    <string name="auto_sync_shared_weight_info">Für diese erfassten Sätze oder vollständig erfassten Satzgruppen steht bisher eine numerische Coach-Gewichtsvorgabe in der Ist-Kg-Spalte. Prüfe Vorgabe und Ist-Werte. Nur die angezeigten Ersetzungen werden einmalig freigegeben; Änderungen seit der Vorschau werden blockiert.</string>
     <string name="auto_sync_shared_weight_cell">%1$s · %2$s · %3$s: %4$s → %5$s</string>
     <string name="auto_sync_shared_weight_confirm">Ersetzungen bestätigen</string>
     <string name="auto_sync_pending">Schreibsync: lokale Änderungen warten</string>

@@ -399,7 +399,7 @@
     <string name="auto_sync_consent">Enable only for the currently connected test plan? Confirmed local sets and exercise notes for the selected block will sync automatically, including existing matching sessions. Sync after 15 seconds of inactivity, at most 60 seconds, and on leaving or finishing. Offline entries remain local. Other spreadsheets stay read-only. Conflicts and uncertain results require review.</string>
     <string name="auto_sync_now">Sync now</string>
     <string name="auto_sync_retry_info">Check the affected cells in Sheets and refresh the plan if they changed. Only then confirm a new attempt. External measured values remain protected.</string>
-    <string name="auto_sync_shared_weight_info">These fully recorded groups contain only a shared weight in Sheets. Review the old and new values. Only the displayed replacements are approved for this attempt; changes since the preview are blocked.</string>
+    <string name="auto_sync_shared_weight_info">These recorded sets or fully recorded groups have a numeric coach weight in the actual-weight column. Review the prescribed and recorded values. Only the displayed replacements are approved for this attempt; changes since the preview are blocked.</string>
     <string name="auto_sync_shared_weight_cell">%1$s · %2$s · %3$s: %4$s → %5$s</string>
     <string name="auto_sync_shared_weight_confirm">Confirm replacements</string>
     <string name="auto_sync_pending">Write sync: local changes pending</string>

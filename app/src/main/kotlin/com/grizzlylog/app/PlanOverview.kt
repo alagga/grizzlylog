@@ -140,7 +140,7 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                         for(s in e.sets) {
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 Text(stringResource(R.string.set_number,s.index),style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f))
-                                Text(stringResource(if(s.durationSeconds!=null) R.string.targets_duration else R.string.targets,s.reps.ifBlank{"—"},s.kg.ifBlank{"—"},s.rpe.ifBlank{"—"}),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(2f))
+                                Text(stringResource(if(s.durationSeconds!=null) R.string.targets_duration else R.string.targets,s.reps.ifBlank{"—"},s.targetKg.ifBlank{"—"},s.rpe.ifBlank{"—"}),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(2f))
                                 Box(Modifier.width(20.dp)) { if(s.film) FilmIcon(e.layout==Layout.GROUPED) }
                             }
                             // Preserve historical/recorded evidence without the redundant "from sheet" label.
@@ -159,7 +159,7 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                         }
                         e.noteText().takeIf { it.isNotBlank() }?.let { Text(it,style=MaterialTheme.typography.bodySmall) }
                         val shared=e.sharedWeight
-                        if(shared!=null) Text(stringResource(R.string.source_shared_weight,e.raw),style=MaterialTheme.typography.bodySmall)
+                        if(shared!=null && e.sets.any { it.targetKg!=it.coachWeight }) Text(stringResource(R.string.source_shared_weight,e.raw),style=MaterialTheme.typography.bodySmall)
                         else if(e.warmup && e.completionMarker) Unit
                         // Unrecognized raw entries remain in Import review.
                     }
