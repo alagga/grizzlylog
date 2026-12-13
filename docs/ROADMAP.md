@@ -76,3 +76,5 @@ Build 52 (GL-024 follow-up, issue #58): user requests removal of the obsolete ma
 Build52 verified, manual write test removed. Build53 GL-024 follow-up #60 logging-only refinement supports P1 daily normal/offline test-copy acceptance; no priority change or write format change. GL-009 remains outstanding.
 
 Build53 GL-024 follow-up #60 integrated, CI verified and APK delivered; real-copy device verification pending. See [focused audit](audits/2026-12-13-build53.md).
+
+Build 54 (GL-024 follow-up #62): user requests quiet main-screen header. Remove background refresh/status text and nested offline banner; retain identical progress-indicator conditions and pull-to-refresh. Root compact Offline subtitle stays; nested offline or connection/read failure uses accessible on-demand warning icon with localized details. Existing actionable write warnings, workout timer, new-block indicators in plan content, local-save/explicit-action feedback, logs and safety unchanged. No new network calls or dependencies. Device/CI and ongoing copy acceptance pending; no priority deviation or main release.

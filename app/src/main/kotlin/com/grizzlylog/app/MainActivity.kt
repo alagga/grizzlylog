@@ -1489,6 +1489,7 @@ class MainActivity : ComponentActivity() {
                 }
                 var planMenu by remember { mutableStateOf(false) }
                 var autoRetry by remember { mutableStateOf(false) }
+                var readNotice by remember { mutableStateOf<Int?>(null) }
                 var help by remember { mutableStateOf(false) }
                 var abortTarget by remember { mutableStateOf<LocalSession?>(null) }
                 var connectionDialog by remember { mutableStateOf(false) }
@@ -1580,7 +1581,23 @@ class MainActivity : ComponentActivity() {
                         screen==4 -> stringResource(R.string.calendar_title)
                         else -> stringResource(R.string.history)
                     }
+                    // Keep the compact Offline subtitle on the root. Nested screens
+                    // and connection errors use an on-demand notice, not a banner.
+                    val offlineSubtitle=!nested && !chosen?.name.isNullOrBlank() && offline
+                    val readIssue=status?.takeUnless { it==R.string.offline_sync && offlineSubtitle }
+                        ?: R.string.offline_sync.takeIf { offline && !offlineSubtitle }
+                    readNotice?.let { message ->
+                        AlertDialog(onDismissRequest={readNotice=null},title={Text(stringResource(R.string.plan_connection))},
+                            text={Text(stringResource(message))},
+                            confirmButton={TextButton(onClick={readNotice=null}) { Text(stringResource(android.R.string.ok)) }})
+                    }
                     GrizzlyTopBar(title,onUp=if(nested) ::navigateUp else null,branded=!nested,blockName=chosen?.name,offline=offline) {
+                        if(readIssue!=null) {
+                            IconButton(onClick={readNotice=readIssue}) {
+                                Icon(painterResource(R.drawable.ic_review_warning),stringResource(readIssue),
+                                    tint=if(readIssue==R.string.offline_sync) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+                            }
+                        }
                         val syncIssue=autoStatus
                         if(autoEnabled && (screen==0 || screen==1) && (syncIssue==R.string.auto_sync_conflict || syncIssue==R.string.auto_sync_auth)) {
                             IconButton(enabled=!autoWriting && !actionsBlocked && !saving,onClick={
@@ -1616,14 +1633,9 @@ class MainActivity : ComponentActivity() {
                         val progress=allItems.firstOrNull { it.session?.id==s.id }?.let { it.recorded to it.total } ?: s.progress()
                         RunningWorkoutBar(s,progress) { reopen(s) }
                     }
-                    if(nested && offline && status==null) Text(stringResource(R.string.offline_short),modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
                     val pullEnabled=screen in 0..1 && !nested && link.isNotBlank()
-                    if(backgroundRead || pendingWrite!=null) {
+                    if(backgroundRead || pendingWrite!=null || (busy && (imported==null || (request?.interactive==true && !pullEnabled)))) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
-                        Text(stringResource(if(pendingWrite!=null) R.string.write_test_running else R.string.background_refresh_running),style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(horizontal=12.dp,vertical=2.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else if(busy && (imported==null || (request?.interactive==true && !pullEnabled))) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    status?.takeUnless { it==R.string.offline_sync && !nested && chosen!=null }?.let { message ->
-                        Text(stringResource(message),modifier=Modifier.padding(horizontal=14.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     PlanRefreshContainer(enabled=pullEnabled,refreshing=busy && request?.interactive==true,
                         onRefresh={if(!autoWriting && !actionsBlocked && !saving) refresh(interactive=true)},modifier=Modifier.weight(1f).fillMaxWidth()) {
