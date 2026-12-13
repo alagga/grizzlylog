@@ -113,7 +113,7 @@
     <string name="personal_notes">Persönliche Notizen</string>
     <string name="add_note">Notiz hinzufügen</string>
     <string name="edit_note">Notiz bearbeiten</string>
-    <string name="personal_note_info">Diese Übungsnotiz bleibt lokal editierbar, alte Stände bleiben in der Historie. Der ausdrückliche Schreibtest kann sie in die Testkopie übertragen. Kein automatischer Versand oder Schreibzugriff.</string>
+    <string name="personal_note_info">Diese Übungsnotiz bleibt lokal editierbar, alte Stände bleiben in der Historie. Bei aktivierter automatischer Synchronisierung werden geeignete bestätigte Notizänderungen mit dem verbundenen Plan synchronisiert. Offline bleiben Änderungen lokal, bis die Synchronisierung möglich ist.</string>
     <string name="current_feedback">Coach-Feedback: %1$s</string>
     <string name="backup_count">%1$d neue Trainings importiert. Wettkämpfe falls vorhanden ergänzt; bestehende Einträge unverändert.</string>
     <string name="clear_local_confirm">Diesen lokalen Satz samt Feedback und Videolink entfernen? Die Tabelle bleibt unverändert.</string>

@@ -1475,7 +1475,6 @@ class MainActivity : ComponentActivity() {
                     (sessions.filter { scope.isNotBlank() && it.sheetScope==scope }+listOfNotNull(active)).flatMap { it.personalNotes.entries }.groupBy { it.key }.mapValues { (_,entries)->entries.maxBy { it.value.updated }.value }
                 }
                 var planMenu by remember { mutableStateOf(false) }
-                var writeTestOpen by remember { mutableStateOf(false) }
                 var autoRetry by remember { mutableStateOf(false) }
                 var help by remember { mutableStateOf(false) }
                 var abortTarget by remember { mutableStateOf<LocalSession?>(null) }
@@ -1538,38 +1537,6 @@ class MainActivity : ComponentActivity() {
                     text={Text(stringResource(R.string.auto_sync_retry_info))},
                     confirmButton={TextButton(enabled=!autoWriting && !actionsBlocked,onClick={autoRetry=false;retryAutoSync()}){Text(stringResource(R.string.auto_sync_now))}},
                     dismissButton={TextButton(onClick={autoRetry=false}){Text(stringResource(android.R.string.cancel))}})
-                if(writeTestOpen) {
-                    val sid=sheetId
-                    val tab=chosen
-                    val options=remember(allItems,data,sid,tab) {
-                        if(sid==null || tab==null || data==null) emptyList() else allItems.flatMap { item->
-                            val session=item.session
-                            if(session==null || session.sheetScope!=PlanParser.digest(sid)) emptyList() else {
-                                val actuals=item.plan.exercises.flatMap { e->e.sets.mapNotNull { s->
-                                    val key=WorkoutChecklist.key(e,s)
-                                    session.sets[key]?.takeIf { key !in session.reopenedKeys && it.name==e.name && it.number==s.index && it.total==e.sets.size }?.let { key to it.actual }
-                                } }.toMap()
-                                val checks=session.checkedItems-session.reopenedKeys-session.sets.keys
-                                val actualOptions=SheetWritePreview.candidates(item.plan,actuals,data.grid,checks).map { c->
-                                    TestWriteRequest(sid,tab,c,session.id,actuals,item.plan.day.title,item.plan.week.label,checks)
-                                }
-                                val noteOptions=session.personalNotes.mapNotNull { (key,n)->
-                                    val baseline=n.writeBaseline ?: return@mapNotNull null
-                                    val note=NoteWritePreview.candidate(item.plan,key,n.text,baseline,data.grid) ?: return@mapNotNull null
-                                    val exercise=item.plan.exercises.singleOrNull { it.row==baseline.exerciseRow } ?: return@mapNotNull null
-                                    val first=baseline.cells.first()
-                                    val anchor=ActualWriteCandidate(item.plan.fingerprint,item.plan.day.headerRow,item.plan.week.startColumn,exercise.row,first.row,first.column,exercise.name,emptyList(),n.text)
-                                    TestWriteRequest(sid,tab,anchor,session.id,emptyMap(),item.plan.day.title,item.plan.week.label,note=note)
-                                }
-                                actualOptions+noteOptions
-                            }
-                        }
-                    }
-                    SheetWriteTestDialog(options,link,autoWriting||actionsBlocked||saving||running.isNotEmpty()||workoutOpen,
-                        onDismiss={writeTestOpen=false},onConfirm={req->
-                            writeTestOpen=false;beginWrite(req)
-                        })
-                }
                 if(connectionDialog) AlertDialog(onDismissRequest={connectionDialog=false},title={Text(stringResource(R.string.plan_connection))},
                     text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(editLink,{editLink=it},label={Text(stringResource(R.string.sheet_link))},modifier=Modifier.fillMaxWidth(),singleLine=true)
@@ -1623,7 +1590,6 @@ class MainActivity : ComponentActivity() {
                                     if(autoEnabled) DropdownMenuItem(text={Text(stringResource(R.string.auto_sync_now))},
                                         onClick={planMenu=false;if(autoStatus==R.string.auto_sync_conflict) autoRetry=true else {autoRetryAt=0;runAutoSync(interactive=true)}},
                                         enabled=!autoWriting && !actionsBlocked && !saving)
-                                    if(!nested) DropdownMenuItem(text={Text(stringResource(R.string.write_test_title))},onClick={planMenu=false;writeTestOpen=true},enabled=chosen!=null && !autoWriting && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
                                     HorizontalDivider()
                                 }
                                 if(isWorkout && active?.timing?.running==true) DropdownMenuItem(text={Text(stringResource(if(active.timing.paused) R.string.workout_resume else R.string.workout_pause))},onClick={planMenu=false;changeWorkoutPause(active)},enabled=!saving)
