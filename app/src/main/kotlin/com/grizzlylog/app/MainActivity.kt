@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    private data class RefreshRequest(val url:String,val id:String,val interactive:Boolean,val target:Int?,val freeze:Boolean)
+    private data class RefreshRequest(val url:String,val id:String,val interactive:Boolean,val target:Int?,val freeze:Boolean,val driveExport:Boolean=false)
     private var autoPaused by mutableStateOf(false)
     private var autoWriting by mutableStateOf(false)
     private var autoStatus by mutableStateOf<Int?>(null)
@@ -751,7 +751,8 @@ class MainActivity : ComponentActivity() {
     private var statisticsProgress by mutableStateOf<Pair<Int,Int>?>(null)
     private var statisticsJob:java.util.concurrent.Future<*>?=null
     private var statisticsGeneration=0L
-    private data class StatisticsRequest(val id:String,val title:String,val recheckTab:Int?=null)
+    private data class StatisticsRequest(val id:String,val title:String,val recheckTab:Int?=null,
+        val downloadOriginal:Boolean=false,val exportAfter:Boolean=false)
     private var statisticsRequest:StatisticsRequest?=null
     private var detachedReview by mutableStateOf<ArchiveState?>(null)
     private var detachedRecheck by mutableStateOf<ReviewRecheck?>(null)
@@ -779,7 +780,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { if(!isDestroyed && generation==statisticsGeneration) {
                     statisticsImporting=false
                     result.onSuccess { publishArchive(it);diagnostics.event("xlsx_imported") }
-                        .onFailure { toast(R.string.xlsx_error);diagnostics.event("xlsx_import_failed") }
+                        .onFailure { toast(if(it is DuplicateWorkbookException) R.string.xlsx_duplicate else R.string.xlsx_error);diagnostics.event(if(it is DuplicateWorkbookException) "xlsx_duplicate" else "xlsx_import_failed") }
                 } }
             }
         } else if(uri!=null) toast(R.string.plan_library_busy)
@@ -788,12 +789,11 @@ class MainActivity : ComponentActivity() {
         val target=workbookExportTarget;workbookExportTarget=null
         if(uri!=null && target!=null && backupAllowed) {
             val current=activeSnapshot()?.takeIf { it.sheet==target.first }
-            val title=connectedTitle.ifBlank { getString(R.string.plan_library_current) }
             val source=statisticsSources.firstOrNull { it.id==target.first }
             backupBusy=true
             statisticsExecutor.execute {
                 val result=runCatching {
-                    val bytes=if(current!=null) WorkbookStore(this).generated(statisticsArchive.connectedSnapshot(current,archive,title))
+                    val bytes=if(current!=null) requireNotNull(WorkbookStore(this).currentGoogle(current.sheet))
                         else statisticsArchive.exportWorkbook(requireNotNull(source),target.second)
                     contentResolver.openOutputStream(uri,"wt")!!.use { it.write(bytes) }
                     if(current==null && source!=null) statisticsArchive.load(source.id).single() else null
@@ -806,6 +806,15 @@ class MainActivity : ComponentActivity() {
                 } }
             }
         } else if(uri!=null) toast(R.string.plan_library_busy)
+    }
+    private fun downloadGoogleOriginal(id:String,title:String,exportAfter:Boolean=false) {
+        if(!backupAllowed || WorkbookStore.isNative(id)) return
+        if(!validatedOnline()) {
+            if(exportAfter && id==sheetId && WorkbookStore(this).hasGoogle(id)) launchWorkbookExport(id,title,true)
+            else toast(R.string.xlsx_google_failed)
+            return
+        }
+        authorizeStatistics(StatisticsRequest(id,title,downloadOriginal=true,exportAfter=exportAfter))
     }
     private fun launchWorkbookExport(id:String,title:String,original:Boolean) {
         if(!backupAllowed) return
@@ -928,20 +937,24 @@ class MainActivity : ComponentActivity() {
         val req=statisticsRequest
         statisticsRequest=null;statisticsImporting=false;statisticsProgress=null
         if(req?.recheckTab!=null) detachedRecheck=ReviewRecheck(req.id,req.recheckTab,message=R.string.review_recheck_failed)
-        else toast(R.string.stats_import_error)
+        else toast(if(req?.downloadOriginal==true) R.string.xlsx_google_failed else R.string.stats_import_error)
         diagnostics.event("statistics_import_failed")
     }
     private fun importStatisticsSource(url:String,title:String) {
         val id=SpreadsheetLink.parse(url)?.takeUnless { WorkbookStore.isNative(it) } ?: return
-        if(WorkbookStore.isNative(id) || statisticsSources.any { it.id==id && it.localWorkbook } ||
-            id==sheetId || id==SpreadsheetLink.parse(link) || title.isBlank() || statisticsImporting || statisticsLoading ||
+        if(id==sheetId || id==SpreadsheetLink.parse(link) || statisticsArchive.contains(id)) {
+            toast(R.string.xlsx_duplicate);return
+        }
+        if(title.isBlank() || statisticsImporting || statisticsLoading ||
             autoWriting || actionsBlocked || saving || archiveState.syncing || workoutOpen || sessions.any { it.timing.running }) return
         if(!validatedOnline()) { toast(R.string.stats_import_error);return }
         authorizeStatistics(StatisticsRequest(id,title.trim().take(80)))
     }
     private fun authorizeStatistics(req:StatisticsRequest) {
         statisticsRequest=req;statisticsImporting=true;statisticsProgress=null
-        val auth=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets.readonly"))).build()
+        val scopes=mutableListOf(Scope("https://www.googleapis.com/auth/spreadsheets.readonly"))
+        if(req.recheckTab==null) scopes.add(Scope(DriveWorkbookExport.SCOPE))
+        val auth=AuthorizationRequest.builder().setRequestedScopes(scopes).build()
         Identity.getAuthorizationClient(this).authorize(auth).addOnSuccessListener { result->
             runOnUiThread {
                 if(isDestroyed || statisticsRequest!==req) return@runOnUiThread
@@ -957,8 +970,37 @@ class MainActivity : ComponentActivity() {
         }.addOnFailureListener { runOnUiThread { if(!isDestroyed && statisticsRequest===req) failStatisticsImport() } }
     }
     private fun readStatisticsSource(req:StatisticsRequest,token:String) {
-        if(statisticsRequest!==req || req.id==sheetId || req.id==SpreadsheetLink.parse(link)) { failStatisticsImport();return }
+        if(statisticsRequest!==req || (!req.downloadOriginal && (req.id==sheetId || req.id==SpreadsheetLink.parse(link)))) { failStatisticsImport();return }
         val generation=++statisticsGeneration
+        if(req.downloadOriginal) {
+            val current=req.id==sheetId
+            statisticsJob=statisticsExecutor.submit {
+                val result=runCatching {
+                    val bytes=DriveWorkbookExport.download(req.id,token)
+                    if(current) {
+                        WorkbookStore(this).saveGoogle(req.id,bytes)
+                        null
+                    } else {
+                        val tabs=SheetsReader(token).tabs(req.id)
+                        statisticsArchive.upgradeCloud(req.id,req.title,bytes,tabs)
+                    }
+                }
+                runOnUiThread {
+                    if(isDestroyed || generation!=statisticsGeneration) return@runOnUiThread
+                    statisticsRequest=null;statisticsImporting=false;statisticsProgress=null
+                    result.onSuccess { updated->
+                        updated?.let(::publishArchive)
+                        diagnostics.event("drive_xlsx_saved")
+                        if(req.exportAfter) launchWorkbookExport(req.id,req.title,true)
+                        else toast(R.string.xlsx_saved)
+                    }.onFailure { e->
+                        diagnostics.event("drive_xlsx_failed",(e as? DriveExportFailure)?.status)
+                        toast(R.string.xlsx_google_failed)
+                    }
+                }
+            }
+            return
+        }
         if(req.recheckTab!=null) {
             val source=statisticsSources.singleOrNull { it.id==req.id } ?: run { failStatisticsImport();return }
             val before=detachedReview?.blocks?.get(req.recheckTab)?.projection?.review?.size
@@ -991,7 +1033,10 @@ class MainActivity : ComponentActivity() {
                     statisticsSources=(statisticsSources.filter { it.id!=source.id }+source).sortedBy { it.title.lowercase() }
                     statisticsLoaded=true
                     diagnostics.event("statistics_import_complete",source.tabs.size)
-                }.onFailure { diagnostics.event("statistics_import_failed");toast(R.string.stats_import_error) }
+                }.onFailure { e->
+                    diagnostics.event(if(e is DuplicateWorkbookException) "xlsx_duplicate" else "statistics_import_failed",(e as? DriveExportFailure)?.status)
+                    toast(if(e is DuplicateWorkbookException) R.string.xlsx_duplicate else if(e is DriveExportFailure) R.string.xlsx_google_failed else R.string.stats_import_error)
+                }
             }
         }
     }
@@ -1389,12 +1434,14 @@ class MainActivity : ComponentActivity() {
         if(interactive) supersedeBackgroundRead()
         lastAttempt=now
         val freeze=id==sheetId && imported!=null && (workoutOpen || sessions.any { it.timing.running })
-        val read=RefreshRequest(url,id,interactive,target,freeze)
+        val read=RefreshRequest(url,id,interactive,target,freeze,driveExport=interactive && id!=sheetId)
         request=read
         diagnostics.event(if(interactive) "connect_requested" else "auto_refresh_requested")
         busy=true;status=null
         val scope=if(interactive && !autoPaused) "https://www.googleapis.com/auth/spreadsheets" else "https://www.googleapis.com/auth/spreadsheets.readonly"
-        val req=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(scope))).build()
+        val scopes=mutableListOf(Scope(scope))
+        if(read.driveExport) scopes.add(Scope(DriveWorkbookExport.SCOPE))
+        val req=AuthorizationRequest.builder().setRequestedScopes(scopes).build()
         Identity.getAuthorizationClient(this).authorize(req)
             .addOnSuccessListener(this) { result ->
                 if(request!==read || isDestroyed) return@addOnSuccessListener
@@ -1474,10 +1521,22 @@ class MainActivity : ComponentActivity() {
                 parsed.log(diagnostics)
                 val snapshot=CachedPlan(req.id,target,result,grid,names,fetchedAt)
                 if(Thread.currentThread().isInterrupted) return@submit
-                if(previousSnapshot!=null) {
-                    // The old active connection stays in place if durable archival fails.
-                    statisticsArchive.retainConnected(statisticsArchive.connectedSnapshot(previousSnapshot,archive,previousTitle))
-                    diagnostics.event("plan_library_archived")
+                if(req.driveExport) {
+                    // The old active connection stays in place if a complete
+                    // official export cannot be downloaded and safely archived.
+                    val newBytes=DriveWorkbookExport.download(req.id,value)
+                    XlsxWorkbook.read(newBytes)
+                    if(previousSnapshot!=null) {
+                        val oldBytes=DriveWorkbookExport.download(previousSnapshot.sheet,value)
+                        val oldTabs=reader.tabs(previousSnapshot.sheet)
+                        statisticsArchive.retainCloud(statisticsArchive.connectedSnapshot(previousSnapshot,archive,previousTitle),oldBytes,oldTabs)
+                        diagnostics.event("plan_library_archived")
+                    }
+                    WorkbookStore(this).saveGoogle(req.id,newBytes)
+                    diagnostics.event("drive_xlsx_saved")
+                } else if(previousSnapshot!=null) {
+                    // Noninteractive refresh cannot switch an already connected plan.
+                    throw IllegalStateException("Plan switch requires explicit export")
                 }
                 if(Thread.currentThread().isInterrupted) return@submit
                 diagnostics.event("grid_loaded",grid.grid.rows.size)
@@ -1527,8 +1586,8 @@ class MainActivity : ComponentActivity() {
                 diagnostics.event("load_oom")
                 runOnUiThread { if(!isDestroyed && request===req) failRefresh(R.string.network_error) }
             } catch(e:Exception) {
-                diagnostics.event("load_failed",(e as? SheetsFailure)?.status)
-                runOnUiThread { if(!isDestroyed && request===req) failRefresh(error(e)) }
+                diagnostics.event("load_failed",(e as? SheetsFailure)?.status ?: (e as? DriveExportFailure)?.status)
+                runOnUiThread { if(!isDestroyed && request===req) failRefresh(if(req.driveExport && e is DriveExportFailure) R.string.xlsx_google_failed else error(e)) }
             } finally { diagnostics.event("refresh_ms",(SystemClock.elapsedRealtime()-started).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }
         }
     }
@@ -1996,8 +2055,12 @@ class MainActivity : ComponentActivity() {
                     currentTitle=connectedTitle,currentBlock=chosen?.name,link=link,hidden=hiddenPlans,onVisible=::setPlanVisible,
                     onConnect={url->refresh(url,true)},onCurrentReview={activeReview=true},
                     onImportXlsx={importXlsx.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/octet-stream"))},
-                    onExport={source,original->launchWorkbookExport(source.id,source.title,original)},
-                    onExportCurrent={sheetId?.let { launchWorkbookExport(it,connectedTitle,false) }})
+                    onExport={source,original->
+                        if(!source.localWorkbook && !WorkbookStore.isNative(source.id)) downloadGoogleOriginal(source.id,source.title,true)
+                        else launchWorkbookExport(source.id,source.title,original)
+                    },
+                    onExportCurrent={sheetId?.let { downloadGoogleOriginal(it,connectedTitle.ifBlank { getString(R.string.plan_library_current) },true) }},
+                    onDownloadOriginal={source->downloadGoogleOriginal(source.id,source.title)})
                 if(activeReview && sheetId!=null) ImportReviewDialog(archiveState,reviewRecheck,::recheckReview,::reviewLinkOpened,false,onClose={activeReview=false})
                 detachedReview?.let { state->
                     val localSource=statisticsSources.firstOrNull { it.id==state.sheet }?.localWorkbook==true
