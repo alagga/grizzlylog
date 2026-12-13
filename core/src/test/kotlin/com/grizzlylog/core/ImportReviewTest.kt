@@ -2,6 +2,28 @@ package com.grizzlylog.core
 import kotlin.test.*
 
 class ImportReviewTest {
+    @Test fun identicalConnectedAndArchivedCopiesHaveSamePriorityAndSection() {
+        val active=listOf(BlockEntry(11,"Block 3"),BlockEntry(12,"Block 4"),BlockEntry(13,"Post Wettkampf"))
+        val archived=listOf(BlockEntry(21,"Post Wettkampf"),BlockEntry(22,"Block 4"),BlockEntry(23,"Block 3"))
+        val count=ImportFinding(ReviewKind.COUNT_MISMATCH,"Woche 2","Monday",3,2,exercise="Squat",expectedCount=3,actualCount=2)
+        val prescription=count.copy(kind=ReviewKind.DATE_VALUE,prescriptionIssue=true)
+        val missing=count.copy(kind=ReviewKind.MISSING_WEIGHT)
+        val a=ImportReview.referenceBlock(active)
+        val b=ImportReview.referenceBlock(archived)
+        assertEquals(12,a);assertEquals(22,b)
+        assertNull(ImportReview.referenceBlock(listOf(BlockEntry(1,"Post Wettkampf"))))
+        for(f in listOf(count,prescription,missing)) {
+            assertEquals(f.priority(a==12),f.priority(b==22))
+            assertEquals(f.section(a==12),f.section(b==22))
+            assertEquals(f.priority(a==11),f.priority(b==23))
+        }
+        assertEquals(ReviewPriority.PLAN,count.priority(b==22))
+        assertEquals(ReviewPriority.WARNING,count.priority(b==23))
+        assertFalse(ImportReview.isIgnored(count,true,true))
+        assertTrue(ImportReview.isIgnored(count,false,true))
+        assertFalse(ImportReview.isIgnored(count,false,false))
+        assertNotEquals(count.acknowledgementKey("active",12),count.acknowledgementKey("archived",22))
+    }
     @Test fun labelIsPresentationOnly() {
         val raw="Spoto Press 0-2-0 2 Sek knapp über der Brust pausiert"
         val label=ExerciseNames.presentation(raw)
