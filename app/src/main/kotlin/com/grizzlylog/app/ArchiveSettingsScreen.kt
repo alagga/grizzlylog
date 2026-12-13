@@ -14,14 +14,11 @@ import com.grizzlylog.core.SpreadsheetLink
 
 @Composable
 fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,loading:Boolean,importing:Boolean,progress:Pair<Int,Int>?,
-                          reviewLoading:Boolean,canImport:Boolean,onImport:(String,String)->Unit,onReview:(StatisticsSource)->Unit,modifier:Modifier=Modifier,
+                          reviewLoading:Boolean,canImport:Boolean,onReview:(StatisticsSource)->Unit,modifier:Modifier=Modifier,
                           currentTitle:String="",currentBlock:String?=null,link:String="",hidden:Set<String> = emptySet(),
                           onVisible:(String,Boolean)->Unit={_,_->},onConnect:(String)->Unit={},onCurrentReview:()->Unit={},
                           onImportXlsx:()->Unit={},onExport:(StatisticsSource,Boolean)->Unit={_,_->},onExportCurrent:()->Unit={},
                           onDownloadOriginal:(StatisticsSource)->Unit={}) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    var url by rememberSaveable { mutableStateOf("") }
-    var title by rememberSaveable { mutableStateOf("") }
     var connectOpen by rememberSaveable { mutableStateOf(false) }
     var connectLink by rememberSaveable { mutableStateOf("") }
     val enabled=canImport&&!importing&&!loading&&!reviewLoading
@@ -52,8 +49,7 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
             Text(stringResource(R.string.plan_library_archived),style=MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.stats_import_info),style=MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
-            Button(onClick={url="";title="";open=true},enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.stats_import)) }
-            OutlinedButton(onClick=onImportXlsx,enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.xlsx_import)) }
+            Button(onClick=onImportXlsx,enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.xlsx_import)) }
             if(loading || importing || reviewLoading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top=8.dp))
             if(importing) progress?.let { Text(stringResource(R.string.stats_import_progress,it.first,it.second)) }
         }
@@ -98,12 +94,4 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
             OutlinedTextField(connectLink,{connectLink=it.take(1000)},label={Text(stringResource(R.string.sheet_link))},singleLine=true)
         }},confirmButton={TextButton(enabled=enabled&&SpreadsheetLink.parse(connectLink)!=null,onClick={connectOpen=false;onConnect(connectLink)}) { Text(stringResource(R.string.connect)) }},
         dismissButton={TextButton(onClick={connectOpen=false}) { Text(stringResource(android.R.string.cancel)) }})
-    if(open) AlertDialog(onDismissRequest={open=false},title={Text(stringResource(R.string.stats_import))},
-        text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.stats_import_info))
-            OutlinedTextField(title,{title=it.take(80)},label={Text(stringResource(R.string.stats_source_name))},singleLine=true)
-            OutlinedTextField(url,{url=it.take(1000)},label={Text(stringResource(R.string.sheet_link))},singleLine=true)
-        }},confirmButton={TextButton(enabled=enabled&&title.isNotBlank()&&SpreadsheetLink.parse(url)!=null,
-            onClick={open=false;onImport(url,title);url="";title=""}) { Text(stringResource(R.string.stats_import)) }},
-        dismissButton={TextButton(onClick={open=false}) { Text(stringResource(android.R.string.cancel)) }})
 }
