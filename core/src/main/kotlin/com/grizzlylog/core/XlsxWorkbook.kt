@@ -124,7 +124,7 @@ object XlsxWorkbook {
     private fun coord(s:String):Pair<Int,Int> {
         val m=Regex("^([A-Za-z]{1,3})([1-9][0-9]{0,6})$").matchEntire(s) ?: error("Invalid cell")
         val row=m.groupValues[2].toInt()-1
-        val col=m.groupValues[1].uppercase(Locale.ROOT).fold(0) { n,c->n*26+c-'A'+1 }-1
+        val col=m.groupValues[1].uppercase(Locale.ROOT).fold(0) { n,c->n*26+(c-'A')+1 }-1
         require(row in 0 until 1_048_576 && col in 0 until 16384)
         return row to col
     }
