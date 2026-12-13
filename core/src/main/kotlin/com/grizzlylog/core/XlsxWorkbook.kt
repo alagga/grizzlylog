@@ -35,9 +35,26 @@ object XlsxWorkbook {
     private const val REL="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
     private const val PKG="http://schemas.openxmlformats.org/package/2006/relationships"
     private data class SheetRef(val id:Int,val name:String,val part:String,val hidden:Boolean)
-    private data class Style(val date:Boolean,val red:Boolean)
+    private data class Style(val date:Boolean,val red:Boolean,val format:String?=null)
+    private val cellCoordinate=Regex("^([A-Za-z]{1,3})([1-9][0-9]{0,6})$")
+    private val fullDate=DateTimeFormatter.ofPattern("dd.MM.uuuu",Locale.GERMANY)
+    private val dateFormats=mapOf("d-m" to "d-M","dd-mm" to "dd-MM","d/m" to "d/M","dd/mm" to "dd/MM",
+        "d.m" to "d.M","dd.mm" to "dd.MM","d m yyyy" to "d M uuuu","dd mm yyyy" to "dd MM uuuu",
+        "d-m-yyyy" to "d-M-uuuu","d/m/yyyy" to "d/M/uuuu","d.m.yyyy" to "d.M.uuuu")
+        .mapValues { DateTimeFormatter.ofPattern(it.value,Locale.GERMANY) }
+    private fun number(raw:String):String {
+        val n=raw.toBigDecimalOrNull() ?: return raw
+        return if(n.precision()<=100 && n.scale() in -100..100) n.stripTrailingZeros().toPlainString() else raw
+    }
     private fun Element.children(name:String)= (0 until childNodes.length).mapNotNull { childNodes.item(it) as? Element }.filter { it.localName==name || it.nodeName==name }
-    private fun Element.child(name:String)=children(name).firstOrNull()
+    private fun Element.child(name:String):Element? {
+        var node=firstChild
+        while(node!=null) {
+            if(node is Element && (node.localName==name || node.nodeName==name)) return node
+            node=node.nextSibling
+        }
+        return null
+    }
     private fun Element.attr(name:String)=getAttribute(name)
     private fun Element.flag(name:String)=attr(name) in setOf("1","true")
     private fun parse(bytes:ByteArray):Document {
@@ -122,7 +139,7 @@ object XlsxWorkbook {
             it.map { s->s.name }.distinct().size==it.size) }
     }
     private fun coord(s:String):Pair<Int,Int> {
-        val m=Regex("^([A-Za-z]{1,3})([1-9][0-9]{0,6})$").matchEntire(s) ?: error("Invalid cell")
+        val m=cellCoordinate.matchEntire(s) ?: error("Invalid cell")
         val row=m.groupValues[2].toInt()-1
         val col=m.groupValues[1].uppercase(Locale.ROOT).fold(0) { n,c->n*26+(c-'A')+1 }-1
         require(row in 0 until 1_048_576 && col in 0 until 16384)
@@ -155,17 +172,21 @@ object XlsxWorkbook {
             color!=null && (color shr 16 and 255)>204 && (color shr 8 and 255)<64 && (color and 255)<64
         }
         return root.child("cellXfs")?.children("xf").orEmpty().map { xf->
-            Style(isDate(xf.attr("numFmtId").toIntOrNull() ?: 0,formats),fonts.getOrNull(xf.attr("fontId").toIntOrNull() ?: 0)==true)
+            val formatId=xf.attr("numFmtId").toIntOrNull() ?: 0
+            Style(isDate(formatId,formats),fonts.getOrNull(xf.attr("fontId").toIntOrNull() ?: 0)==true,formats[formatId])
         }.ifEmpty { listOf(Style(false,false)) }
     }
-    private fun readParts(parts:Map<String,ByteArray>):List<WorkbookSheet> {
+    private fun readParts(parts:Map<String,ByteArray>,onlySheet:String?=null,onProgress:(Int,Int)->Unit={_,_->}):List<WorkbookSheet> {
         val shared=parts["xl/sharedStrings.xml"]?.let { parse(it).documentElement.children("si").map(::rich) }.orEmpty()
         val styles=styles(parts)
         val date1904=parse(parts.getValue("xl/workbook.xml")).documentElement.child("workbookPr")?.flag("date1904")==true
         val epoch=LocalDate.of(if(date1904) 1904 else 1899,if(date1904) 1 else 12,if(date1904) 1 else 30)
-        val dateFormat=DateTimeFormatter.ofPattern("dd.MM.uuuu",Locale.GERMANY)
         var gridCells=0L
-        return refs(parts).map { ref->
+        val selected=refs(parts).filter { onlySheet==null || it.name==onlySheet }
+        require(selected.isNotEmpty())
+        onProgress(0,selected.size)
+        return selected.mapIndexed { index,ref->
+            if(Thread.currentThread().isInterrupted) throw InterruptedException()
             val root=parse(parts.getValue(ref.part)).documentElement
             require(root.namespaceURI==NS && root.localName=="worksheet")
             val values=mutableMapOf<Pair<Int,Int>,String>();val red=mutableSetOf<Pair<Int,Int>>();val dates=mutableSetOf<Pair<Int,Int>>()
@@ -191,8 +212,9 @@ object XlsxWorkbook {
                         else->if(style.date && type in setOf("","n") && raw.toDoubleOrNull()?.let { it.isFinite() && it in 0.0..200000.0 }==true) {
                             val days=raw.toDouble().toLong()
                             // Excel's fictitious 1900-02-29 cannot be a valid calendar date.
-                            if(!date1904 && days==60L) raw else epoch.plusDays(days+if(!date1904 && days<60L) 1 else 0).format(dateFormat)
-                        } else raw
+                            if(!date1904 && days==60L) raw else epoch.plusDays(days+if(!date1904 && days<60L) 1 else 0)
+                                .format(dateFormats[style.format?.lowercase(Locale.ROOT)] ?: fullDate)
+                        } else if(!style.date && type in setOf("","n")) number(raw) else raw
                     }
                     if(value.isNotEmpty()) {
                         require(pos.first<MAX_ROWS && pos.second<MAX_COLS && value.length<=50000)
@@ -220,20 +242,23 @@ object XlsxWorkbook {
             require(size<=3_000_000 && gridCells<=5_000_000)
             val rows=List(maxRow) { r->List(maxCol) { c->values[r to c].orEmpty() }.dropLastWhile { it.isEmpty() } }
             WorkbookSheet(ref.id,ref.name,Grid(rows,hiddenRows,hiddenCols,merges,dates),red,links,ref.hidden)
+                .also { onProgress(index+1,selected.size) }
         }
     }
-    fun read(bytes:ByteArray):List<WorkbookSheet> = readParts(unpack(bytes))
+    fun read(bytes:ByteArray,onProgress:(Int,Int)->Unit={_,_->}):List<WorkbookSheet> = readParts(unpack(bytes),onProgress=onProgress)
+    fun readSheet(bytes:ByteArray,name:String):WorkbookSheet = readParts(unpack(bytes),onlySheet=name).single()
 
     /** Edit one existing/blank cell in a separate working package. Never evaluate or
      * replace formulas, merged continuations, hidden/protected cells. Text is
      * always inline (including strings beginning with '='); no formula injection. */
-    fun edit(bytes:ByteArray,sheet:String,row:Int,col:Int,expected:String,value:String):ByteArray {
+    fun edit(bytes:ByteArray,sheet:String,row:Int,col:Int,expected:String,value:String,expectedDate:Boolean=false):ByteArray {
         require(row in 0 until MAX_ROWS && col in 0 until MAX_COLS && value.length<=32767 &&
             value.all { it=='\n' || it=='\r' || it=='\t' || it>=' ' })
         val parts=unpack(bytes)
         val ref=refs(parts).single { it.name==sheet && !it.hidden }
-        val data=readParts(parts).single { it.name==sheet }
-        require(data.grid.cell(row,col)==expected.trim() && row !in data.grid.hiddenRows && col !in data.grid.hiddenColumns)
+        val data=readParts(parts,onlySheet=sheet).single()
+        require(ArchiveSnapshotPolicy.equivalent(expected,data.grid.cell(row,col),expectedDate && (row to col) in data.grid.dateCells) &&
+            row !in data.grid.hiddenRows && col !in data.grid.hiddenColumns)
         require(data.grid.merges.none { it.contains(row,col) && (it.firstRow!=row || it.firstColumn!=col) })
         val doc=parse(parts.getValue(ref.part));val root=doc.documentElement
         require(root.child("sheetProtection")==null)
@@ -280,7 +305,7 @@ object XlsxWorkbook {
         parts["xl/workbook.xml"]=xml(workbook)
         parts[ref.part]=xml(doc)
         val edited=pack(parts)
-        require(read(edited).single { it.name==sheet }.grid.cell(row,col)==value.trim())
+        require(readSheet(edited,sheet).grid.cell(row,col)==value.trim())
         return edited
     }
 
