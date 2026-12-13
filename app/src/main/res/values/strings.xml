@@ -93,7 +93,7 @@
     <string name="details">Details</string>
     <string name="copy_packet">Copy feedback</string>
     <string name="backup_title">Backup &amp; restore</string>
-    <string name="backup_info">Full backup includes saved training, notes, competitions, settings, active plan and locally cached blocks of all retained plans (including hidden plans). It is a structured JSON snapshot, not an original Excel workbook. Credentials, video files and write journals are excluded. Restore adds missing IDs and plan blocks; existing local records and an existing connected plan are preserved. On a fresh installation the stored active plan can be restored. Write sync is paused until explicitly enabled. Keep the backup in a private location.</string>
+    <string name="backup_info">The full ZIP backup contains sessions including feedback text and confirmations, notes and their revisions, competitions, settings, visibility, import-review acknowledgments, history observations, the active plan and locally saved plan snapshots. Original and edited XLSX files are included when available. External videos, account credentials, device-only media permissions and sync journals are excluded. Restore adds missing IDs, blocks and files; existing local records and an existing active plan are retained. Write sync is paused until explicitly enabled. Older JSON backups can also be imported. Keep the ZIP private. The smaller training JSON export is in Diagnostics.</string>
     <string name="backup_export">Export full backup</string>
     <string name="backup_import">Restore backup</string>
     <string name="backup_saved">Backup saved</string>
@@ -445,7 +445,7 @@
     <string name="stats_current_source">Current plan</string>
     <string name="stats_overlap">%1$d overlapping or unnumbered archive blocks are visible only in their individual source.</string>
     <string name="stats_excluded">%1$d set values omitted due to ambiguous attribution.</string>
-    <string name="stats_import">Import archived plan</string>
+    <string name="stats_import">Import Google Sheets archive</string>
     <string name="stats_overview">Overview</string>
     <string name="stats_exercises">Exercises</string>
     <string name="stats_all_points">All</string>
@@ -462,7 +462,7 @@
     <string name="stats_e1rm">Estimated 1RM</string>
     <string name="stats_e1rm_info">RPE-adjusted Epley estimate: weight × (1 + (reps + 10 − RPE) / 30). Only clean positive sets with RPE 6–10 and up to 10 effective reps; a maximal single equals the load.</string>
     <string name="stats_bw_info">Bodyweight exercises use additional load only, not body mass.</string>
-    <string name="stats_import_info">Import a Google Sheets plan as a local read-only snapshot. Refresh or recheck explicitly when needed. Hidden plans stay stored. No automatic archive downloads.</string>
+    <string name="stats_import_info">Import an archived Google Sheets plan or an XLSX file. Native files are kept unchanged; Google Sheets copies contain the locally imported training blocks. Local corrections are saved separately. Hidden plans stay stored.</string>
     <string name="stats_source_name">Archive plan name</string>
     <string name="stats_import_error">The older plan could not be fully loaded. Check internet and read permission.</string>
     <string name="stats_coverage">Measurements: %1$d / %2$d</string>
@@ -510,7 +510,7 @@
     <string name="settings_archives_summary">Manage the connected plan, local archives and import reviews</string>
     <string name="archives_empty">No archived training plans yet.</string>
     <string name="archives_refresh">Refresh snapshot</string>
-    <string name="help_archives">Manage the active Google Sheets plan or switch by link. Before switching, locally cached blocks of the previous plan are retained; missing blocks are not invented. The active plan is always enabled and is the only write target. Archived plans are read-only; uncheck a plan to hide it from statistics, history and calendar without deleting data. Feedback remains available. Use Import review on each plan to open source cells, correct the source spreadsheet and recheck. Refresh an archive explicitly; failed or missing blocks stay marked incomplete. Leaving cancels an ongoing archive import. Full JSON backups include these local snapshots. Native Excel files and offline cell editing are not supported yet.</string>
+    <string name="help_archives">Manage the active Google Sheets plan or switch by link. Before switching, locally available blocks are retained. The active plan is always enabled and is the only Sheets write target. Import an archived Google Sheets plan or choose an XLSX file. The exact native XLSX is stored unchanged; Google Sheets copies are generated from available imported values, not the complete cloud workbook with formulas. Tap Import review on an archived plan to edit a flagged cell in a separate local working copy and recheck. Formulas, protected or hidden cells and merged continuations are not editable. Use Original or Edited to export the respective copy; before the first correction both contain the same data. The active plan can export its current cached snapshot. Uncheck an archive to hide it from statistics, history and calendar; pending feedback remains accessible. All stored workbook files are included in the full ZIP backup. No changes are sent to archived Google Sheets.</string>
     <string name="help_archive_review">This review belongs only to the selected archived plan. Red shows errors, yellow warnings, grey lower-priority or ignored findings. Choose a block, tap a card to open its source cell, long-press to copy. Swipe to ignore optional findings; undo or restore in Ignored. Critical structural findings cannot be ignored. After correcting a source cell yourself, use sync on the card or header to explicitly reread its entire block, not just one cell. The result reports the new number of findings. No automatic recheck on return from Sheets and no write access. Failed rechecks retain cached findings. Missing historical data need not be reconstructed.</string>
     <string name="auto_sync_connection_info">Confirmed training entries are saved locally and synced automatically to this connected plan when permitted. Archived plans stay read-only. You can pause sync in Settings.</string>
     <string name="auto_sync_setting">Automatic synchronization</string>
@@ -558,7 +558,25 @@
     <string name="plan_library_switch_info">Connect a Google Sheets plan by link. Locally cached blocks and training records of the previous plan will be retained. Only the active plan can receive automatic writes; finish any running workout and wait for pending imports first.</string>
     <string name="plan_library_busy">Finish the current workout or synchronization first.</string>
     <string name="backup_working">Processing backup</string>
-    <string name="backup_restore_confirm">Restore adds missing records and cached blocks. Existing local records and an existing active plan are retained. The restored plan is only connected on an empty installation. Automatic write sync will be paused; verify the plan and enable it manually in Training settings. The backup may contain private training data.</string>
+    <string name="backup_restore_confirm">Restore adds missing training, feedback, settings, cached blocks and workbook files. Existing local records and the existing active plan are retained. The stored active plan is restored only on an empty installation. Automatic write sync is paused; verify the plan before enabling it manually. External videos must be selected again. Keep the backup private.</string>
     <string name="backup_restored_paused">Backup restored. Automatic write sync is paused.</string>
-    <string name="backup_training_only">Export training data only (JSON)</string>
+    <string name="backup_training_only">Export training data and feedback (JSON)</string>
+    <string name="xlsx_import">Import XLSX file</string>
+    <string name="xlsx_current_snapshot">Export current XLSX snapshot</string>
+    <string name="xlsx_native_copy">Excel original stored unchanged</string>
+    <string name="xlsx_cached_copy">XLSX copy of imported values, not a full cloud export</string>
+    <string name="xlsx_export_original">Original XLSX</string>
+    <string name="xlsx_export_edited">Edited XLSX</string>
+    <string name="xlsx_saved">XLSX saved</string>
+    <string name="xlsx_error">Could not import, export or read this workbook. The existing copies are retained.</string>
+    <string name="xlsx_cell_unavailable">This finding has no editable cell in the local workbook.</string>
+    <string name="xlsx_cell_error">Cell correction could not be completed. Formulas, protected and hidden cells, merged continuations or stale values cannot be changed.</string>
+    <string name="xlsx_edit_cell">Edit cell %1$s</string>
+    <string name="xlsx_edit_info">Only the local working copy is changed. The original workbook and connected Google Sheets stay unchanged. The import review is recalculated. Enter a value or leave it empty to clear the cell. Formulas are not calculated.</string>
+    <string name="xlsx_original_value">Current value: %1$s</string>
+    <string name="xlsx_new_value">Corrected value</string>
+    <string name="xlsx_save_cell">Save correction</string>
+    <string name="xlsx_edit_action">Edit local cell</string>
+    <string name="help_xlsx_review">Tap a finding to edit its local workbook cell. The dialog shows the current value; enter a correction and save. Only the working XLSX is changed. Original data is retained. The import review and statistics are rebuilt. Formulas, protected or hidden cells, merged continuations and findings without a cell cannot be edited. A formula value is read from its cached result; no calculations or external connections are executed. Use the refresh icon to recheck the local workbook, including offline. Export the original or edited workbook from Training plans. A long press copies the finding, and a swipe ignores or restores it. Nothing is written to Google Sheets.</string>
+    <string name="feedback_restored_media">Feedback already shared; video not included in backup</string>
 </resources>

@@ -93,7 +93,7 @@
     <string name="details">Details</string>
     <string name="copy_packet">Feedback kopieren</string>
     <string name="backup_title">Backup &amp; Wiederherstellung</string>
-    <string name="backup_info">Die Vollsicherung enthält gespeicherte Trainings, Notizen, Wettkämpfe, Einstellungen, den aktiven Plan und die lokal gespeicherten Blöcke aller archivierten Pläne (auch ausgeblendete). Es handelt sich um strukturierte JSON-Kopien, nicht um originale Excel-Dateien. Zugangsdaten, Videodateien und Schreibjournale sind ausgeschlossen. Beim Import werden fehlende IDs und Blöcke ergänzt; vorhandene lokale Daten und ein bestehender aktiver Plan bleiben erhalten. Bei einer leeren Installation kann der gesicherte aktive Plan wiederhergestellt werden. Der Schreibsync bleibt bis zur manuellen Aktivierung pausiert. Bewahre die Sicherung privat auf.</string>
+    <string name="backup_info">Die ZIP-Vollsicherung enthält Trainings einschließlich Feedbacktexten und Bestätigungen, Notizen und deren Verlauf, Wettkämpfe, Einstellungen, Planauswahl, ignorierte Importhinweise, historische Übungszuordnungen, den aktiven Plan und lokale Plankopien. Originale und bearbeitete XLSX-Dateien werden mitgesichert, sofern vorhanden. Externe Videos, Zugangsdaten, gerätespezifische Medienberechtigungen und Schreibjournale sind ausgeschlossen. Beim Import werden fehlende IDs, Blöcke und Dateien ergänzt; vorhandene lokale Daten und ein bestehender aktiver Plan bleiben erhalten. Der Schreibsync bleibt bis zur manuellen Aktivierung pausiert. Alte JSON-Sicherungen können ebenfalls importiert werden. Bewahre die ZIP-Datei privat auf. Den kleinen Trainings-JSON-Export findest du unter Diagnose.</string>
     <string name="backup_export">Vollsicherung exportieren</string>
     <string name="backup_import">Sicherung importieren</string>
     <string name="backup_saved">Sicherung gespeichert</string>
@@ -445,7 +445,7 @@
     <string name="stats_current_source">Aktueller Plan</string>
     <string name="stats_overlap">%1$d überlappende oder nicht nummerierte Archivblöcke sind nur in ihrer Einzelquelle sichtbar.</string>
     <string name="stats_excluded">%1$d Satzwerte wegen uneindeutiger Zuordnung ausgelassen.</string>
-    <string name="stats_import">Archivplan importieren</string>
+    <string name="stats_import">Google-Sheets-Archiv importieren</string>
     <string name="stats_overview">Übersicht</string>
     <string name="stats_exercises">Übungen</string>
     <string name="stats_all_points">Alle</string>
@@ -462,7 +462,7 @@
     <string name="stats_e1rm">Geschätztes 1RM</string>
     <string name="stats_e1rm_info">RPE-adjustierte Epley-Schätzung: Gewicht × (1 + (Wdh. + 10 − RPE) / 30). Nur saubere positive Sätze mit RPE 6–10 und maximal 10 effektiven Wiederholungen; ein maximaler Single entspricht dem Gewicht.</string>
     <string name="stats_bw_info">Bei BW-Übungen wird nur das Zusatzgewicht erfasst, nicht das Körpergewicht.</string>
-    <string name="stats_import_info">Importiert einen Google-Sheets-Plan als lokale, schreibgeschützte Kopie. Bei Bedarf ausdrücklich aktualisieren oder erneut prüfen. Ausgeblendete Pläne bleiben gespeichert. Kein automatischer Archivabruf.</string>
+    <string name="stats_import_info">Importiere einen Google-Sheets-Archivplan oder eine XLSX-Datei. Native Dateien bleiben unverändert erhalten; Google-Sheets-Kopien enthalten die lokal importierten Trainingsblöcke. Korrekturen werden separat gespeichert. Ausgeblendete Pläne bleiben gespeichert.</string>
     <string name="stats_source_name">Name des Altplans</string>
     <string name="stats_import_error">Altplan konnte nicht vollständig geladen werden. Internet und Leseberechtigung prüfen.</string>
     <string name="stats_coverage">Messwerte: %1$d / %2$d</string>
@@ -510,7 +510,7 @@
     <string name="settings_archives_summary">Aktiven Plan, lokale Archive und Import-Prüfungen verwalten</string>
     <string name="archives_empty">Noch keine Trainingspläne archiviert.</string>
     <string name="archives_refresh">Altplan aktualisieren</string>
-    <string name="help_archives">Verwalte den aktiven Google-Sheets-Plan oder wechsle ihn per Link. Vor dem Wechsel werden die lokal vorhandenen Blöcke des alten Plans archiviert; fehlende Blöcke werden nicht erfunden. Der aktive Plan ist immer eingebunden und das einzige Schreibziel. Archivpläne sind schreibgeschützt. Deaktiviere die Checkbox, um einen Plan in Statistik, Verlauf und Kalender auszublenden, ohne Daten zu löschen. Feedback bleibt verfügbar. Öffne Import-Prüfung beim jeweiligen Plan, korrigiere Quellzellen im Sheet und prüfe sie erneut. Aktualisiere Archive ausdrücklich; fehlende Blöcke bleiben als unvollständig markiert. Verlassen der Seite bricht einen laufenden Archivimport ab. Vollsicherungen im JSON-Format enthalten die lokalen Kopien. Native Excel-Dateien und lokale Zellbearbeitung werden noch nicht unterstützt.</string>
+    <string name="help_archives">Verwalte den aktiven Google-Sheets-Plan oder wechsle ihn per Link. Vor dem Wechsel werden lokal vorhandene Blöcke archiviert. Der aktive Plan ist immer eingebunden und das einzige Sheets-Schreibziel. Importiere einen Google-Sheets-Archivplan oder eine XLSX-Datei. Native XLSX-Dateien werden exakt im Original gespeichert; Google-Sheets-Kopien enthalten die verfügbaren importierten Werte, nicht die komplette Cloud-Datei mit Formeln. Tippe auf Import-Prüfung beim Archivplan, um eine betroffene Zelle in einer separaten lokalen Arbeitskopie zu korrigieren und erneut zu prüfen. Formeln, geschützte oder ausgeblendete Zellen und verbundene Nicht-Anker sind nicht editierbar. Original XLSX und Bearbeitete XLSX exportieren die jeweilige Kopie; vor der ersten Korrektur sind sie identisch. Beim aktiven Plan kannst du die aktuelle Plankopie exportieren. Deaktiviere die Checkbox zum Ausblenden in Statistik, Verlauf und Kalender; offenes Feedback bleibt verfügbar. Die Vollsicherung enthält alle gespeicherten XLSX-Dateien. Archivierte Google Sheets werden nicht verändert.</string>
     <string name="help_archive_review">Diese Import-Prüfung gehört nur zum gewählten Altplan. Rot zeigt Fehler, Gelb Warnungen, Grau weniger wichtige oder ignorierte Hinweise. Wähle einen Block; tippe auf eine Karte für die Quellzelle, halte sie gedrückt zum Kopieren. Wische zum Ignorieren optionaler Hinweise; Rückgängig oder unter Ignoriert wiederherstellen. Kritische Strukturfehler lassen sich nicht ignorieren. Nach eigener Zellkorrektur nutze das Synchronisierungssymbol auf der Karte oder oben, um den gesamten betroffenen Block ausdrücklich neu einzulesen, nicht nur eine Zelle. Das Ergebnis zeigt die neue Anzahl der Hinweise. Keine automatische Nachprüfung nach Rückkehr aus Sheets und kein Schreibzugriff. Bei Fehlschlag bleiben gespeicherte Hinweise erhalten. Fehlende historische Daten müssen nicht rekonstruiert werden.</string>
     <string name="auto_sync_connection_info">Bestätigte Trainingseinträge werden lokal gespeichert und bei vorhandener Berechtigung automatisch mit diesem verbundenen Plan synchronisiert. Altpläne bleiben schreibgeschützt. In den Einstellungen kannst du die Synchronisierung pausieren.</string>
     <string name="auto_sync_setting">Automatische Synchronisierung</string>
@@ -558,7 +558,25 @@
     <string name="plan_library_switch_info">Verbinde einen Google-Sheets-Plan per Link. Lokal vorhandene Blöcke des alten Plans und protokollierte Trainings bleiben gespeichert. Nur der aktive Plan erhält automatische Schreibzugriffe. Beende vorher ein laufendes Training und laufende Importe.</string>
     <string name="plan_library_busy">Beende zuerst das laufende Training oder die Synchronisierung.</string>
     <string name="backup_working">Sicherung wird verarbeitet</string>
-    <string name="backup_restore_confirm">Der Import ergänzt fehlende Trainingsdaten und Plankopien. Vorhandene lokale Daten und ein bestehender aktiver Plan bleiben erhalten. Nur bei leerer Installation wird die gesicherte Verbindung wiederhergestellt. Der automatische Schreibsync wird pausiert; prüfe den Plan und aktiviere ihn manuell in den Trainingseinstellungen. Die Sicherung kann private Trainingsdaten enthalten.</string>
+    <string name="backup_restore_confirm">Der Import ergänzt fehlende Trainings, Feedbacks, Einstellungen, Plankopien und Arbeitsmappen. Vorhandene lokale Daten und ein bestehender aktiver Plan bleiben erhalten. Nur bei leerer Installation wird die gesicherte Verbindung wiederhergestellt. Der Schreibsync wird pausiert; prüfe den Plan vor der manuellen Aktivierung. Externe Videos müssen erneut ausgewählt werden. Bewahre die Sicherung privat auf.</string>
     <string name="backup_restored_paused">Sicherung importiert. Automatischer Schreibsync pausiert.</string>
-    <string name="backup_training_only">Nur Trainingsdaten exportieren (JSON)</string>
+    <string name="backup_training_only">Trainingsdaten und Feedback exportieren (JSON)</string>
+    <string name="xlsx_import">XLSX-Datei importieren</string>
+    <string name="xlsx_current_snapshot">Aktuelle XLSX-Plankopie exportieren</string>
+    <string name="xlsx_native_copy">Excel-Original unverändert gespeichert</string>
+    <string name="xlsx_cached_copy">XLSX-Kopie importierter Werte, kein vollständiger Cloud-Export</string>
+    <string name="xlsx_export_original">Original XLSX</string>
+    <string name="xlsx_export_edited">Bearbeitete XLSX</string>
+    <string name="xlsx_saved">XLSX gespeichert</string>
+    <string name="xlsx_error">Die Arbeitsmappe konnte nicht importiert, exportiert oder gelesen werden. Vorhandene Kopien bleiben erhalten.</string>
+    <string name="xlsx_cell_unavailable">Dieser Hinweis hat keine editierbare Zelle in der lokalen Arbeitsmappe.</string>
+    <string name="xlsx_cell_error">Zellkorrektur nicht möglich. Formeln, geschützte oder ausgeblendete Zellen, verbundene Nicht-Anker oder veraltete Zellwerte können nicht geändert werden.</string>
+    <string name="xlsx_edit_cell">Zelle %1$s bearbeiten</string>
+    <string name="xlsx_edit_info">Nur die lokale Arbeitskopie wird geändert. Das Original und verbundene Google Sheets bleiben unverändert. Die Import-Prüfung wird neu berechnet. Gib einen Wert ein oder lasse das Feld zum Leeren frei. Formeln werden nicht berechnet.</string>
+    <string name="xlsx_original_value">Aktueller Wert: %1$s</string>
+    <string name="xlsx_new_value">Korrigierter Wert</string>
+    <string name="xlsx_save_cell">Korrektur speichern</string>
+    <string name="xlsx_edit_action">Lokale Zelle bearbeiten</string>
+    <string name="help_xlsx_review">Tippe auf einen Hinweis, um die betroffene Zelle der lokalen Arbeitsmappe zu bearbeiten. Der Dialog zeigt den aktuellen Wert; gib die Korrektur ein und speichere. Nur die bearbeitete XLSX wird geändert, das Original bleibt erhalten. Import-Prüfung und Statistik werden neu aufgebaut. Formeln, geschützte oder ausgeblendete Zellen, verbundene Nicht-Anker und Hinweise ohne Zelle sind nicht editierbar. Formeln werden nur anhand gespeicherter Ergebnisse gelesen, keine Berechnungen oder externen Verbindungen ausgeführt. Mit dem Aktualisierungssymbol prüfst du die lokale Arbeitsmappe erneut, auch offline. Original oder Arbeitskopie exportierst du unter Trainingspläne. Langes Drücken kopiert den Hinweis, Wischen ignoriert ihn oder macht dies rückgängig. Google Sheets werden nicht verändert.</string>
+    <string name="feedback_restored_media">Feedback bereits geteilt; Video nicht in der Sicherung</string>
 </resources>
