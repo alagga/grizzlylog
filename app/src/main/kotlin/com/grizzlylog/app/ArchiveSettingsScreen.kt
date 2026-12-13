@@ -14,11 +14,11 @@ import androidx.compose.ui.unit.dp
 import com.grizzlylog.core.SpreadsheetLink
 
 @Composable
-fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,loading:Boolean,importing:Boolean,progress:Pair<Int,Int>?,
+fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,loading:Boolean,importing:Boolean,
                           reviewLoading:Boolean,canImport:Boolean,onReview:(StatisticsSource)->Unit,modifier:Modifier=Modifier,
                           currentTitle:String="",currentBlock:String?=null,link:String="",hidden:Set<String> = emptySet(),
                           onVisible:(String,Boolean)->Unit={_,_->},onConnect:(String)->Unit={},onCurrentReview:()->Unit={},
-                          onImportXlsx:()->Unit={},onExport:(StatisticsSource,Boolean)->Unit={_,_->},onExportCurrent:()->Unit={},
+                          onImportXlsx:()->Unit={},onExportCurrent:()->Unit={},
                           onDownloadOriginal:(StatisticsSource)->Unit={}) {
     var connectOpen by rememberSaveable { mutableStateOf(false) }
     var connectLink by rememberSaveable { mutableStateOf("") }
@@ -37,7 +37,7 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                         if(currentSheet!=null) Checkbox(checked=true,onCheckedChange=null,enabled=false)
                     }
                     if(currentSheet!=null) {
-                        OutlinedButton(onClick=onCurrentReview,enabled=!loading&&!importing&&!reviewLoading,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.review_title)) }
+                        OutlinedButton(onClick=onCurrentReview,enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.review_title)) }
                         TextButton(onClick=onExportCurrent,enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.xlsx_current_snapshot)) }
                     }
                     Button(onClick={connectLink=link;connectOpen=true},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
@@ -51,9 +51,7 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
             Text(stringResource(R.string.stats_import_info),style=MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             Button(onClick=onImportXlsx,enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.xlsx_import)) }
-            if(loading || importing || reviewLoading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top=8.dp))
-            if(importing) progress?.let { Text(stringResource(R.string.stats_import_progress,it.first,it.second)) }
-        }
+         }
         if(sources.isEmpty()&&!loading) item { Text(stringResource(R.string.archives_empty)) }
         items(sources,key={it.id}) { source->
             Card(Modifier.fillMaxWidth()) {
@@ -63,11 +61,11 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                             Text(source.title,style=MaterialTheme.typography.titleMedium)
                             Text(stringResource(if(source.id in hidden) R.string.plan_library_hidden else R.string.plan_library_saved),style=MaterialTheme.typography.bodySmall)
                         }
-                        Checkbox(checked=source.id !in hidden,onCheckedChange={onVisible(source.id,it)},enabled=!importing&&!reviewLoading)
+                        Checkbox(checked=source.id !in hidden,onCheckedChange={onVisible(source.id,it)},enabled=enabled)
                     }
                     Text(stringResource(R.string.stats_blocks,source.tabs.size,source.total),style=MaterialTheme.typography.bodySmall)
                     if(source.tabs.size<source.total) Text(stringResource(R.string.review_incomplete),color=MaterialTheme.colorScheme.tertiary,style=MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick={onReview(source)},enabled=!loading&&!importing&&!reviewLoading,modifier=Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick={onReview(source)},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.review_title))
                     }
                     Text(stringResource(when {
@@ -80,10 +78,7 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                             Text(stringResource(R.string.xlsx_download_google))
                         }
                     if(source.googleOriginal && source.editedWorkbook) Text(stringResource(R.string.xlsx_google_edits_kept),style=MaterialTheme.typography.labelSmall)
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick={onExport(source,true)},enabled=enabled,modifier=Modifier.weight(1f)) { Text(stringResource(R.string.xlsx_export_original)) }
-                        OutlinedButton(onClick={onExport(source,false)},enabled=enabled,modifier=Modifier.weight(1f)) { Text(stringResource(R.string.xlsx_export_edited)) }
-                    }
+ 
  
                 }
             }

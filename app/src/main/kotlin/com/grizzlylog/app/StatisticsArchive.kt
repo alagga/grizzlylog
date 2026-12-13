@@ -80,7 +80,7 @@ class StatisticsArchive(context:Context) {
             workbooks.has(plan.id),workbooks.hasGoogle(plan.id),workbooks.hasEdited(plan.id))
     }
     @Synchronized fun importWorkbook(bytes:ByteArray,title:String,readProgress:(Int,Int)->Unit={_,_->},
-                                     projectionProgress:(Int,Int)->Unit={_,_->}):StatisticsSource {
+                                     projectionProgress:(Int,Int)->Unit={_,_->},saving:()->Unit={}):StatisticsSource {
         val id=WorkbookStore.nativeId(bytes)
         if(prefs.contains(id) || workbooks.duplicate(bytes,id)) throw DuplicateWorkbookException()
         val sheets=XlsxWorkbook.read(bytes,readProgress).filterNot { it.hidden }
@@ -93,6 +93,7 @@ class StatisticsArchive(context:Context) {
         val plan=RetainedPlan(id,title.take(200).ifBlank { "Excel" },plans.size,plans)
         val result=source(plan,progress=projectionProgress)
         require(result.blocks.any { it.projection.discovery.days.isNotEmpty() } || plans.any { PlanSelection.number(it.tab.name)!=null })
+        saving()
         workbooks.restore(id,WorkbookFiles(bytes),alreadyValidated=true)
         retain(plan,preferExisting=true)
         markCanonical(id)
@@ -134,7 +135,7 @@ class StatisticsArchive(context:Context) {
         markCanonical(source.id)
         val plan=retained(source.id)
         val reuse=source.blocks.associateBy { it.tab.id }+ (tab.id to parsed)
-        val updated=source(plan,reuse).also { loaded[source.id]=it }
+        val updated=this.source(plan,reuse).also { loaded[source.id]=it }
         return updated to review(updated)
     }
 
@@ -144,19 +145,20 @@ class StatisticsArchive(context:Context) {
         val candidates=PlanSelection.blocks(active.tabs.map { BlockEntry(it.id,it.name) })
             .mapNotNull { b->active.tabs.firstOrNull { it.id==b.id } }
         val prior=if(prefs.contains(active.sheet)) retained(active.sheet).snapshots else emptyList()
-        val snapshots=PlanLibraryPolicy.merge(prior,candidates.mapNotNull { archive.read(active.sheet,it) }+active,{ it.tab.id },{ it.fetchedAt },false)
+        val snapshots=PlanLibraryPolicy.merge(listOf(active)+prior,candidates.mapNotNull { archive.read(active.sheet,it) },{ it.tab.id },{ it.fetchedAt },false)
         val old=prefs.getString(active.sheet,null)?.let { JSONObject(it) }
         return RetainedPlan(active.sheet,old?.optString("title")?.takeIf { it.isNotBlank() } ?: title,
             maxOf(candidates.size,old?.optInt("total") ?: 0,snapshots.size),snapshots)
     }
     /** Additive restore: existing local copies win. Manifest published after
      * all snapshots. Invalidate only the modified source's in-memory result. */
-    @Synchronized fun retain(plan:RetainedPlan,preferExisting:Boolean=false) {
+    @Synchronized fun retain(plan:RetainedPlan,preferExisting:Boolean=false,replaceKnown:Boolean=false) {
         require(SpreadsheetLink.parse(plan.id)==plan.id && plan.title.isNotBlank())
         require(plan.total>=plan.snapshots.size && plan.snapshots.all { it.sheet==plan.id })
         val old=prefs.getString(plan.id,null)?.let { JSONObject(it) }
         val previous=savedTabs(plan.id).mapNotNull { tab->stored(plan.id,tab) }
-        val selected=PlanLibraryPolicy.merge(previous,plan.snapshots,{ it.tab.id },{ it.fetchedAt },preferExisting)
+        val selected=if(replaceKnown) PlanLibraryPolicy.merge(plan.snapshots,previous,{it.tab.id},{it.fetchedAt},true)
+            else PlanLibraryPolicy.merge(previous,plan.snapshots,{ it.tab.id },{ it.fetchedAt },preferExisting)
         loaded.remove(plan.id)
         for(snapshot in selected) {
             val existing=previous.firstOrNull { it.tab.id==snapshot.tab.id }
@@ -173,10 +175,11 @@ class StatisticsArchive(context:Context) {
      * Keep official XLSX bytes separate from canonical snapshots. */
     @Synchronized fun retainCloud(plan:RetainedPlan,bytes:ByteArray,tabs:List<SheetTab>,rejectDuplicate:Boolean=false,
                                   reviewed:Map<Int,ArchivedBlock> = emptyMap(),
-                                  readProgress:(Int,Int)->Unit={_,_->},projectionProgress:(Int,Int)->Unit={_,_->}):StatisticsSource {
+                                  readProgress:(Int,Int)->Unit={_,_->},projectionProgress:(Int,Int)->Unit={_,_->},saving:()->Unit={},
+                                  validatedSheets:List<WorkbookSheet>?=null):StatisticsSource {
         require(!WorkbookStore.isNative(plan.id))
         if(rejectDuplicate && (prefs.contains(plan.id) || workbooks.duplicate(bytes,plan.id))) throw DuplicateWorkbookException()
-        val sheets=XlsxWorkbook.read(bytes,readProgress).filterNot { it.hidden }.associateBy { it.name }
+        val sheets=(validatedSheets ?: XlsxWorkbook.read(bytes,readProgress)).filterNot { it.hidden }.associateBy { it.name }
         val candidates=PlanSelection.blocks(tabs.map { BlockEntry(it.id,it.name) })
         val known=plan.snapshots.associateBy { it.tab.id }
         val oldEdited=if(workbooks.hasEdited(plan.id) && prefs.contains(plan.id)) retained(plan.id).snapshots.associateBy { it.tab.id } else emptyMap()
@@ -187,17 +190,20 @@ class StatisticsArchive(context:Context) {
                 ImportedGrid(sheet.grid,sheet.red,sheet.links),known[tab.id]?.names.orEmpty(),System.currentTimeMillis()))
         }
         require(snapshots.isNotEmpty())
-        val combined=PlanLibraryPolicy.merge(plan.snapshots,snapshots,{it.tab.id},{it.fetchedAt},false)
+        val combined=PlanLibraryPolicy.merge(snapshots,plan.snapshots,{it.tab.id},{it.fetchedAt},true)
         val retainedPlan=plan.copy(total=maxOf(plan.total,candidates.size,combined.size),snapshots=combined)
         val reusable=reviewed.filter { (id,_)->combined.any { it===known[id] && it.tab.id==id } }
         val result=source(retainedPlan,reusable,projectionProgress)
+        saving()
         workbooks.saveGoogle(plan.id,bytes,alreadyValidated=true)
-        retain(retainedPlan)
+        retain(retainedPlan,replaceKnown=true)
         markCanonical(plan.id)
         return result.copy(localWorkbook=true,googleOriginal=true,editedWorkbook=workbooks.hasEdited(plan.id)).also { loaded[plan.id]=it }
     }
-    @Synchronized fun upgradeCloud(id:String,title:String,bytes:ByteArray,tabs:List<SheetTab>):StatisticsSource =
-        retainCloud(if(prefs.contains(id)) retained(id) else RetainedPlan(id,title,0,emptyList()),bytes,tabs)
+    @Synchronized fun upgradeCloud(id:String,title:String,bytes:ByteArray,tabs:List<SheetTab>,
+        readProgress:(Int,Int)->Unit={_,_->},projectionProgress:(Int,Int)->Unit={_,_->},saving:()->Unit={}):StatisticsSource =
+        retainCloud(if(prefs.contains(id)) retained(id) else RetainedPlan(id,title,0,emptyList()),bytes,tabs,
+            readProgress=readProgress,projectionProgress=projectionProgress,saving=saving)
     @Synchronized fun retainConnected(plan:RetainedPlan) { retain(plan) }
     @Synchronized fun load(onlyId:String?=null,progress:(Int,Int)->Unit={_,_->}):List<StatisticsSource> {
         val sources=mutableListOf<StatisticsSource>()

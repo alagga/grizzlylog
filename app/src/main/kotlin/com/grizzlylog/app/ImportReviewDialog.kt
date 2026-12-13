@@ -101,7 +101,7 @@ private fun ReviewRow.filter():ReviewFilter=when(section) {
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,allowTour:Boolean,historicalOnly:Boolean=false,onLocalEdit:((ReviewTarget)->Unit)?=null,onClose:()->Unit) {
+fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,allowTour:Boolean,historicalOnly:Boolean=false,onLocalEdit:((ReviewTarget)->Unit)?=null,operationProgress:OperationProgress?=null,onClose:()->Unit) {
     val context=LocalContext.current
     val prefs=context.getSharedPreferences("import-review",android.content.Context.MODE_PRIVATE)
     val scope=remember(state.sheet) { PlanParser.digest(state.sheet) }
@@ -269,7 +269,8 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                     if(historicalOnly) GrizzlyHelpDialog(overview=if(onLocalEdit!=null) R.string.help_xlsx_review else R.string.help_archive_review,onClose={helpOpen=false})
                     else GrizzlyHelpDialog(includeReview=true,onReplay={startTour()},replayEnabled=safe,onClose={helpOpen=false})
                 }
-                if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if(operationProgress!=null) OperationProgressBar(operationProgress)
+                else if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=10.dp)) {
                     item(key="review_controls") {
                         Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {

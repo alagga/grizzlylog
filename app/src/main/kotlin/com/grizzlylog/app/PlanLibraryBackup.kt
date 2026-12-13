@@ -55,32 +55,43 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
         return JSONObject().put("history",history).put("ignored",ignored).put("tours",tours).put("plans",plans)
             .put("diagnosticCapacity",prefs("diagnostics").getInt("capacity_mib",1).coerceIn(1,8))
     }
-    private fun manifest(records:Map<String,RetainedPlan>,active:CachedPlan?,fileIds:List<String>):JSONObject {
+    private fun manifest(records:Map<String,RetainedPlan>,active:CachedPlan?,fileIds:List<String>,progress:(OperationProgress)->Unit):JSONObject {
         val config=JSONObject()
         for(key in listOf("rest_enabled","rest_asked","custom_tabs","auto_sync_paused")) {
             if(settings.contains(key)) config.put(key,settings.getBoolean(key,false))
         }
         config.put("coverage_suppressed",statsUi.getBoolean("coverage_suppressed",false))
         val training=local.export();require(training.length<=12_000_000)
+        val totalBlocks=records.values.sumOf { it.snapshots.size }
+        var done=0
+        progress(OperationProgress(R.string.progress_backup_snapshots,0,totalBlocks))
+        val sources=records.values.map { p->JSONObject().put("id",p.id).put("title",p.title).put("total",p.total)
+            .put("enabled",!visibility.getBoolean(p.id,false)).put("snapshots",JSONArray(p.snapshots.map { snapshot->
+                cache.encode(snapshot).also { progress(OperationProgress(R.string.progress_backup_snapshots,++done,totalBlocks)) }
+            })) }
         return JSONObject().put("format",V4).put("training",JSONObject(training)).put("settings",config)
             .put("active",active?.sheet ?: JSONObject.NULL).put("activeTab",active?.tab?.id ?: JSONObject.NULL)
             .put("workbooks",JSONArray(fileIds)).put("googleOriginals",JSONArray(fileIds.filter { workbooks.hasGoogle(it) })).put("localMetadata",localMetadata())
-            .put("sources",JSONArray(records.values.map { p->JSONObject().put("id",p.id).put("title",p.title).put("total",p.total)
-                .put("enabled",!visibility.getBoolean(p.id,false)).put("snapshots",JSONArray(p.snapshots.map(cache::encode))) }))
+            .put("sources",JSONArray(sources))
     }
-    fun exportZip(output:OutputStream,active:CachedPlan?,title:String) {
+    fun exportZip(output:OutputStream,active:CachedPlan?,title:String,progress:(OperationProgress)->Unit={}) {
+        progress(OperationProgress(R.string.progress_backup_prepare))
         val records=records(active,title)
         require(records.size<=100)
         val fileIds=records.keys.filter { workbooks.has(it) }
-        val manifest=manifest(records,active,fileIds).toString().toByteArray(Charsets.UTF_8)
+        val manifest=manifest(records,active,fileIds,progress).toString().toByteArray(Charsets.UTF_8)
         require(manifest.size<=MAX_BYTES)
         var total=0L
+        var done=0
+        val count=fileIds.size+1
+        progress(OperationProgress(R.string.progress_backup_write,0,count))
         ZipOutputStream(output).use { zip->
             fun add(path:String,bytes:ByteArray) {
                 total+=bytes.size;require(total<=MAX_ARCHIVE)
                 zip.putNextEntry(ZipEntry(path));zip.write(bytes);zip.closeEntry()
             }
             add("manifest.json",manifest)
+            progress(OperationProgress(R.string.progress_backup_write,++done,count))
             for(id in fileIds) {
                 val files=requireNotNull(workbooks.files(id))
                 val prefix="workbooks/"+PlanParser.digest(id)+"/"
@@ -88,6 +99,7 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
                 files.edited?.let { add(prefix+"edited.xlsx",it) }
                 files.latest?.let { add(prefix+"latest.xlsx",it) }
                 files.legacy?.let { add(prefix+"legacy.xlsx",it) }
+                progress(OperationProgress(R.string.progress_backup_write,++done,count))
             }
             // Exact saved exports are already included above. Never manufacture
             // an original for a connected plan that has not been exported yet.
@@ -98,7 +110,8 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
         while(true) { val n=input.read(buffer);if(n<0) break;require(out.size()+n<=max);out.write(buffer,0,n) }
         return out.toByteArray()
     }
-    fun restoreFrom(input:InputStream,allowConnect:Boolean):Int {
+    fun restoreFrom(input:InputStream,allowConnect:Boolean,progress:(OperationProgress)->Unit={}):Int {
+        progress(OperationProgress(R.string.progress_backup_restore))
         val buffered=BufferedInputStream(input)
         buffered.mark(4);val a=buffered.read();val b=buffered.read();buffered.reset()
         if(a!=80 || b!=75) return restore(readLimited(buffered,MAX_BYTES).toString(Charsets.UTF_8),allowConnect)
@@ -131,6 +144,8 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
             require(googleIds.all { it in fileIds && !WorkbookStore.isNative(it) })
             val paths=mutableSetOf("manifest.json")
             if("active-snapshot.xlsx" in staged) { XlsxWorkbook.read(staged.getValue("active-snapshot.xlsx").readBytes());paths.add("active-snapshot.xlsx") }
+            var validated=0
+            progress(OperationProgress(R.string.progress_backup_validate,0,fileIds.size))
             for(id in fileIds) {
                 require(SpreadsheetLink.parse(id)==id)
                 val prefix="workbooks/"+PlanParser.digest(id)+"/"
@@ -142,9 +157,10 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
                 if(id in googleIds) for(name in listOf("latest.xlsx","legacy.xlsx")) {
                     staged[prefix+name]?.let { XlsxWorkbook.read(it.readBytes());paths.add(prefix+name) }
                 }
+                progress(OperationProgress(R.string.progress_backup_validate,++validated,fileIds.size))
             }
             require(staged.keys==paths)
-            return restoreRoot(root,allowConnect,fileIds) { id->
+            return restoreRoot(root,allowConnect,fileIds,progress) { id->
                 val prefix="workbooks/"+PlanParser.digest(id)+"/"
                 WorkbookFiles(staged.getValue(prefix+"original.xlsx").readBytes(),staged[prefix+"edited.xlsx"]?.readBytes(),
                     id in googleIds,staged[prefix+"latest.xlsx"]?.readBytes(),staged[prefix+"legacy.xlsx"]?.readBytes())
@@ -196,7 +212,7 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
     }
     /** Validate all records first. Restore adds missing IDs/blocks/files; no
      * existing local data, connection, edited workbook or remote sheet is replaced. */
-    private fun restoreRoot(root:JSONObject,allowConnect:Boolean,fileIds:Set<String>,files:(String)->WorkbookFiles):Int {
+    private fun restoreRoot(root:JSONObject,allowConnect:Boolean,fileIds:Set<String>,progress:(OperationProgress)->Unit={},files:(String)->WorkbookFiles):Int {
         val training=root.getJSONObject("training");require(training.getString("format")=="grizzlylog-v1")
         val workouts=training.getJSONArray("sessions");require(workouts.length()<=5000)
         val sessions=array(workouts).map { LocalSession.read(it) };require(sessions.map { it.id }.distinct().size==sessions.size)
@@ -232,8 +248,17 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
         val meta=validateMetadata(root.optJSONObject("localMetadata"))
         // Non-destructive multi-store merge; a failed I/O can leave additional
         // restored files, but no existing data is removed or overwritten.
-        for(id in fileIds) workbooks.restore(id,files(id))
-        for(record in records) library.retain(record,preferExisting=true)
+        var done=0
+        val total=fileIds.size+records.size+1
+        progress(OperationProgress(R.string.progress_backup_merge,0,total))
+        for(id in fileIds) {
+            workbooks.restore(id,files(id),alreadyValidated=true)
+            progress(OperationProgress(R.string.progress_backup_merge,++done,total))
+        }
+        for(record in records) {
+            library.retain(record,preferExisting=true)
+            progress(OperationProgress(R.string.progress_backup_merge,++done,total))
+        }
         val count=local.restore(training.toString())
         mergeMetadata(meta)
         val ve=visibility.edit()
@@ -253,6 +278,7 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
             edit.putString("connected_title",record.title)
         }
         check(edit.commit())
+        progress(OperationProgress(R.string.progress_backup_merge,total,total))
         return count
     }
 }
