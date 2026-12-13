@@ -17,7 +17,7 @@ Dein Coach arbeitet weiterhin in Google Sheets; GrizzlyLog macht den Trainingspl
 
 **Aktiv in Entwicklung. Kein öffentlicher Produktionsrelease.** Die App und ihre Google-OAuth-Konfiguration sind noch nicht für die allgemeine Nutzung freigegeben. Nicht alle Funktionen sind auf realen Geräten und Tabellen vollständig geprüft.
 
-Aktueller dokumentierter Teststand: Build 52 (0.2.2-workout-preview). [Prüfnachweise und offene Tests](docs/audits/2026-12-13-build52.md).
+Aktueller dokumentierter Teststand: Build 53 (0.2.2-workout-preview). [Prüfnachweise und offene Tests](docs/audits/2026-12-13-build53.md).
 
 [Google-Einrichtung](docs/GOOGLE_SETUP.md) · [Roadmap](docs/ROADMAP.md) · [Architektur](docs/ARCHITECTURE.md) · [Design-System](docs/DESIGN_SYSTEM.md) · [Hilfe und Einführung](docs/HELP_AND_ONBOARDING.md) · [Qualitäts- und Release-Audit](docs/AUDIT_PLAYBOOK.md).
 

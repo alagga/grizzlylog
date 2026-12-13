@@ -135,3 +135,5 @@ GL-024 implemented and CI verified Build51; actual device and write-copy accepta
 Build 52 (GL-024 follow-up, issue #58): user requests removal of the obsolete manual Sheets write-test option. Remove Plan/Training overflow entry, dialog state and invocation; no user-accessible manual test route remains. Keep internal test helpers, automated regression tests, normal auto-sync, Sync now, pause, warning and write safety unchanged. DE/EN exercise-note help now describes automatic sync. No new network calls or dependencies. Device/CI and ongoing normal/offline disposable-copy acceptance pending; no priority deviation or main release.
 
 GL-024 follow-up #60: classify automatic write failures by guard, phase, target safety, HTTP/exception category and readback result without raw data. Preserve write behavior and separators (complete numeric grouped sets use semicolons; partial/marker groups use positional spaces). Unit tests, CI and real-copy diagnosis acceptance pending.
+
+Build53 GL-024 follow-up #60 integrated, CI verified and APK delivered; real-copy device verification pending. See [focused audit](audits/2026-12-13-build53.md).
