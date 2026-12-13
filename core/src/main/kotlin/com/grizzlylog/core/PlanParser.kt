@@ -97,6 +97,8 @@ object PlanParser {
             inReps!=null && inRpe!=null -> Routed(reps,rpe,0,null)
             inReps!=null -> Routed("",rpe,1,inReps)
             inRpe!=null -> Routed(reps,"",4,inRpe)
+            // Preserve uncertain historical split records as read-only evidence, never guess a writable slot.
+            !repDate && reps.contains('@') -> Routed("",rpe,0,ImportMeasurements.grouped(coach,reps,count))
             reps.isBlank() && !repDate -> Routed(reps,rpe,1,null)
             rpe.isBlank() && !rpeDate && !repDate && (positiveInt(reps)!=null || isRange(reps)) -> Routed(reps,rpe,4,null)
             else -> Routed(reps,rpe,0,null)
@@ -173,7 +175,6 @@ object PlanParser {
                 val coach=coachWeight(raw,weightDate)
                 val routed=route(coach,reps,g.cell(row,c+4),count,date,g.ambiguousDate(row,c+4))
                 val measured=if(weightDate) null else if(coach.isNotBlank()) routed.measured
-                    ?: ImportMeasurements.grouped(raw,reps,count).takeIf { routed.offset!=0 && reps.contains('@') && !date }
                     else ImportMeasurements.grouped(raw,reps,count)
                 val strict=measured!=null && measured.all { it?.isEditableStrict==true || it?.completionMarker==true }
                 // Recorded Wdh slots are observations, not part of the immutable prescription identity.

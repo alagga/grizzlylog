@@ -8,6 +8,10 @@ object WorkoutChecklist {
     fun suggestedSharedWeight(e:PlanExercise,s:PlanSet):String? =
         s.coachWeight.takeIf { e.layout==Layout.GROUPED && !e.countMismatch && s.kg.isBlank() &&
             PlanParser.decimal(it)?.let { n->n.signum()>=0 && n<=java.math.BigDecimal("2000") }==true }
+    fun hasImportedProgress(plan:PlannedDay):Boolean = plan.exercises.any { e->
+        e.completionMarker || (e.raw.isNotBlank() && e.sharedWeight==null) ||
+            e.sets.any { s->s.actual!=null || s.measurement!=null || (s.rawActual.isNotBlank() && s.coachWeight.isBlank()) }
+    }
     fun total(plan:PlannedDay)=plan.exercises.sumOf { if(it.warmup) 1 else it.sets.size }
     fun isDone(key:String,actualKeys:Set<String>,checked:Set<String>,imported:Set<String>,reopened:Set<String>) =
         key !in reopened && (key in actualKeys || key in checked || key in imported)

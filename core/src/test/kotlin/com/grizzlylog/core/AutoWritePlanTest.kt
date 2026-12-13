@@ -112,4 +112,27 @@ class AutoWritePlanTest {
         assertEquals("",c.cell.before)
         assertEquals("10x50@8",c.after)
     }
+    @Test fun freeRepsPartialCheckAndUnknownRpeRoundTrip() {
+        val (base,_)=fixture("45")
+        val g=base.copy(rows=base.rows.mapIndexed { i,r->if(i==3) r.toMutableList().apply { set(4,"");set(7,"8") } else r })
+        fun parse(grid:Grid):PlannedDay {
+            val d=GridDiscovery.discover(grid).days.single()
+            return PlanParser.day(grid,d,d.weeks.single())
+        }
+        val p=parse(g)
+        val a2=Actual(9,BigDecimal("45"),null,half=true,rough=true)
+        val result=AutoWritePlan.build(p,g,mapOf("3:2" to a2),setOf("3:1"),emptySet(),emptyMap(),emptyMap())
+        assertEquals(0,result.conflicts)
+        val c=result.changes.single()
+        assertEquals("✓ 9,5~@? –",c.after)
+        val after=g.copy(rows=g.rows.mapIndexed { i,r->if(i==3) r.toMutableList().apply { set(4,c.after) } else r })
+        val p2=parse(after)
+        assertEquals(p.fingerprint,p2.fingerprint)
+        assertTrue(p2.exercises.last().sets[0].completed)
+        assertEquals(a2,p2.exercises.last().sets[1].actual)
+        assertFalse(p2.exercises.last().sets[2].completed)
+        assertEquals("45",after.cell(3,5))
+        assertEquals("8",after.cell(3,7))
+        assertTrue(AutoWritePlan.build(p2,after,mapOf("3:2" to a2),setOf("3:1"),emptySet(),emptyMap(),emptyMap()).changes.isEmpty())
+    }
 }

@@ -120,6 +120,8 @@ class PlanParserTest {
         assertEquals(listOf(12,10),p.exercises[4].sets.map { it.actual?.reps })
         assertTrue(p.exercises[5].sets.all { it.target.kg==null && !it.completed })
         assertEquals(2,WorkoutChecklist.importedKeys(p).size)
+        assertFalse(WorkoutChecklist.hasImportedProgress(p.copy(exercises=p.exercises.take(4))))
+        assertTrue(WorkoutChecklist.hasImportedProgress(p))
         val updated=g.copy(rows=g.rows.mapIndexed { i,r->if(i==2) r.toMutableList().apply { set(5,"105,5@7") } else r })
         val after=plan(updated)
         assertTrue(after.exercises.first().sets.first().completed)
