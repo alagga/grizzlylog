@@ -136,9 +136,9 @@ class MainActivity : ComponentActivity() {
                     if(isDestroyed) return@runOnUiThread
                     backupBusy=false
                     loaded.onSuccess { bytes->
-                        if(sheetId==recovery.oldId && switchRecovery==recovery) {
+                        if(sheetId==recovery.oldId && switchRecovery==recovery && backupAllowed) {
                             refresh(recovery.url,true,manualExport=bytes)
-                        }
+                        } else toast(R.string.plan_library_busy)
                     }.onFailure { toast(R.string.xlsx_error);diagnostics.event("plan_switch_manual_invalid") }
                 }
             }
@@ -1564,7 +1564,7 @@ class MainActivity : ComponentActivity() {
                         selectedDay=null;trainingWeek=null;workoutOpen=false;workoutId=null;detailContext=null;workoutColumn=null
                     }
                     manualBlockId=if(req.target!=null) target.id else if(same) manual?.takeIf { id->blocks.any { it.id==id } } else null
-                    switchRecovery=null
+                    if(!same) switchRecovery=null
                     sheetId=req.id;link=req.url;tabs=result;chosen=target;historicalNames=names;imported=grid;projection=parsed;selectedFetchedAt=fetchedAt
                     connectedTitle=newTitle ?: if(same) connectedTitle else ""
                     if(!same) {
