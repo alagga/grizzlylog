@@ -6,7 +6,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class StatisticsSource(val id:String,val title:String,val tabs:List<SheetTab>,val total:Int,val data:StatsDataset,
-    val blocks:List<ArchivedBlock> = emptyList(),val localWorkbook:Boolean=false,val googleOriginal:Boolean=false,val editedWorkbook:Boolean=false)
+    val blocks:List<ArchivedBlock> = emptyList(),val localWorkbook:Boolean=false,val googleOriginal:Boolean=false,val editedWorkbook:Boolean=false,
+    val blockDatasets:Map<Int,StatsDataset> = emptyMap())
 data class RetainedPlan(val id:String,val title:String,val total:Int,val snapshots:List<CachedPlan>)
 
 /** Disconnected read-only imports have a separate manifest and canonical grid
@@ -40,18 +41,33 @@ class StatisticsArchive(context:Context) {
     /** One-time repair for old builds that projected Excel over already
      * verified Sheets caches. Keep real changed cells and existing local edits.
      * Never reach the network. Missing older caches cannot be invented. */
-    private fun retained(id:String):RetainedPlan {
+    private fun retained(id:String,repairProgress:(Int,Int)->Unit={_,_->}):RetainedPlan {
         val o=JSONObject(requireNotNull(prefs.getString(id,null)))
         var snapshots=savedTabs(id).mapNotNull { tab->stored(id,tab) }
         if(!canonical.getBoolean(id,false)) {
-            val edited=if(workbooks.hasEdited(id)) workbooks.working(id)?.let { XlsxWorkbook.read(it).associateBy { s->s.name } }.orEmpty() else emptyMap()
+            val oldByTab=if(!WorkbookStore.isNative(id)) snapshots.associate { it.tab.id to connected.read(id,it.tab) } else emptyMap()
+            val edited=workbooks.hasEdited(id)
+            // Normally the old Sheets cache is complete and no Excel parsing is
+            // needed. A restored pre-v64 backup may lack that cache. Re-read its
+            // exact workbook once with corrected formatting; missing Google-only
+            // metadata cannot be recreated from the XLSX.
+            val needsWorkbook=edited || snapshots.any { oldByTab[it.tab.id]==null }
+            val decoded=if(needsWorkbook) workbooks.working(id)?.let { XlsxWorkbook.read(it,repairProgress).associateBy { s->s.name } }.orEmpty() else emptyMap()
             snapshots=snapshots.map { cached->
                 if(Thread.currentThread().isInterrupted) throw InterruptedException()
-                val old=if(!WorkbookStore.isNative(id)) connected.read(id,cached.tab) else null
+                val old=oldByTab[cached.tab.id]
                 val repaired=reconcile(old,cached)
-                val sheet=edited[cached.tab.name]
-                val result=if(sheet==null) repaired else reconcile(repaired,repaired.copy(
-                    data=ImportedGrid(sheet.grid,sheet.red,sheet.links),fetchedAt=maxOf(repaired.fetchedAt,cached.fetchedAt)))
+                val sheet=decoded[cached.tab.name]
+                val result=when {
+                    sheet==null -> repaired
+                    old==null -> {
+                        val normalized=cached.copy(data=ImportedGrid(sheet.grid,sheet.red,sheet.links))
+                        if(edited) normalized else reconcile(normalized,cached)
+                    }
+                    edited -> reconcile(repaired,repaired.copy(data=ImportedGrid(sheet.grid,sheet.red,sheet.links),
+                        fetchedAt=maxOf(repaired.fetchedAt,cached.fetchedAt)))
+                    else -> repaired
+                }
                 if(result!=cached) cache(id,cached.tab).save(result)
                 result
             }
@@ -63,21 +79,26 @@ class StatisticsArchive(context:Context) {
 
     /** A projection is reused only when the corresponding immutable snapshot
      * was retained without changes. Otherwise build only that block once. */
-    private fun source(plan:RetainedPlan,reuse:Map<Int,ArchivedBlock> = emptyMap(),progress:(Int,Int)->Unit={_,_->}):StatisticsSource {
+    private fun source(plan:RetainedPlan,reuse:Map<Int,ArchivedBlock> = emptyMap(),progress:(Int,Int)->Unit={_,_->},
+                       datasets:Map<Int,StatsDataset> = emptyMap()):StatisticsSource {
         var dataset=StatsDataset()
         val blocks=mutableListOf<ArchivedBlock>()
+        val blockDatasets=mutableMapOf<Int,StatsDataset>()
         val count=plan.snapshots.size
         progress(0,count)
         for((index,p) in plan.snapshots.withIndex()) {
             if(Thread.currentThread().isInterrupted) throw InterruptedException()
             val block=reuse[p.tab.id]?.takeIf { it.tab==p.tab && it.fetchedAt==p.fetchedAt }
                 ?: ArchivedBlock(p.tab,PlanProjection.build(p.data,p.names),p.fetchedAt)
-            dataset=dataset.plus(StatisticsProjection.build(emptyList(),plan.id,listOf(block)))
+            val blockData=datasets[p.tab.id]?.takeIf { block===reuse[p.tab.id] }
+                ?: StatisticsProjection.build(emptyList(),plan.id,listOf(block))
+            blockDatasets[p.tab.id]=blockData
+            dataset=dataset.plus(blockData)
             blocks.add(block)
             progress(index+1,count)
         }
         return StatisticsSource(plan.id,plan.title,blocks.map { it.tab },plan.total,dataset,blocks,
-            workbooks.has(plan.id),workbooks.hasGoogle(plan.id),workbooks.hasEdited(plan.id))
+            workbooks.has(plan.id),workbooks.hasGoogle(plan.id),workbooks.hasEdited(plan.id),blockDatasets)
     }
     @Synchronized fun importWorkbook(bytes:ByteArray,title:String,readProgress:(Int,Int)->Unit={_,_->},
                                      projectionProgress:(Int,Int)->Unit={_,_->},saving:()->Unit={}):StatisticsSource {
@@ -135,7 +156,7 @@ class StatisticsArchive(context:Context) {
         markCanonical(source.id)
         val plan=retained(source.id)
         val reuse=source.blocks.associateBy { it.tab.id }+ (tab.id to parsed)
-        val updated=this.source(plan,reuse).also { loaded[source.id]=it }
+        val updated=this.source(plan,reuse,datasets=source.blockDatasets-tab.id).also { loaded[source.id]=it }
         return updated to review(updated)
     }
 
@@ -152,7 +173,7 @@ class StatisticsArchive(context:Context) {
     }
     /** Additive restore: existing local copies win. Manifest published after
      * all snapshots. Invalidate only the modified source's in-memory result. */
-    @Synchronized fun retain(plan:RetainedPlan,preferExisting:Boolean=false,replaceKnown:Boolean=false) {
+    @Synchronized fun retain(plan:RetainedPlan,preferExisting:Boolean=false,replaceKnown:Boolean=false,canonicalInput:Boolean=false) {
         require(SpreadsheetLink.parse(plan.id)==plan.id && plan.title.isNotBlank())
         require(plan.total>=plan.snapshots.size && plan.snapshots.all { it.sheet==plan.id })
         val old=prefs.getString(plan.id,null)?.let { JSONObject(it) }
@@ -167,6 +188,7 @@ class StatisticsArchive(context:Context) {
         val title=old?.optString("title")?.takeIf { it.isNotBlank() } ?: plan.title
         check(prefs.edit().putString(plan.id,manifest(plan.id,title,selected.map { it.tab },
             maxOf(plan.total,old?.optInt("total") ?: 0,selected.size)).toString()).commit())
+        if(canonicalInput && (old==null || canonical.getBoolean(plan.id,false))) markCanonical(plan.id)
     }
     @Synchronized fun contains(id:String):Boolean=prefs.contains(id)
 
@@ -205,10 +227,10 @@ class StatisticsArchive(context:Context) {
         retainCloud(if(prefs.contains(id)) retained(id) else RetainedPlan(id,title,0,emptyList()),bytes,tabs,
             readProgress=readProgress,projectionProgress=projectionProgress,saving=saving)
     @Synchronized fun retainConnected(plan:RetainedPlan) { retain(plan) }
-    @Synchronized fun load(onlyId:String?=null,progress:(Int,Int)->Unit={_,_->}):List<StatisticsSource> {
+    @Synchronized fun load(onlyId:String?=null,progress:(Int,Int)->Unit={_,_->},repairProgress:(Int,Int)->Unit={_,_->}):List<StatisticsSource> {
         val sources=mutableListOf<StatisticsSource>()
         val ids=prefs.all.keys.filter { onlyId==null || it==onlyId }
-        val counts=ids.associateWith { savedTabs(it).size }
+        val counts=ids.associateWith { runCatching { savedTabs(it).size }.getOrDefault(0) }
         val total=counts.values.sum()
         var completed=0
         progress(0,total)
@@ -219,7 +241,7 @@ class StatisticsArchive(context:Context) {
                 val cached=loaded[id]
                 if(cached!=null) sources.add(cached)
                 else {
-                    val plan=retained(id)
+                    val plan=retained(id,repairProgress)
                     val built=source(plan,progress={ n,_->progress(completed+n,total) })
                     loaded[id]=built;sources.add(built)
                 }

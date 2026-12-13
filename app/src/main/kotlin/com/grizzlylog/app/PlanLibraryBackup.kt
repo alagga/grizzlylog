@@ -69,7 +69,7 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
             .put("enabled",!visibility.getBoolean(p.id,false)).put("snapshots",JSONArray(p.snapshots.map { snapshot->
                 cache.encode(snapshot).also { progress(OperationProgress(R.string.progress_backup_snapshots,++done,totalBlocks)) }
             })) }
-        return JSONObject().put("format",V4).put("training",JSONObject(training)).put("settings",config)
+        return JSONObject().put("format",V4).put("canonicalSnapshots",true).put("training",JSONObject(training)).put("settings",config)
             .put("active",active?.sheet ?: JSONObject.NULL).put("activeTab",active?.tab?.id ?: JSONObject.NULL)
             .put("workbooks",JSONArray(fileIds)).put("googleOriginals",JSONArray(fileIds.filter { workbooks.hasGoogle(it) })).put("localMetadata",localMetadata())
             .put("sources",JSONArray(sources))
@@ -83,15 +83,15 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
         require(manifest.size<=MAX_BYTES)
         var total=0L
         var done=0
-        val count=fileIds.size+1
+        val count=1+fileIds.sumOf(workbooks::backupEntryCount)
         progress(OperationProgress(R.string.progress_backup_write,0,count))
         ZipOutputStream(output).use { zip->
             fun add(path:String,bytes:ByteArray) {
                 total+=bytes.size;require(total<=MAX_ARCHIVE)
                 zip.putNextEntry(ZipEntry(path));zip.write(bytes);zip.closeEntry()
+                progress(OperationProgress(R.string.progress_backup_write,++done,count))
             }
             add("manifest.json",manifest)
-            progress(OperationProgress(R.string.progress_backup_write,++done,count))
             for(id in fileIds) {
                 val files=requireNotNull(workbooks.files(id))
                 val prefix="workbooks/"+PlanParser.digest(id)+"/"
@@ -99,7 +99,6 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
                 files.edited?.let { add(prefix+"edited.xlsx",it) }
                 files.latest?.let { add(prefix+"latest.xlsx",it) }
                 files.legacy?.let { add(prefix+"legacy.xlsx",it) }
-                progress(OperationProgress(R.string.progress_backup_write,++done,count))
             }
             // Exact saved exports are already included above. Never manufacture
             // an original for a connected plan that has not been exported yet.
@@ -256,7 +255,7 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
             progress(OperationProgress(R.string.progress_backup_merge,++done,total))
         }
         for(record in records) {
-            library.retain(record,preferExisting=true)
+            library.retain(record,preferExisting=true,canonicalInput=root.optBoolean("canonicalSnapshots",false))
             progress(OperationProgress(R.string.progress_backup_merge,++done,total))
         }
         val count=local.restore(training.toString())

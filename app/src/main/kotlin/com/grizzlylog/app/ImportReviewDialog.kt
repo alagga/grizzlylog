@@ -243,7 +243,7 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
             Box(Modifier.fillMaxSize().safeDrawingPadding().onGloballyPositioned { tourRoot=it.boundsInRoot() }) {
             Column(Modifier.fillMaxSize().then(if(tourActive) Modifier.clearAndSetSemantics {} else Modifier)) {
                 GrizzlyTopBar(stringResource(R.string.review_title),onUp=onClose,branded=true,blockName=stringResource(R.string.review_title)) {
-                    Box {
+                    if(!historicalOnly) Box {
                         IconButton(modifier=Modifier.tourAnchor(anchors,"sync"),enabled=!checking && !state.syncing,onClick={
                             interacted=true
                             val retry=lastTarget?.takeIf { block==null || it.tab==block }
@@ -367,7 +367,7 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                             Column(Modifier.padding(start=12.dp,end=8.dp,top=6.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                 Row(verticalAlignment=Alignment.CenterVertically) {
                                     Text(location,style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f))
-                                    IconButton(onClick={check(target)},enabled=!checking && !state.syncing) { Icon(painterResource(R.drawable.ic_review_sync),stringResource(R.string.review_recheck_cell),modifier=Modifier.size(20.dp)) }
+                                    if(!historicalOnly) IconButton(onClick={check(target)},enabled=!checking && !state.syncing) { Icon(painterResource(R.drawable.ic_review_sync),stringResource(R.string.review_recheck_cell),modifier=Modifier.size(20.dp)) }
                                 }
                                 if(f.exercise.isNotBlank()) Text(f.exercise,style=MaterialTheme.typography.titleMedium)
                                 if(f.detail.isNotBlank()) Text(f.detail,style=MaterialTheme.typography.bodySmall)

@@ -42,6 +42,10 @@ class WorkbookStore(context:Context) {
     fun hasGoogle(id:String):Boolean=synchronized(lock) { exists(google(id)) }
     fun has(id:String):Boolean=synchronized(lock) { exists(original(id)) || exists(google(id)) }
     fun hasEdited(id:String):Boolean=synchronized(lock) { exists(edited(id)) }
+    fun backupEntryCount(id:String):Int=synchronized(lock) {
+        val cloud=exists(google(id));val old=exists(original(id))
+        if(!cloud && !old) 0 else 1+(if(exists(edited(id))) 1 else 0)+(if(exists(latest(id))) 1 else 0)+(if(cloud && old) 1 else 0)
+    }
     fun files(id:String):WorkbookFiles?=synchronized(lock) {
         val cloud=read(google(id))
         val old=read(original(id))

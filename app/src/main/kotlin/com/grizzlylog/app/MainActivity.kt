@@ -797,7 +797,6 @@ class MainActivity : ComponentActivity() {
     private var statisticsLoaded by mutableStateOf(false)
     private var statisticsLoading by mutableStateOf(false)
     private var statisticsImporting by mutableStateOf(false)
-    private var statisticsProgress by mutableStateOf<Pair<Int,Int>?>(null)
     private var statisticsJob:java.util.concurrent.Future<*>?=null
     private var statisticsGeneration=0L
     private data class StatisticsRequest(val id:String,val title:String,val exportAfter:Boolean=false)
@@ -913,6 +912,7 @@ class MainActivity : ComponentActivity() {
                     diagnostics.event("xlsx_cell_edited")
                 }.onFailure {
                     detachedRecheck=ReviewRecheck(edit.source.id,edit.target.tab,message=R.string.xlsx_cell_error)
+                    statisticsLoaded=false
                     diagnostics.event("xlsx_cell_edit_failed")
                 }
             } }
@@ -949,7 +949,9 @@ class MainActivity : ComponentActivity() {
         statisticsLoading=true;statisticsOperation=OperationProgress(R.string.progress_projection)
         val generation=statisticsGeneration
         statisticsExecutor.execute {
-            val r=runCatching { statisticsArchive.load(progress={ n,total->statsStep(generation,OperationProgress(R.string.progress_projection,n,total)) }) }
+            val r=runCatching { statisticsArchive.load(
+                progress={ n,total->statsStep(generation,OperationProgress(R.string.progress_projection,n,total)) },
+                repairProgress={ n,total->statsStep(generation,OperationProgress(R.string.progress_xlsx_read,n,total)) }) }
             runOnUiThread { if(!isDestroyed) {
                 statisticsLoading=false;statisticsOperation=null
                 r.onSuccess { statisticsSources=it;statisticsLoaded=true }
@@ -958,12 +960,12 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun failStatisticsImport() {
-        statisticsRequest=null;statisticsImporting=false;statisticsProgress=null;statisticsOperation=null
+        statisticsRequest=null;statisticsImporting=false;statisticsOperation=null
         toast(R.string.xlsx_google_failed)
         diagnostics.event("statistics_import_failed")
     }
     private fun authorizeStatistics(req:StatisticsRequest) {
-        statisticsRequest=req;statisticsImporting=true;statisticsProgress=null;statisticsOperation=OperationProgress(R.string.progress_authorize)
+        statisticsRequest=req;statisticsImporting=true;statisticsOperation=OperationProgress(R.string.progress_authorize)
         val scopes=listOf(Scope("https://www.googleapis.com/auth/spreadsheets.readonly"),Scope(DriveWorkbookExport.SCOPE))
         val auth=AuthorizationRequest.builder().setRequestedScopes(scopes).build()
         Identity.getAuthorizationClient(this).authorize(auth).addOnSuccessListener { result->
@@ -1004,7 +1006,7 @@ class MainActivity : ComponentActivity() {
                 }
                 runOnUiThread {
                     if(isDestroyed || generation!=statisticsGeneration) return@runOnUiThread
-                    statisticsRequest=null;statisticsImporting=false;statisticsProgress=null;statisticsOperation=null
+                    statisticsRequest=null;statisticsImporting=false;statisticsOperation=null
                     result.onSuccess { updated->
                         updated?.let(::publishArchive)
                         diagnostics.event("drive_xlsx_saved")
@@ -1019,14 +1021,6 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-    }
-    private fun cancelStatisticsImport() {
-        if(!statisticsImporting) return
-        statisticsGeneration++;statisticsJob?.cancel(true);statisticsJob=null
-        statisticsRequest=null;statisticsImporting=false;statisticsProgress=null;statisticsOperation=null
-        detachedRecheck=null
-        statisticsLoaded=false
-        diagnostics.event("statistics_import_cancelled")
     }
     private var archiveEpoch=0L
     @Volatile private var archiveGeneration=0L
@@ -2000,7 +1994,7 @@ class MainActivity : ComponentActivity() {
                                             Text(connectedTitle.ifBlank { stringResource(R.string.plan_library_current) }+" ▾")
                                         }
                                         if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
-                                        if(archiveState.sheet==sheetId) ArchiveSummary(archiveState,chosen?.id,reviewRecheck,::recheckReview,::reviewLinkOpened,!autoWriting && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
+                                        if(archiveState.sheet==sheetId) ArchiveSummary(archiveState,chosen?.id,reviewRecheck,::recheckReview,::reviewLinkOpened,!autoWriting && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen,operationProgress=archiveProgress)
                                         Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.titleMedium)
                                     }
                                 }

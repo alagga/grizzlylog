@@ -37,7 +37,7 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                         if(currentSheet!=null) Checkbox(checked=true,onCheckedChange=null,enabled=false)
                     }
                     if(currentSheet!=null) {
-                        OutlinedButton(onClick=onCurrentReview,enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.review_title)) }
+                        OutlinedButton(onClick=onCurrentReview,enabled=!loading&&!importing&&!reviewLoading,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.review_title)) }
                         TextButton(onClick=onExportCurrent,enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.xlsx_current_snapshot)) }
                     }
                     Button(onClick={connectLink=link;connectOpen=true},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
@@ -65,7 +65,7 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                     }
                     Text(stringResource(R.string.stats_blocks,source.tabs.size,source.total),style=MaterialTheme.typography.bodySmall)
                     if(source.tabs.size<source.total) Text(stringResource(R.string.review_incomplete),color=MaterialTheme.colorScheme.tertiary,style=MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick={onReview(source)},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick={onReview(source)},enabled=!loading&&!importing&&!reviewLoading,modifier=Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.review_title))
                     }
                     Text(stringResource(when {
