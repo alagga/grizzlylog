@@ -129,3 +129,5 @@ GL-023 implemented and CI verified Build50; device labels and live detached revi
 
 ## GL-024 — Quiet default sync and SBD-first statistics (P1/P2)
 Issue #56. Default-on connected active plan sync, no routine header status, actionable conflict/auth icon, optional pause/retry, retain local durability and safe write guards; detached archives remain read-only. Three SBD cards, optional other exercises, raw history, Session RPE, full-screen per-metric detail with explicit axis labels, range, workout/week aggregation, point selection and coverage. No fabricated dates/values or pooled variants. Device acceptance, offline and actual Sheet roundtrip pending; no main release.
+
+GL-024 implemented and CI verified Build51; actual device and write-copy acceptance pending. See [audit](audits/2026-12-13-build51.md).
