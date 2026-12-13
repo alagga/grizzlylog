@@ -196,7 +196,7 @@
     <string name="shared_weight_hint">Shared sheet weight: %1$s kg (suggestion only)</string>
     <string name="help_title">Help</string>
     <string name="help_plan">Select a block, then a week. The plan updates automatically when the app is opened and periodically while it is in use. Pull down in the overview or select Refresh now from the menu.</string>
-    <string name="help_training">Start an imported day. Columns show kg, reps and RPE; targets appear in small text inside the fields; previous week values are below each set. Tap reps or RPE to choose a value. The list opens at the target (or the current value if there is no numeric target). The check marks the current selection; Not entered clears the field. Use the check button to confirm or reopen a set. A check without measurements counts only as completion. History initially shows the same exercise on the same training day. Notes are editable locally. The rest timer appears only after consent and can be swiped away or disabled in Settings. Finish with Session RPE. Use the three-dot menu to enable or disable automatic writes for the test copy. Confirmed sets and exercise notes are batched. The status shows pending changes, transfer or conflicts. Write now flushes immediately; on conflict check Sheets and refresh first. When the app is closed, local entries remain saved and are checked again on next launch. Session RPE and feedback remain local. Tap the red camera to link an original video at any time; green indicates selected. No video file is copied. Tap or hold the set number for additional options, optional videos, move a filming requirement to another set of the same exercise or remove the reference. BW is selectable for pull-ups and similar exercises (0 kg additional load in Sheets). Swipe left on reps to toggle a half repetition or right for ~; swipe again to undo. The set options provide the same actions. Completed days show the saved Session RPE when known.</string>
+    <string name="help_training">Start an imported day. Columns show kg, reps and RPE; targets appear in small text inside the fields; previous week values are below each set. Tap reps or RPE to choose a value. The list opens at the target (or the current value if there is no numeric target). The check marks the current selection; Not entered clears the field. Use the check button to confirm or reopen a set. A check without measurements counts only as completion. History initially shows the same exercise on the same training day. Notes are editable locally. The rest timer appears only after consent and can be swiped away or disabled in Settings. Finish with Session RPE. Confirmed sets and exercise notes are batched and automatically synchronized with the connected plan by default. Offline entries remain local. Routine sync is hidden; an alert icon appears for conflicts or missing write authorization. Tap it or Sync now in the menu to resolve the issue; check Sheets and refresh before retrying conflicts. Pause automatic sync under Settings > Training. When the app is closed, local entries remain saved and are checked again on next launch. Session RPE and feedback remain local. Tap the red camera to link an original video at any time; green indicates selected. No video file is copied. Tap or hold the set number for additional options, optional videos, move a filming requirement to another set of the same exercise or remove the reference. BW is selectable for pull-ups and similar exercises (0 kg additional load in Sheets). Swipe left on reps to toggle a half repetition or right for ~; swipe again to undo. The set options provide the same actions. Completed days show the saved Session RPE when known.</string>
     <string name="help_feedback">Enter exercise feedback during training whenever possible. Open a workout in Feedback to see only existing messages and outstanding required items. Add forgotten required feedback or explicitly decline. Video requirements remain independent. The camera in a message header selects or replaces a linked video. The pencil edits existing exercise or day feedback, not the set values. Share messages in order. Opening the share dialog marks the message done; Android does not verify delivery. Tap the check to change the mark if you did not send it. Swipe a non-running workout left or tap Archive to hide it. In Archive, swipe right or select Restore; Undo is briefly available. Archiving changes no training data and does not mark messages sent. Fully completed feedback appears under Complete.</string>
     <string name="help_history">Browse recorded sets by exercise or session.</string>
     <string name="refresh_plan">Refresh now</string>
@@ -397,7 +397,7 @@
     <string name="auto_sync_enable">Enable automatic writes</string>
     <string name="auto_sync_disable">Disable automatic writes</string>
     <string name="auto_sync_consent">Enable only for the currently connected test plan? Confirmed local sets and exercise notes for the selected block will sync automatically, including existing matching sessions. Sync after 15 seconds of inactivity, at most 60 seconds, and on leaving or finishing. Offline entries remain local. Other spreadsheets stay read-only. Conflicts and uncertain results require review.</string>
-    <string name="auto_sync_now">Write now</string>
+    <string name="auto_sync_now">Sync now</string>
     <string name="auto_sync_retry_info">Check the affected cells in Sheets and refresh the plan before continuing. Only then confirm a new attempt. Existing external values are not overwritten.</string>
     <string name="auto_sync_pending">Write sync: local changes pending</string>
     <string name="auto_sync_running">Write sync: checking, sending and reading back</string>
@@ -405,7 +405,7 @@
     <string name="auto_sync_conflict">Write sync: conflict or uncertain result · check Sheets</string>
     <string name="auto_sync_offline">Write sync: offline · entries saved locally</string>
     <string name="auto_sync_wait">Write sync: connection issue · will retry</string>
-    <string name="auto_sync_auth">Write sync: authorization required · Write now</string>
+    <string name="auto_sync_auth">Write sync: authorization required · Sync now</string>
     <string name="feedback_folder_open">Open</string>
     <string name="feedback_folder_complete">Complete</string>
     <string name="feedback_folder_archive">Archive</string>
@@ -420,7 +420,7 @@
     <string name="settings_general">General</string>
     <string name="settings_training_summary">Rest timer and workout options</string>
     <string name="settings_general_summary">Opening exercise links</string>
-    <string name="help_settings_training">The rest timer starts after confirming a set. Swipe it away during training or disable it here.</string>
+    <string name="help_settings_training">The rest timer starts after confirming a set. Swipe it away during training or disable it here. Automatic synchronization is on by default for the connected plan. Pause it here if needed; confirmed local values are retained. The current sync status is shown here. Use Sync now in the Plan or Training menu to retry authorization or resolve conflicts.</string>
     <string name="help_settings_general">Exercise links open in the external browser by default. Enable the in-app browser for a browser tab inside the app.</string>
     <string name="feedback_mark_done">Mark message done</string>
     <string name="feedback_undo_mark">Undo done mark</string>
@@ -457,7 +457,7 @@
     <string name="stats_per_session">Per workout</string>
     <string name="stats_per_week">Per week</string>
     <string name="stats_load">Heaviest weight</string>
-    <string name="stats_volume">Volume (weight × reps)</string>
+    <string name="stats_volume">Volume</string>
     <string name="stats_rpe">Mean set RPE</string>
     <string name="stats_e1rm">Estimated 1RM</string>
     <string name="stats_e1rm_info">RPE-adjusted Epley estimate: weight × (1 + (reps + 10 − RPE) / 30). Only clean positive sets with RPE 6–10 and up to 10 effective reps; a maximal single equals the load.</string>
@@ -468,7 +468,7 @@
     <string name="stats_coverage">Measurements: %1$d / %2$d</string>
     <string name="stats_points">%1$d / %2$d points</string>
     <string name="stats_tap_point">Tap a point</string>
-    <string name="help_statistics">Overview shows estimated maximal strength of the three competition lifts and Session RPE. In Exercises choose main lifts, variations or accessories; variants remain separate. Heaviest load, volume (weight times reps), mean set RPE and estimated 1RM per workout or week. e1RM uses RPE-adjusted Epley only for clean sets with RPE 6 to 10 and up to 10 effective reps; a maximal single equals the load. Missing values are not estimated; coverage is shown on each chart. BW uses additional load only. Half reps count toward volume, not e1RM. Tap a point or use arrows; numbers filter the last 12, 30 or 60 points. Ordered by block/week/day, not invented dates. In Settings > Archived plans, import a separate Google spreadsheet read-only without connecting or changing it, and open its import review there. History inside Stats lists raw exercise sets from the connected plan and all local workouts, with search. All plans combines nonoverlapping numbered blocks, current plan takes precedence, others remain in their individual source. Incomplete archives and ambiguous sets are indicated. Older plans may have lower coverage.</string>
+    <string name="help_statistics">Main lifts shows squat, bench press and deadlift separately: estimated 1RM from the latest 12 recorded workouts, latest known value in that window and best available value across the chosen source. Session RPE is below the lifts. Tap a card for a full-size chart. Choose estimated 1RM, heaviest weight, volume (kg times reps), or mean set RPE; volume defaults to weekly aggregation, others to workouts. Session RPE is per workout. Last 12, Last 30, or All filters ordered points, not calendar days. Numeric X labels are block/week/day or block/week; # labels are ordinal points when these numbers are unknown. Tap a point or use Previous and Next to inspect its value, source label and measurement coverage. Gaps are not zero and lines break on missing data or discontinuities. e1RM uses RPE-adjusted Epley for clean positive sets with RPE 6–10 and up to 10 effective reps; a maximal single equals the load. BW uses additional load only. Half reps count toward volume, not e1RM. Other exercises lists variations and accessories separately with search. History retains raw connected-plan sets and local workouts. Select a source only when archive plans exist; combined sources omit overlapping or unnumbered archive blocks, available individually. Warning icon opens data coverage. Settings > Archived plans manages read-only imports and reviews. No invented calendar dates.</string>
     <string name="stats_squat">Squat</string>
     <string name="stats_bench">Bench press</string>
     <string name="stats_deadlift">Deadlift</string>
@@ -512,4 +512,22 @@
     <string name="archives_refresh">Refresh snapshot</string>
     <string name="help_archives">Add a read-only Google Sheets plan by name and link. It stays disconnected and is used only for statistics. Select Import review on a plan to inspect its own cached findings, filter blocks and open source cells. After correcting the sheet yourself, explicitly recheck a block or refresh the entire snapshot. No automatic rechecks or sheet writes. Failed block checks retain existing findings. Leaving this settings page cancels an ongoing import. Historical gaps are optional and do not prevent current training. Archived plans are not part of the JSON workout backup; reimport them when needed.</string>
     <string name="help_archive_review">This review belongs only to the selected archived plan. Red shows errors, yellow warnings, grey lower-priority or ignored findings. Choose a block, tap a card to open its source cell, long-press to copy. Swipe to ignore optional findings; undo or restore in Ignored. Critical structural findings cannot be ignored. After correcting a source cell yourself, use sync on the card or header to explicitly reread its entire block, not just one cell. The result reports the new number of findings. No automatic recheck on return from Sheets and no write access. Failed rechecks retain cached findings. Missing historical data need not be reconstructed.</string>
+    <string name="auto_sync_connection_info">Confirmed training entries are saved locally and synced automatically to this connected plan when permitted. Archived plans stay read-only. You can pause sync in Settings.</string>
+    <string name="auto_sync_setting">Automatic synchronization</string>
+    <string name="auto_sync_setting_info">On by default for the connected plan. Pause to keep new entries local; resume to sync matching saved entries.</string>
+    <string name="stats_other">Other exercises</string>
+    <string name="stats_main_intro">Competition lifts · latest 12 recorded workouts. Tap a lift for details.</string>
+    <string name="stats_open_chart">Open detailed chart</string>
+    <string name="stats_last_value">Latest measurement</string>
+    <string name="stats_best_all">Best · all available</string>
+    <string name="stats_mean_visible">Mean · shown workouts</string>
+    <string name="stats_session_metric">Per workout</string>
+    <string name="stats_data_info">Data coverage</string>
+    <string name="stats_archive_incomplete">Some archived blocks are unavailable.</string>
+    <string name="stats_last_n">Last %1$d</string>
+    <string name="stats_axis_week">Block / week · # = point order if unknown</string>
+    <string name="stats_axis_session">Block / week / day · # = point order if unknown</string>
+    <string name="stats_previous_point">Previous</string>
+    <string name="stats_next_point">Next</string>
+    <string name="stats_chart_accessibility">Chart with %1$d ordered points. In detail use Previous and Next to read individual measurements.</string>
 </resources>

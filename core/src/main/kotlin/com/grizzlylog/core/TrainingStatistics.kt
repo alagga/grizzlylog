@@ -9,6 +9,11 @@ data class StatsMoment(val id:String,val block:String,val week:String,val day:St
     val blockNumber:Int?=PlanSelection.number(block)
     val label:String get()=block+" · "+week+" · "+day
     val weekLabel:String get()=block+" · "+week
+    fun axisLabel(weekly:Boolean):String? {
+        val b=blockNumber ?: return null
+        val w=weekNumber ?: return null
+        return if(weekly) "$b/$w" else dayNumber?.let { "$b/$w/$it" }
+    }
 }
 data class StatsSet(val id:String,val name:String,val moment:StatsMoment,
     val reps:Double?,val kg:Double?,val rpe:Double?,val clean:Boolean,
@@ -20,7 +25,7 @@ data class StatsDataset(val sets:List<StatsSet> = emptyList(),val sessions:List<
     fun onlyBlocks(keep:Set<String>)=copy(sets=sets.filter { it.moment.block in keep },
         sessions=sessions.filter { it.moment.block in keep },blocks=blocks.intersect(keep))
 }
-data class StatsPoint(val label:String,val value:Double?,val known:Int,val recorded:Int,val breakBefore:Boolean=false)
+data class StatsPoint(val label:String,val value:Double?,val known:Int,val recorded:Int,val breakBefore:Boolean=false,val axisLabel:String?=null)
 data class ExerciseStats(val key:String,val name:String,val family:LiftFamily?,val category:StatsCategory,
     val sets:List<StatsSet>)
 object TrainingStatistics {
@@ -89,13 +94,13 @@ object TrainingStatistics {
                 StatsMetric.VOLUME -> values.sum()
                 StatsMetric.RPE -> values.average()
             }
-            StatsPoint(if(weekly) moment.weekLabel else moment.label,value,values.size,group.size,discontinuity(previous,moment)).also { previous=moment }
+            StatsPoint(if(weekly) moment.weekLabel else moment.label,value,values.size,group.size,discontinuity(previous,moment),moment.axisLabel(weekly)).also { previous=moment }
         }
     }
     fun sessionPoints(sessions:List<StatsSession>):List<StatsPoint> {
         var previous:StatsMoment?=null
         return sessions.distinctBy { it.moment.id }.sortedWith { a,b->order.compare(a.moment,b.moment) }.map {
-            StatsPoint(it.moment.label,it.rpe,1,1,discontinuity(previous,it.moment)).also { _->previous=it.moment }
+            StatsPoint(it.moment.label,it.rpe,1,1,discontinuity(previous,it.moment),it.moment.axisLabel(false)).also { _->previous=it.moment }
         }
     }
     /** Current source wins for overlapping block numbers. Other overlapping or
