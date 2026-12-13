@@ -398,7 +398,10 @@
     <string name="auto_sync_disable">Automatisches Schreiben deaktivieren</string>
     <string name="auto_sync_consent">Nur für den aktuell verbundenen Testplan aktivieren? Bestätigte lokale Sätze und Übungsnotizen des ausgewählten Blocks werden automatisch übertragen, auch bereits gespeicherte passende Einheiten. Nach 15 Sekunden Ruhe, spätestens nach 60 Sekunden, und beim Verlassen oder Beenden wird synchronisiert. Offline bleiben Eingaben lokal gespeichert. Andere Tabellen bleiben schreibgeschützt. Konflikte und unklare Ergebnisse müssen geprüft werden.</string>
     <string name="auto_sync_now">Jetzt synchronisieren</string>
-    <string name="auto_sync_retry_info">Bitte prüfe die betroffenen Zellen in Sheets und aktualisiere den Plan, bevor du fortfährst. Bestätige erst dann einen neuen Versuch. Bereits vorhandene fremde Werte werden nicht überschrieben.</string>
+    <string name="auto_sync_retry_info">Bitte prüfe die betroffenen Zellen in Sheets und aktualisiere den Plan bei Änderungen. Bestätige erst dann einen neuen Versuch. Fremde Messwerte bleiben geschützt.</string>
+    <string name="auto_sync_shared_weight_info">Für diese vollständig erfassten Satzgruppen steht bisher nur ein gemeinsames Gewicht in Sheets. Prüfe die alten und neuen Werte. Nur die angezeigten Ersetzungen werden einmalig freigegeben; Änderungen seit der Vorschau werden blockiert.</string>
+    <string name="auto_sync_shared_weight_cell">%1$s · %2$s · %3$s: %4$s → %5$s</string>
+    <string name="auto_sync_shared_weight_confirm">Ersetzungen bestätigen</string>
     <string name="auto_sync_pending">Schreibsync: lokale Änderungen warten</string>
     <string name="auto_sync_running">Schreibsync: prüfen, übertragen und rücklesen</string>
     <string name="auto_sync_idle">Schreibsync: aktiv · keine übertragbaren Änderungen offen</string>
@@ -420,7 +423,7 @@
     <string name="settings_general">Allgemein</string>
     <string name="settings_training_summary">Pausentimer und Trainingsoptionen</string>
     <string name="settings_general_summary">Öffnen von Übungslinks</string>
-    <string name="help_settings_training">Der Pausentimer startet nach einem bestätigten Satz. Du kannst ihn im Training wegwischen oder hier dauerhaft deaktivieren. Die automatische Synchronisierung ist für den verbundenen Plan standardmäßig aktiv. Hier kannst du sie pausieren; bestätigte lokale Werte bleiben erhalten. Hier siehst du auch den aktuellen Sync-Status. Bei Bedarf nutze Jetzt synchronisieren im Plan- oder Trainingsmenü.</string>
+    <string name="help_settings_training">Der Pausentimer startet nach einem bestätigten Satz. Du kannst ihn im Training wegwischen oder hier dauerhaft deaktivieren. Die automatische Synchronisierung ist für den verbundenen Plan standardmäßig aktiv. Hier kannst du sie pausieren; bestätigte lokale Werte bleiben erhalten. Hier siehst du auch den aktuellen Sync-Status. Bei Bedarf nutze Jetzt synchronisieren im Plan- oder Trainingsmenü. Bei Konflikten mit einem gemeinsamen Tabellengewicht zeigt der Warndialog die bisherige Zelle und die neuen Satzwerte zur einmaligen Bestätigung. Andere fremde Messwerte bleiben geschützt.</string>
     <string name="help_settings_general">Übungslinks öffnen standardmäßig im externen Browser. Aktiviere den In-App-Browser für einen Browser-Tab innerhalb der App.</string>
     <string name="feedback_mark_done">Nachricht als erledigt markieren</string>
     <string name="feedback_undo_mark">Erledigt-Markierung zurücknehmen</string>

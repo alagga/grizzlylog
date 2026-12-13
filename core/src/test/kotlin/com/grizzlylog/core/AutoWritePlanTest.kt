@@ -33,6 +33,39 @@ class AutoWritePlanTest {
         assertEquals("8,5~x0@10 – –",result.changes.single().after)
         assertEquals(b,ImportMeasurements.grouped(result.changes.single().after,"8-12",3)!!.first()!!.editableActual)
     }
+    @Test fun sharedWeightNeedsExactExplicitApproval() {
+        val (g,p)=fixture("45")
+        assertEquals(0,p.exercises.last().sharedWeight!!.compareTo(BigDecimal("45")))
+        val all=mapOf("3:1" to a,"3:2" to a.copy(kg=BigDecimal("45")),"3:3" to a)
+        fun build(grid:Grid=g,plan:PlannedDay=p,actuals:Map<String,Actual> = all,approved:Set<SyncCell> = emptySet(),
+                  owned:Map<Pair<Int,Int>,String> = emptyMap()) =
+            AutoWritePlan.build(plan,grid,actuals,emptySet(),emptySet(),emptyMap(),owned,approved)
+        val blocked=build()
+        assertTrue(blocked.changes.isEmpty())
+        assertEquals(1,blocked.reasons["shared_weight"])
+        val proposed=blocked.sharedWeightConflicts.single()
+        assertTrue(proposed.sharedWeightReplacement)
+        assertEquals("45",proposed.cell.before)
+        assertEquals(proposed,build(approved=setOf(proposed)).changes.single())
+        assertTrue(build(actuals=all- "3:3",approved=setOf(proposed)).changes.isEmpty())
+        assertTrue(build(actuals=all+("3:1" to a.copy(kg=BigDecimal("51"))),approved=setOf(proposed)).changes.isEmpty())
+        val (g2,p2)=fixture("46")
+        assertTrue(build(g2,p2,approved=setOf(proposed)).changes.isEmpty())
+        val (g3,p3)=fixture("10x45@8 – –")
+        assertTrue(build(g3,p3,approved=setOf(proposed)).sharedWeightConflicts.isEmpty())
+        assertTrue(build(g3,p3,approved=setOf(proposed)).changes.isEmpty())
+        assertTrue(build(approved=setOf(proposed),owned=mapOf((3 to 5) to "44")).changes.isEmpty())
+        assertTrue(build(grid=g.copy(dateCells=setOf(3 to 5)),approved=setOf(proposed)).changes.isEmpty())
+        val s=CellSnapshot(CellIdentity("synthetic",1,3,5,p.fingerprint),"45.0","number",AthleteField.ACTUAL,
+            false,false,false,false,true)
+        assertTrue(AutoWritePlan.matchesSharedWeight(proposed,s))
+        assertTrue(AutoWritePlan.matchesSharedWeight(proposed,s.copy(rawType="string",rawValue="45")))
+        assertFalse(AutoWritePlan.matchesSharedWeight(proposed,s.copy(rawValue="45.001")))
+        assertFalse(AutoWritePlan.matchesSharedWeight(proposed,s.copy(formula=true)))
+        assertFalse(AutoWritePlan.matchesSharedWeight(proposed,s.copy(protected=true)))
+        assertFalse(AutoWritePlan.matchesSharedWeight(proposed,s.copy(rawType="formula")))
+        assertFalse(AutoWritePlan.matchesSharedWeight(proposed,s.copy(rawType="string",rawValue="45.0")))
+    }
     @Test fun ownershipAndReopen() {
         val old="10x50@8 – –";val (g,p)=fixture(old)
         val updated=a.copy(kg=BigDecimal("55"))

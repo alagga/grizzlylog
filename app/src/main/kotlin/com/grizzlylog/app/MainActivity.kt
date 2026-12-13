@@ -134,6 +134,9 @@ class MainActivity : ComponentActivity() {
     private val autoEnabled:Boolean get()=sheetId!=null && !autoPaused
     private data class AutoJob(val sheet:String,val tab:SheetTab,val session:LocalSession,val plan:PlannedDay,
         val cached:ImportedGrid,val batch:SyncPlan,val tabs:List<SheetTab>,val stamp:Long)
+    private data class SharedWeightApproval(val sheet:String,val tab:Int,val session:String,val fingerprint:String,
+        val week:String,val day:String,val cell:SyncCell)
+    private var sharedWeightConflicts by mutableStateOf<List<SharedWeightApproval>>(emptyList())
     private var autoJob:AutoJob?=null
     private val autoTask=Runnable { runAutoSync() }
     private var autoDeferred by mutableStateOf(false)
@@ -237,7 +240,7 @@ class MainActivity : ComponentActivity() {
         if(wait==0L) runAutoSync()
         else if(resumed) refreshHandler.postDelayed(autoTask,wait)
     }
-    private fun retryAutoSync() {
+    private fun retryAutoSync(approved:List<SharedWeightApproval> = emptyList()) {
         if(!autoEnabled || autoWriting || actionsBlocked || saving) return
         val sid=sheetId ?: return;val tab=chosen ?: return
         val rows=autoSessions(sid,tab)
@@ -245,7 +248,7 @@ class MainActivity : ComponentActivity() {
         try { rows.forEach { (s,_)->syncLedger.retry(sid,tab.id,s) } }
         catch(_:Exception) { toast(R.string.local_save_error);return }
         autoRetryAt=0;autoFailures=0;autoDirtySince=0;cleanGrid=null
-        runAutoSync(interactive=true)
+        runAutoSync(interactive=true,approved=approved)
     }
     private fun autoSessions(sid:String,tab:SheetTab):List<Pair<LocalSession,PlannedDay>> {
         val data=imported ?: return emptyList()
@@ -261,7 +264,7 @@ class MainActivity : ComponentActivity() {
             if(raw.fingerprint!=s.fingerprint) null else s to raw
         }.sortedWith(compareByDescending<Pair<LocalSession,PlannedDay>> { it.first.timing.running }.thenByDescending { it.first.changed })
     }
-    private fun runAutoSync(interactive:Boolean=false) {
+    private fun runAutoSync(interactive:Boolean=false,approved:List<SharedWeightApproval> = emptyList()) {
         if(backupBusy || !autoEnabled || !cacheReady || isDestroyed || autoWriting) return
         if(interactive) autoAuthRequired=false
         if(autoAuthRequired) return
@@ -286,6 +289,7 @@ class MainActivity : ComponentActivity() {
         var conflicts=identityConflicts>0
         if(conflicts) diagnostics.event("auto_sync_plan_session_identity",identityConflicts)
         var job:AutoJob?=null
+        val replacements=mutableListOf<SharedWeightApproval>()
         for((s,p) in matched) {
             val state=syncLedger.state(sid,tab.id,s)
             if(state.blocked || state.inFlight) { conflicts=true;diagnostics.event("auto_sync_plan_journal");continue }
@@ -297,13 +301,16 @@ class MainActivity : ComponentActivity() {
                 conflicts=true;diagnostics.event("auto_sync_plan_note_baseline")
             }
             val notes=s.personalNotes.mapNotNull { (k,n)->n.writeBaseline?.let { k to (n.text to it) } }.toMap()
-            val batch=AutoWritePlan.build(p,data.grid,actuals,s.checkedItems-s.sets.keys,s.reopenedKeys,notes,state.owned)
+            val consent=approved.filter { it.sheet==sid && it.tab==tab.id && it.session==s.id && it.fingerprint==p.fingerprint }.map { it.cell }.toSet()
+            val batch=AutoWritePlan.build(p,data.grid,actuals,s.checkedItems-s.sets.keys,s.reopenedKeys,notes,state.owned,consent)
+            replacements.addAll(batch.sharedWeightConflicts.map { SharedWeightApproval(sid,tab.id,s.id,p.fingerprint,p.week.label,p.day.title,it) })
             if(batch.conflicts>0) {
                 conflicts=true
                 batch.reasons.forEach { (reason,count)->diagnostics.event("auto_sync_plan_"+reason,count) }
             }
             if(batch.changes.isNotEmpty()) { job=AutoJob(sid,tab,s,p,data,batch,tabs,selectedFetchedAt);break }
         }
+        sharedWeightConflicts=if(job==null) replacements else emptyList()
         if(job==null) {
             cleanGrid=data;cleanRevision=writeRevision;cleanTab=tab.id;cleanSheet=sid
             cleanStatus=if(conflicts) R.string.auto_sync_conflict else R.string.auto_sync_idle
@@ -1763,10 +1770,24 @@ class MainActivity : ComponentActivity() {
                         }){Text(stringResource(R.string.save_local))}},
                         dismissButton={TextButton(onClick={finishTarget=null}){Text(stringResource(android.R.string.cancel))}})
                 }
-                if(autoRetry) AlertDialog(onDismissRequest={autoRetry=false},title={Text(stringResource(R.string.auto_sync_now))},
-                    text={Text(stringResource(R.string.auto_sync_retry_info))},
-                    confirmButton={TextButton(enabled=!autoWriting && !actionsBlocked,onClick={autoRetry=false;retryAutoSync()}){Text(stringResource(R.string.auto_sync_now))}},
-                    dismissButton={TextButton(onClick={autoRetry=false}){Text(stringResource(android.R.string.cancel))}})
+                if(autoRetry) {
+                    // Freeze precisely the preview that the user confirms; do not approve later changes.
+                    val replacements=remember { sharedWeightConflicts }
+                    AlertDialog(onDismissRequest={autoRetry=false},title={Text(stringResource(R.string.auto_sync_now))},
+                        text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.auto_sync_retry_info))
+                            if(replacements.isNotEmpty()) {
+                                Text(stringResource(R.string.auto_sync_shared_weight_info))
+                                replacements.forEach { a->
+                                    Text(stringResource(R.string.auto_sync_shared_weight_cell,a.week,a.day,SheetWritePreview.a1(a.cell.cell.row,a.cell.cell.column),a.cell.cell.before,a.cell.after))
+                                }
+                            }
+                        }},
+                        confirmButton={TextButton(enabled=!autoWriting && !actionsBlocked && !saving,onClick={autoRetry=false;retryAutoSync(replacements)}) {
+                            Text(stringResource(if(replacements.isEmpty()) R.string.auto_sync_now else R.string.auto_sync_shared_weight_confirm))
+                        }},
+                        dismissButton={TextButton(onClick={autoRetry=false}){Text(stringResource(android.R.string.cancel))}})
+                }
                 if(help) GrizzlyHelpDialog(overview=when(screen){0->R.string.help_plan;1->R.string.help_training;2->R.string.help_feedback;3->R.string.help_statistics;4->R.string.help_calendar;else->R.string.help_plan},includeReview=screen==0,onClose={help=false})
                 abortTarget?.let { s->AlertDialog(onDismissRequest={abortTarget=null},title={Text(stringResource(R.string.abort_workout))},text={Text(stringResource(R.string.abort_workout_info))},confirmButton={TextButton(enabled=!saving,onClick={saveTimingSession(s.abort()) { ok->if(ok){abortTarget=null;workoutOpen=false;workoutId=null;detailContext=null;diagnostics.event("workout_aborted");refreshAfterWorkout()} }}){Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={abortTarget=null}){Text(stringResource(android.R.string.cancel))}}) }
                 val changed=context!=null && plan!=null && sessions.any { it.context==context && it.fingerprint!=plan.fingerprint }

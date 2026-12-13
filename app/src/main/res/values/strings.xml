@@ -398,7 +398,10 @@
     <string name="auto_sync_disable">Disable automatic writes</string>
     <string name="auto_sync_consent">Enable only for the currently connected test plan? Confirmed local sets and exercise notes for the selected block will sync automatically, including existing matching sessions. Sync after 15 seconds of inactivity, at most 60 seconds, and on leaving or finishing. Offline entries remain local. Other spreadsheets stay read-only. Conflicts and uncertain results require review.</string>
     <string name="auto_sync_now">Sync now</string>
-    <string name="auto_sync_retry_info">Check the affected cells in Sheets and refresh the plan before continuing. Only then confirm a new attempt. Existing external values are not overwritten.</string>
+    <string name="auto_sync_retry_info">Check the affected cells in Sheets and refresh the plan if they changed. Only then confirm a new attempt. External measured values remain protected.</string>
+    <string name="auto_sync_shared_weight_info">These fully recorded groups contain only a shared weight in Sheets. Review the old and new values. Only the displayed replacements are approved for this attempt; changes since the preview are blocked.</string>
+    <string name="auto_sync_shared_weight_cell">%1$s · %2$s · %3$s: %4$s → %5$s</string>
+    <string name="auto_sync_shared_weight_confirm">Confirm replacements</string>
     <string name="auto_sync_pending">Write sync: local changes pending</string>
     <string name="auto_sync_running">Write sync: checking, sending and reading back</string>
     <string name="auto_sync_idle">Write sync: enabled · no eligible changes pending</string>
@@ -420,7 +423,7 @@
     <string name="settings_general">General</string>
     <string name="settings_training_summary">Rest timer and workout options</string>
     <string name="settings_general_summary">Opening exercise links</string>
-    <string name="help_settings_training">The rest timer starts after confirming a set. Swipe it away during training or disable it here. Automatic synchronization is on by default for the connected plan. Pause it here if needed; confirmed local values are retained. The current sync status is shown here. Use Sync now in the Plan or Training menu to retry authorization or resolve conflicts.</string>
+    <string name="help_settings_training">The rest timer starts after confirming a set. Swipe it away during training or disable it here. Automatic synchronization is on by default for the connected plan. Pause it here if needed; confirmed local values are retained. The current sync status is shown here. Use Sync now in the Plan or Training menu to retry authorization or resolve conflicts. For conflicts with a shared sheet weight, the warning dialog shows the old cell and new set values for one-time confirmation. Other external measured values remain protected.</string>
     <string name="help_settings_general">Exercise links open in the external browser by default. Enable the in-app browser for a browser tab inside the app.</string>
     <string name="feedback_mark_done">Mark message done</string>
     <string name="feedback_undo_mark">Undo done mark</string>
