@@ -42,6 +42,10 @@ class WorkbookStore(context:Context) {
     fun hasGoogle(id:String):Boolean=synchronized(lock) { exists(google(id)) }
     fun has(id:String):Boolean=synchronized(lock) { exists(original(id)) || exists(google(id)) }
     fun hasEdited(id:String):Boolean=synchronized(lock) { exists(edited(id)) }
+    fun backupEntryCount(id:String):Int=synchronized(lock) {
+        val cloud=exists(google(id));val old=exists(original(id))
+        if(!cloud && !old) 0 else 1+(if(exists(edited(id))) 1 else 0)+(if(exists(latest(id))) 1 else 0)+(if(cloud && old) 1 else 0)
+    }
     fun files(id:String):WorkbookFiles?=synchronized(lock) {
         val cloud=read(google(id))
         val old=read(original(id))
@@ -65,20 +69,20 @@ class WorkbookStore(context:Context) {
     }
     /** Preserve Google's first exact response and most recent explicit export
      * independently of working edits. Never reserialize either response. */
-    fun saveGoogle(id:String,bytes:ByteArray) = synchronized(lock) {
+    fun saveGoogle(id:String,bytes:ByteArray,alreadyValidated:Boolean=false) = synchronized(lock) {
         require(!isNative(id))
-        XlsxWorkbook.read(bytes)
+        if(!alreadyValidated) XlsxWorkbook.read(bytes)
         val existing=read(google(id))
         if(existing==null) write(google(id),bytes)
         else if(!existing.contentEquals(bytes)) {
             if(read(latest(id))?.contentEquals(bytes)!=true) write(latest(id),bytes)
         } else if(exists(latest(id))) write(latest(id),bytes)
     }
-    fun restore(id:String,files:WorkbookFiles) = synchronized(lock) {
-        XlsxWorkbook.read(files.original)
+    fun restore(id:String,files:WorkbookFiles,alreadyValidated:Boolean=false) = synchronized(lock) {
+        if(!alreadyValidated) XlsxWorkbook.read(files.original)
         if(isNative(id)) require(!files.googleOriginal && nativeId(files.original)==id)
         require(files.googleOriginal || (files.latest==null && files.legacy==null))
-        listOfNotNull(files.edited,files.latest,files.legacy).forEach { XlsxWorkbook.read(it) }
+        if(!alreadyValidated) listOfNotNull(files.edited,files.latest,files.legacy).forEach { XlsxWorkbook.read(it) }
         val destination=if(files.googleOriginal) google(id) else original(id)
         val existing=read(destination)
         if(existing==null) write(destination,files.original)
@@ -97,9 +101,9 @@ class WorkbookStore(context:Context) {
     fun generated(plan:RetainedPlan):ByteArray=XlsxWorkbook.generate(plan.snapshots.map { p->
         WorkbookSheet(p.tab.id,p.tab.name,p.data.grid,p.data.redCells,p.data.links)
     })
-    fun edit(id:String,tab:String,row:Int,col:Int,before:String,value:String):ByteArray = synchronized(lock) {
+    fun edit(id:String,tab:String,row:Int,col:Int,before:String,value:String,expectedDate:Boolean=false):ByteArray = synchronized(lock) {
         val old=requireNotNull(working(id))
-        val next=XlsxWorkbook.edit(old,tab,row,col,before,value)
+        val next=XlsxWorkbook.edit(old,tab,row,col,before,value,expectedDate)
         write(edited(id),next)
         next
     }

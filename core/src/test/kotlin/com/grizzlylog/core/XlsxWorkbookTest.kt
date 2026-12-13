@@ -65,4 +65,28 @@ class XlsxWorkbookTest {
         val result=XlsxWorkbook.edit(bytes,"Block 1",0,0,"a","=1+2")
         assertEquals("=1+2",XlsxWorkbook.read(result).single().grid.cell(0,0))
     }
+
+    @Test fun excelNumericAndDateRangeDisplayAreNormalized() {
+        val bytes=XlsxWorkbook.generate(listOf(WorkbookSheet(1,"Block 1",
+            Grid(listOf(listOf("2","6-10","167.5")),dateCells=setOf(0 to 1)))))
+        val patched=patch(bytes) { name,part->
+            val xml=part.toString(Charsets.UTF_8)
+            when(name) {
+                "xl/styles.xml" -> xml.replace("<fonts count=", "<numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"d-m\"/></numFmts><fonts count=")
+                    .replace("numFmtId=\"14\"","numFmtId=\"164\"").toByteArray(Charsets.UTF_8)
+                "xl/worksheets/sheet1.xml" -> xml.replace("t=\"inlineStr\"><is><t xml:space=\"preserve\">2</t></is>","t=\"n\"><v>2.0</v>")
+                    .replace("t=\"inlineStr\"><is><t xml:space=\"preserve\">6-10</t></is>","t=\"n\"><v>46301</v>")
+                    .replace("t=\"inlineStr\"><is><t xml:space=\"preserve\">167.5</t></is>","t=\"n\"><v>167.500</v>")
+                    .toByteArray(Charsets.UTF_8)
+                else -> part
+            }
+        }
+        val progress=mutableListOf<Pair<Int,Int>>()
+        val grid=XlsxWorkbook.read(patched) { n,t->progress.add(n to t) }.single().grid
+        assertEquals("2",grid.cell(0,0))
+        assertEquals("6-10",grid.cell(0,1))
+        assertEquals("167.5",grid.cell(0,2))
+        assertTrue((0 to 1) in grid.dateCells)
+        assertEquals(listOf(0 to 1,1 to 1),progress)
+    }
 }

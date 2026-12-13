@@ -101,7 +101,7 @@ private fun ReviewRow.filter():ReviewFilter=when(section) {
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,allowTour:Boolean,historicalOnly:Boolean=false,onLocalEdit:((ReviewTarget)->Unit)?=null,onClose:()->Unit) {
+fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,allowTour:Boolean,historicalOnly:Boolean=false,onLocalEdit:((ReviewTarget)->Unit)?=null,operationProgress:OperationProgress?=null,onClose:()->Unit) {
     val context=LocalContext.current
     val prefs=context.getSharedPreferences("import-review",android.content.Context.MODE_PRIVATE)
     val scope=remember(state.sheet) { PlanParser.digest(state.sheet) }
@@ -243,7 +243,7 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
             Box(Modifier.fillMaxSize().safeDrawingPadding().onGloballyPositioned { tourRoot=it.boundsInRoot() }) {
             Column(Modifier.fillMaxSize().then(if(tourActive) Modifier.clearAndSetSemantics {} else Modifier)) {
                 GrizzlyTopBar(stringResource(R.string.review_title),onUp=onClose,branded=true,blockName=stringResource(R.string.review_title)) {
-                    Box {
+                    if(!historicalOnly) Box {
                         IconButton(modifier=Modifier.tourAnchor(anchors,"sync"),enabled=!checking && !state.syncing,onClick={
                             interacted=true
                             val retry=lastTarget?.takeIf { block==null || it.tab==block }
@@ -269,7 +269,8 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                     if(historicalOnly) GrizzlyHelpDialog(overview=if(onLocalEdit!=null) R.string.help_xlsx_review else R.string.help_archive_review,onClose={helpOpen=false})
                     else GrizzlyHelpDialog(includeReview=true,onReplay={startTour()},replayEnabled=safe,onClose={helpOpen=false})
                 }
-                if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if(operationProgress!=null) OperationProgressBar(operationProgress)
+                else if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=10.dp)) {
                     item(key="review_controls") {
                         Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -366,7 +367,7 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                             Column(Modifier.padding(start=12.dp,end=8.dp,top=6.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                 Row(verticalAlignment=Alignment.CenterVertically) {
                                     Text(location,style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f))
-                                    IconButton(onClick={check(target)},enabled=!checking && !state.syncing) { Icon(painterResource(R.drawable.ic_review_sync),stringResource(R.string.review_recheck_cell),modifier=Modifier.size(20.dp)) }
+                                    if(!historicalOnly) IconButton(onClick={check(target)},enabled=!checking && !state.syncing) { Icon(painterResource(R.drawable.ic_review_sync),stringResource(R.string.review_recheck_cell),modifier=Modifier.size(20.dp)) }
                                 }
                                 if(f.exercise.isNotBlank()) Text(f.exercise,style=MaterialTheme.typography.titleMedium)
                                 if(f.detail.isNotBlank()) Text(f.detail,style=MaterialTheme.typography.bodySmall)

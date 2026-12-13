@@ -82,6 +82,17 @@ class MainActivity : ComponentActivity() {
     private var screen by mutableIntStateOf(1)
     private var connectedTitle by mutableStateOf("")
     private var backupBusy by mutableStateOf(false)
+    private var backupExporting by mutableStateOf(false)
+    private var backupProgress by mutableStateOf<OperationProgress?>(null)
+    private var switchProgress by mutableStateOf<OperationProgress?>(null)
+    private var statisticsOperation by mutableStateOf<OperationProgress?>(null)
+    private var archiveProgress by mutableStateOf<OperationProgress?>(null)
+    private fun longOperation():OperationProgress? = backupProgress ?: switchProgress ?: statisticsOperation ?:
+        archiveProgress?.takeIf { archiveState.syncing }
+    private fun backupStep(step:OperationProgress) = runOnUiThread { if(!isDestroyed && backupBusy) backupProgress=step }
+    private fun statsStep(generation:Long,step:OperationProgress) = runOnUiThread {
+        if(!isDestroyed && statisticsGeneration==generation && (statisticsImporting || statisticsLoading)) statisticsOperation=step
+    }
     private val planVisibility by lazy { getSharedPreferences("plan_visibility_v1",MODE_PRIVATE) }
     private var hiddenPlans by mutableStateOf<Set<String>>(emptySet())
     private fun loadVisibility() { hiddenPlans=planVisibility.all.filterValues { it==true }.keys.toSet() }
@@ -459,7 +470,7 @@ class MainActivity : ComponentActivity() {
     private val backgroundRead:Boolean get()=request?.let {
         RefreshInteraction.interruptible(busy,true,it.interactive,it.id==sheetId,it.target!=null,imported!=null && projection!=null)
     }==true
-    private val actionsBlocked:Boolean get()=RefreshInteraction.blocksActions(busy,backgroundRead)
+    private val actionsBlocked:Boolean get()=backupBusy || RefreshInteraction.blocksActions(busy,backgroundRead)
     private fun supersedeBackgroundRead() {
         if(!backgroundRead) return
         request=null;busy=false;refreshJob?.cancel(true);refreshJob=null
@@ -468,7 +479,7 @@ class MainActivity : ComponentActivity() {
     private fun pauseArchiveForWrite() {
         if(!archiveState.syncing) return
         archiveGeneration=++archiveEpoch;archiveJob?.cancel(true);archiveJob=null
-        archiveState=archiveState.copy(syncing=false);diagnostics.event("archive_paused_for_write")
+        archiveState=archiveState.copy(syncing=false);archiveProgress=null;diagnostics.event("archive_paused_for_write")
     }
     private val writeAuthLauncher=registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result->
         val data=result.data
@@ -635,16 +646,16 @@ class MainActivity : ComponentActivity() {
     }
     private val exportBackup=registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if(uri!=null && backupAllowed) {
-            backupBusy=true
+            backupBusy=true;backupExporting=true;backupProgress=OperationProgress(R.string.progress_backup_prepare)
             val active=activeSnapshot();val title=connectedTitle.ifBlank { getString(R.string.plan_library_current) }
             executor.execute {
                 val success=runCatching {
                     contentResolver.openOutputStream(uri,"wt")!!.use { out->
-                        PlanLibraryBackup(this,getPreferences(MODE_PRIVATE)).exportZip(out,active,title)
+                        PlanLibraryBackup(this,getPreferences(MODE_PRIVATE)).exportZip(out,active,title,::backupStep)
                     }
                 }.isSuccess
                 diagnostics.event(if(success) "backup_exported" else "backup_export_failed")
-                runOnUiThread { if(!isDestroyed) { backupBusy=false;toast(if(success) R.string.backup_saved else R.string.backup_error);scheduleAutoSync() } }
+                runOnUiThread { if(!isDestroyed) { backupBusy=false;backupExporting=false;backupProgress=null;toast(if(success) R.string.backup_saved else R.string.backup_error);scheduleAutoSync() } }
             }
         } else if(uri!=null) toast(R.string.plan_library_busy)
     }
@@ -660,22 +671,22 @@ class MainActivity : ComponentActivity() {
     }
     private val importBackup=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if(uri!=null && backupAllowed) {
-            backupBusy=true
+            backupBusy=true;backupProgress=OperationProgress(R.string.progress_backup_restore)
             val allowConnect=sheetId==null && link.isBlank()
             // Restored records may be new write intents. Pause first and require
             // an explicit user decision to resume; never restore ownership journals.
             if(!getPreferences(MODE_PRIVATE).edit().putBoolean("auto_sync_paused",true).commit()) {
-                backupBusy=false;toast(R.string.backup_error);return@registerForActivityResult
+                backupBusy=false;backupProgress=null;toast(R.string.backup_error);return@registerForActivityResult
             }
             autoPaused=true;refreshHandler.removeCallbacks(autoTask);stopAutoNetwork()
             executor.execute {
                 val result=runCatching {
                     contentResolver.openInputStream(uri)!!.use { input->
-                        PlanLibraryBackup(this,getPreferences(MODE_PRIVATE)).restoreFrom(input,allowConnect)
+                        PlanLibraryBackup(this,getPreferences(MODE_PRIVATE)).restoreFrom(input,allowConnect,::backupStep)
                     }
                 }
                 runOnUiThread { if(!isDestroyed) {
-                    backupBusy=false
+                    backupBusy=false;backupProgress=null
                     result.onSuccess { count->
                         diagnostics.event("backup_imported",count)
                         toast(R.string.backup_restored_paused)
@@ -709,7 +720,7 @@ class MainActivity : ComponentActivity() {
     private fun saveSession(s:LocalSession,onResult:(Boolean)->Unit={})=persistSession(s,false,onResult)
     private fun saveTimingSession(s:LocalSession,onResult:(Boolean)->Unit={})=persistSession(s,true,onResult)
     private fun persistSession(s:LocalSession,timingChange:Boolean,onResult:(Boolean)->Unit) {
-        if(saving || pendingWrite!=null) { onResult(false);return }
+        if(backupBusy || saving || pendingWrite!=null) { onResult(false);return }
         saving=true
         sessionExecutor.execute {
             val started=SystemClock.elapsedRealtime()
@@ -786,7 +797,6 @@ class MainActivity : ComponentActivity() {
     private var statisticsLoaded by mutableStateOf(false)
     private var statisticsLoading by mutableStateOf(false)
     private var statisticsImporting by mutableStateOf(false)
-    private var statisticsProgress by mutableStateOf<Pair<Int,Int>?>(null)
     private var statisticsJob:java.util.concurrent.Future<*>?=null
     private var statisticsGeneration=0L
     private data class StatisticsRequest(val id:String,val title:String,val exportAfter:Boolean=false)
@@ -799,11 +809,10 @@ class MainActivity : ComponentActivity() {
     private var workbookExportTarget:Pair<String,Boolean>?=null
     private fun publishArchive(source:StatisticsSource) {
         statisticsSources=(statisticsSources.filter { it.id!=source.id }+source).sortedBy { it.title.lowercase() }
-        statisticsLoaded=true
     }
     private val importXlsx=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri->
         if(uri!=null && backupAllowed) {
-            statisticsImporting=true
+            statisticsImporting=true;statisticsOperation=OperationProgress(R.string.progress_xlsx_read)
             val generation=++statisticsGeneration
             statisticsJob=statisticsExecutor.submit {
                 val result=runCatching {
@@ -812,10 +821,13 @@ class MainActivity : ComponentActivity() {
                     }?.substringBeforeLast('.')?.take(200).orEmpty().ifBlank { getString(R.string.xlsx_import) }
                     val bytes=contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(XlsxWorkbook.MAX_FILE+1) }
                     require(bytes.size<=XlsxWorkbook.MAX_FILE)
-                    statisticsArchive.importWorkbook(bytes,title)
+                    statisticsArchive.importWorkbook(bytes,title,
+                        readProgress={n,total->statsStep(generation,OperationProgress(R.string.progress_xlsx_read,n,total))},
+                        projectionProgress={n,total->statsStep(generation,OperationProgress(R.string.progress_projection,n,total))},
+                        saving={statsStep(generation,OperationProgress(R.string.progress_archive_save))})
                 }
                 runOnUiThread { if(!isDestroyed && generation==statisticsGeneration) {
-                    statisticsImporting=false
+                    statisticsImporting=false;statisticsOperation=null
                     result.onSuccess { publishArchive(it);diagnostics.event("xlsx_imported") }
                         .onFailure { toast(if(it is DuplicateWorkbookException) R.string.xlsx_duplicate else R.string.xlsx_error);diagnostics.event(if(it is DuplicateWorkbookException) "xlsx_duplicate" else "xlsx_import_failed") }
                 } }
@@ -881,14 +893,14 @@ class MainActivity : ComponentActivity() {
     private fun saveDetachedCell(edit:LocalCellEdit,value:String) {
         if(statisticsImporting || detachedReviewLoading || backupBusy || edit.source.id==sheetId || detachedReview?.sheet!=edit.source.id) return
         localCellEdit=null
-        statisticsImporting=true
+        statisticsImporting=true;statisticsOperation=OperationProgress(R.string.progress_local_edit)
         val generation=++statisticsGeneration
         val before=detachedReview?.blocks?.get(edit.target.tab)?.projection?.review?.size
         detachedRecheck=ReviewRecheck(edit.source.id,edit.target.tab,running=true)
         statisticsJob=statisticsExecutor.submit {
             val result=runCatching { statisticsArchive.editLocal(edit.source,edit.target,edit.before,value) }
             runOnUiThread { if(!isDestroyed && generation==statisticsGeneration) {
-                statisticsImporting=false
+                statisticsImporting=false;statisticsOperation=null
                 result.onSuccess { (updated,state)->
                     publishArchive(updated)
                     if(detachedReview?.sheet==updated.id) detachedReview=state
@@ -900,6 +912,7 @@ class MainActivity : ComponentActivity() {
                     diagnostics.event("xlsx_cell_edited")
                 }.onFailure {
                     detachedRecheck=ReviewRecheck(edit.source.id,edit.target.tab,message=R.string.xlsx_cell_error)
+                    statisticsLoaded=false
                     diagnostics.event("xlsx_cell_edit_failed")
                 }
             } }
@@ -908,48 +921,19 @@ class MainActivity : ComponentActivity() {
     private var detachedReviewGeneration=0L
     private fun openDetachedReview(source:StatisticsSource) {
         if(detachedReviewLoading || statisticsImporting || source.id==sheetId || source.id==SpreadsheetLink.parse(link)) return
-        val generation=++detachedReviewGeneration
-        detachedReview=null;detachedRecheck=null;detachedReviewLoading=true
-        statisticsExecutor.execute {
-            val result=runCatching {
-                val updated=runCatching { statisticsArchive.ensureLocal(source) }.getOrElse { source }
-                updated to statisticsArchive.review(updated)
-            }
-            runOnUiThread { if(!isDestroyed && generation==detachedReviewGeneration) {
-                detachedReviewLoading=false
-                result.onSuccess { (updated,state)->publishArchive(updated);detachedReview=state }.onFailure { toast(R.string.review_recheck_failed) }
-            } }
-        }
+        detachedReviewGeneration++;detachedRecheck=null
+        detachedReview=statisticsArchive.review(source)
+        diagnostics.event("archive_review_cached",source.blocks.size)
     }
     private fun closeDetachedReview() {
         detachedReviewGeneration++;detachedReviewLoading=false;detachedReview=null;detachedRecheck=null;localCellEdit=null
-        cancelStatisticsImport()
+        // Global imports and explicit local edits continue when leaving a dialog.
     }
     private fun recheckDetached(target:ReviewTarget) {
         val state=detachedReview ?: return
-        val source=statisticsSources.singleOrNull { it.id==state.sheet } ?: return
-        if(statisticsImporting || statisticsLoading || detachedReviewLoading || autoWriting || actionsBlocked || saving ||
-            archiveState.syncing || workoutOpen || sessions.any { it.timing.running } || source.id==sheetId || source.id==SpreadsheetLink.parse(link)) {
-            detachedRecheck=ReviewRecheck(source.id,target.tab,message=R.string.review_recheck_busy);return
-        }
-        if(source.localWorkbook) {
-            val before=state.blocks[target.tab]?.projection?.review?.size
-            statisticsImporting=true;detachedRecheck=ReviewRecheck(source.id,target.tab,running=true)
-            val generation=++statisticsGeneration
-            statisticsJob=statisticsExecutor.submit {
-                val result=runCatching { statisticsArchive.localRecheck(source) }
-                runOnUiThread { if(!isDestroyed && generation==statisticsGeneration) {
-                    statisticsImporting=false
-                    result.onSuccess { (updated,review)->publishArchive(updated);detachedReview=review
-                        detachedRecheck=ReviewRecheck(updated.id,target.tab,before=before,after=review.blocks[target.tab]?.projection?.review?.size)
-                    }.onFailure { detachedRecheck=ReviewRecheck(source.id,target.tab,message=R.string.xlsx_error) }
-                } }
-            }
-            return
-        }
-        // Legacy snapshots without a workbook require an explicit one-time
-        // migration from their existing plan card; never recheck over the network.
-        detachedRecheck=ReviewRecheck(source.id,target.tab,message=R.string.xlsx_legacy_migration_required)
+        if(statisticsImporting || detachedReviewLoading) return
+        val count=state.blocks[target.tab]?.projection?.review?.size ?: return
+        detachedRecheck=ReviewRecheck(state.sheet,target.tab,before=count,after=count)
     }
     private val statisticsAuth=registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result->
         val req=statisticsRequest
@@ -962,23 +946,26 @@ class MainActivity : ComponentActivity() {
     }
     private fun loadStatisticsSources() {
         if(backupBusy || statisticsLoaded || statisticsLoading || isDestroyed) return
-        statisticsLoading=true
+        statisticsLoading=true;statisticsOperation=OperationProgress(R.string.progress_projection)
+        val generation=statisticsGeneration
         statisticsExecutor.execute {
-            val r=runCatching { statisticsArchive.load() }
+            val r=runCatching { statisticsArchive.load(
+                progress={ n,total->statsStep(generation,OperationProgress(R.string.progress_projection,n,total)) },
+                repairProgress={ n,total->statsStep(generation,OperationProgress(R.string.progress_xlsx_read,n,total)) }) }
             runOnUiThread { if(!isDestroyed) {
-                statisticsLoading=false
+                statisticsLoading=false;statisticsOperation=null
                 r.onSuccess { statisticsSources=it;statisticsLoaded=true }
                     .onFailure { toast(R.string.stats_import_error) }
             } }
         }
     }
     private fun failStatisticsImport() {
-        statisticsRequest=null;statisticsImporting=false;statisticsProgress=null
+        statisticsRequest=null;statisticsImporting=false;statisticsOperation=null
         toast(R.string.xlsx_google_failed)
         diagnostics.event("statistics_import_failed")
     }
     private fun authorizeStatistics(req:StatisticsRequest) {
-        statisticsRequest=req;statisticsImporting=true;statisticsProgress=null
+        statisticsRequest=req;statisticsImporting=true;statisticsOperation=OperationProgress(R.string.progress_authorize)
         val scopes=listOf(Scope("https://www.googleapis.com/auth/spreadsheets.readonly"),Scope(DriveWorkbookExport.SCOPE))
         val auth=AuthorizationRequest.builder().setRequestedScopes(scopes).build()
         Identity.getAuthorizationClient(this).authorize(auth).addOnSuccessListener { result->
@@ -998,22 +985,28 @@ class MainActivity : ComponentActivity() {
     private fun readStatisticsSource(req:StatisticsRequest,token:String) {
         if(statisticsRequest!==req || (req.id!=sheetId && !statisticsArchive.contains(req.id))) { failStatisticsImport();return }
         val generation=++statisticsGeneration
+        statisticsOperation=OperationProgress(R.string.progress_xlsx_download)
         run {
             val current=req.id==sheetId
             statisticsJob=statisticsExecutor.submit {
                 val result=runCatching {
                     val bytes=DriveWorkbookExport.download(req.id,token)
                     if(current) {
-                        WorkbookStore(this).saveGoogle(req.id,bytes)
+                        XlsxWorkbook.read(bytes) { n,total->statsStep(generation,OperationProgress(R.string.progress_xlsx_read,n,total)) }
+                        statsStep(generation,OperationProgress(R.string.progress_archive_save))
+                        WorkbookStore(this).saveGoogle(req.id,bytes,alreadyValidated=true)
                         null
                     } else {
                         val tabs=SheetsReader(token).tabs(req.id)
-                        statisticsArchive.upgradeCloud(req.id,req.title,bytes,tabs)
+                        statisticsArchive.upgradeCloud(req.id,req.title,bytes,tabs,
+                            readProgress={n,total->statsStep(generation,OperationProgress(R.string.progress_xlsx_read,n,total))},
+                            projectionProgress={n,total->statsStep(generation,OperationProgress(R.string.progress_projection,n,total))},
+                            saving={statsStep(generation,OperationProgress(R.string.progress_archive_save))})
                     }
                 }
                 runOnUiThread {
                     if(isDestroyed || generation!=statisticsGeneration) return@runOnUiThread
-                    statisticsRequest=null;statisticsImporting=false;statisticsProgress=null
+                    statisticsRequest=null;statisticsImporting=false;statisticsOperation=null
                     result.onSuccess { updated->
                         updated?.let(::publishArchive)
                         diagnostics.event("drive_xlsx_saved")
@@ -1028,14 +1021,6 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-    }
-    private fun cancelStatisticsImport() {
-        if(!statisticsImporting) return
-        statisticsGeneration++;statisticsJob?.cancel(true);statisticsJob=null
-        statisticsRequest=null;statisticsImporting=false;statisticsProgress=null
-        detachedRecheck=null
-        statisticsLoaded=false
-        diagnostics.event("statistics_import_cancelled")
     }
     private var archiveEpoch=0L
     @Volatile private var archiveGeneration=0L
@@ -1155,6 +1140,7 @@ class MainActivity : ComponentActivity() {
                 tab.id==active?.id || (tab.id !in priorFailures && retained[tab.id]?.let { it.tab==tab && ArchiveRefresh.due(it.fetchedAt,System.currentTimeMillis()).not() }==true)
             }) {
             archiveState=archiveState.copy(blocks=retained,failed=emptySet(),total=blocks.size,syncing=false)
+            archiveProgress=null
             return
         }
         val generation=++archiveEpoch
@@ -1163,9 +1149,14 @@ class MainActivity : ComponentActivity() {
         archiveJobNetwork=accessToken!=null;archiveJobTabs=blocks
         val forceAll=ArchiveRefresh.forceAll(force,blocks.size,retained.size,priorFailures.size)
         archiveState=ArchiveState(sheet,retained,priorFailures,blocks.size,true)
+        archiveProgress=OperationProgress(R.string.progress_cache_blocks,0,blocks.size)
         archiveJob=archiveExecutor.submit {
             diagnostics.event("archive_sync_started",blocks.size)
             fun cancelled()=Thread.currentThread().isInterrupted || archiveGeneration!=generation
+            fun step(stage:Int,done:Int) = runOnUiThread {
+                if(!isDestroyed && archiveGeneration==generation && sheetId==sheet)
+                    archiveProgress=OperationProgress(stage,done,blocks.size)
+            }
             val results=retained.toMutableMap()
             val failed=priorFailures.toMutableSet()
             var traversed=false
@@ -1203,12 +1194,14 @@ class MainActivity : ComponentActivity() {
                             merged[currentTab.id]=ArchivedBlock(currentTab,currentProjection,selectedFetchedAt)
                         }
                         archiveState=snapshot.copy(blocks=merged)
+                        if(!syncing) archiveProgress=null
                     }
                 }
             }
             try {
                 for((index,tab) in blocks.withIndex()) {
                     if(cancelled()) return@submit
+                    step(R.string.progress_cache_blocks,index)
                     if(tab.id==active?.id && activeProjection!=null) {
                         results[tab.id]=ArchivedBlock(tab,activeProjection,activeSnapshot?.fetchedAt ?: 0L)
                         continue
@@ -1220,11 +1213,13 @@ class MainActivity : ComponentActivity() {
                     } catch(e:OutOfMemoryError) { failure(tab,index+1,e) }
                       catch(e:Exception) { if(cancelled()) return@submit;failure(tab,index+1,e) }
                 }
+                step(R.string.progress_cache_blocks,blocks.size)
                 publish(true)
                 if(accessToken==null) return@submit
                 val reader=SheetsReader(accessToken)
                 for((index,tab) in blocks.withIndex()) {
                     if(cancelled()) return@submit
+                    step(R.string.progress_archive_blocks,index)
                     val ordinal=index+1
                     val current=results[tab.id]
                     if(tab.id==active?.id && activeProjection!=null) {
@@ -1263,6 +1258,7 @@ class MainActivity : ComponentActivity() {
                     }
                     publish(true)
                 }
+                step(R.string.progress_archive_blocks,blocks.size)
                 traversed=true
             } catch(e:OutOfMemoryError) {
                 diagnostics.event("archive_sync_oom",results.size)
@@ -1395,7 +1391,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun failRefresh(message:Int) {
         if(settings && request?.interactive==true) toast(message)
-        busy=false;request=null;token=null;fullArchiveRequested=false;status=message;offline=imported!=null && !online()
+        busy=false;request=null;token=null;fullArchiveRequested=false;switchProgress=null;status=message;offline=imported!=null && !online()
         diagnostics.event("refresh_failed")
     }
     private fun refresh(url:String=link,interactive:Boolean=false,target:Int?=null,manualExport:ByteArray?=null) {
@@ -1434,6 +1430,7 @@ class MainActivity : ComponentActivity() {
         request=read
         diagnostics.event(if(interactive) "connect_requested" else "auto_refresh_requested")
         busy=true;status=null
+        if(interactive && (replacing || priorId==null)) switchProgress=OperationProgress(R.string.progress_authorize)
         val scope=if(interactive && !autoPaused) "https://www.googleapis.com/auth/spreadsheets" else "https://www.googleapis.com/auth/spreadsheets.readonly"
         val scopes=mutableListOf(Scope(scope))
         if(read.driveExport && read.manualExport==null) scopes.add(Scope(DriveWorkbookExport.SCOPE))
@@ -1458,6 +1455,10 @@ class MainActivity : ComponentActivity() {
         if(value.isNullOrBlank()) { failRefresh(R.string.reconnect_needed);return }
         token=value
         diagnostics.event("authorization_granted")
+        if(switchProgress!=null) switchProgress=OperationProgress(R.string.progress_plan_read)
+        fun switchStep(stage:Int,n:Int=0,total:Int=0) = runOnUiThread {
+            if(!isDestroyed && request===req && switchProgress!=null) switchProgress=OperationProgress(stage,n,total)
+        }
         val same=req.id==sheetId
         val baseline=if(same) tabs else emptyList()
         val previousGrid=if(same) imported else null
@@ -1466,6 +1467,7 @@ class MainActivity : ComponentActivity() {
         val previousNames=historicalNames
         val previousLink=link
         val previousSnapshot=if(!same) activeSnapshot() else null
+        val reviewed=if(!same && archiveState.sheet==sheetId) archiveState.blocks.toMap() else emptyMap()
         val previousId=(sheetId ?: SpreadsheetLink.parse(link))?.takeIf { it!=req.id }
         val previousTitle=connectedTitle.ifBlank { getString(R.string.plan_library_current)+" · "+(previousSnapshot?.tab?.name ?: "") }
         val hadDeferred=deferredRefresh
@@ -1518,18 +1520,23 @@ class MainActivity : ComponentActivity() {
                 parsed.log(diagnostics)
                 val snapshot=CachedPlan(req.id,target,result,grid,names,fetchedAt)
                 if(Thread.currentThread().isInterrupted) return@submit
+                var archivedSource:StatisticsSource?=null
                 if(req.driveExport) {
                     // Only the outgoing workbook is exported. Validate the incoming
                     // plan above, then retain the outgoing original before switching.
                     val oldId=requireNotNull(previousId)
+                    switchStep(R.string.progress_xlsx_download)
                     diagnostics.event("plan_switch_outgoing_export_start")
                     val oldBytes=req.manualExport ?: DriveWorkbookExport.download(oldId,value)
                     diagnostics.event("plan_switch_outgoing_export_ready")
                     val oldTabs=reader.tabs(oldId)
+                    var validatedSheets:List<WorkbookSheet>?=null
                     if(req.manualExport!=null) {
                         val prior=previousSnapshot?.takeIf { it.sheet==oldId } ?: throw ManualExportMismatch()
                         val freshOld=reader.grid(oldId,prior.tab,compact=true)
-                        val book=XlsxWorkbook.read(oldBytes).filterNot { it.hidden }
+                        val decoded=XlsxWorkbook.read(oldBytes) { n,total->switchStep(R.string.progress_xlsx_read,n,total) }
+                        validatedSheets=decoded
+                        val book=decoded.filterNot { it.hidden }
                         val oldBlockNames=catalog(oldTabs).map { it.name }.toSet()
                         val match=book.singleOrNull { it.name==prior.tab.name }
                         if(!book.map { it.name }.toSet().containsAll(oldBlockNames) || match==null ||
@@ -1537,11 +1544,19 @@ class MainActivity : ComponentActivity() {
                         diagnostics.event("plan_switch_manual_verified")
                     }
                     if(Thread.currentThread().isInterrupted) return@submit
-                    if(previousSnapshot!=null && previousSnapshot.sheet==oldId) {
-                        statisticsArchive.retainCloud(statisticsArchive.connectedSnapshot(previousSnapshot,archive,previousTitle),oldBytes,oldTabs)
+                    switchStep(R.string.progress_xlsx_read)
+                    archivedSource=if(previousSnapshot!=null && previousSnapshot.sheet==oldId) {
+                        statisticsArchive.retainCloud(statisticsArchive.connectedSnapshot(previousSnapshot,archive,previousTitle),oldBytes,oldTabs,
+                            reviewed=reviewed,readProgress={n,total->switchStep(R.string.progress_xlsx_read,n,total)},
+                            projectionProgress={n,total->switchStep(R.string.progress_projection,n,total)},
+                            saving={switchStep(R.string.progress_archive_save)},validatedSheets=validatedSheets)
                     } else {
-                        statisticsArchive.upgradeCloud(oldId,reader.workbookTitle ?: previousTitle,oldBytes,oldTabs)
+                        statisticsArchive.upgradeCloud(oldId,reader.workbookTitle ?: previousTitle,oldBytes,oldTabs,
+                            readProgress={n,total->switchStep(R.string.progress_xlsx_read,n,total)},
+                            projectionProgress={n,total->switchStep(R.string.progress_projection,n,total)},
+                            saving={switchStep(R.string.progress_archive_save)})
                     }
+                    switchStep(R.string.progress_plan_activate)
                     diagnostics.event("plan_library_archived")
                     diagnostics.event(if(req.manualExport==null) "drive_xlsx_saved" else "manual_xlsx_saved")
                 } else if(previousId!=null) {
@@ -1568,7 +1583,7 @@ class MainActivity : ComponentActivity() {
                     sheetId=req.id;link=req.url;tabs=result;chosen=target;historicalNames=names;imported=grid;projection=parsed;selectedFetchedAt=fetchedAt
                     connectedTitle=newTitle ?: if(same) connectedTitle else ""
                     if(!same) {
-                        statisticsLoaded=false
+                        archivedSource?.let(::publishArchive)
                         if(settings && settingsSection==SettingsSection.ARCHIVES || screen==3) loadStatisticsSources()
                     }
                     if(!same || !autoEnabled) {
@@ -1582,7 +1597,7 @@ class MainActivity : ComponentActivity() {
                     }
                     getPreferences(MODE_PRIVATE).edit().putString("sheet_link",link).putString("connected_title",connectedTitle).putString(preferenceKey(req.id,"manual_block"),manualBlockId?.toString()).apply()
                     if(req.target!=null) { blockPicker=false }
-                    busy=false;offline=false;request=null;status=null;deferredRefresh=false
+                    busy=false;offline=false;request=null;status=null;deferredRefresh=false;switchProgress=null
                     if(req.target!=null) acknowledgeBlocks()
                     diagnostics.event("refresh_completed")
                     archiveAfterRefresh(req.id,result,value)
@@ -1913,7 +1928,9 @@ class MainActivity : ComponentActivity() {
                         RunningWorkoutBar(s,progress) { reopen(s) }
                     }
                     val pullEnabled=screen in 0..1 && !nested && link.isNotBlank()
-                    if(backgroundRead || pendingWrite!=null || (busy && (imported==null || (request?.interactive==true && !pullEnabled)))) {
+                    val operation=longOperation()
+                    if(operation!=null) OperationProgressBar(operation)
+                    else if(backgroundRead || pendingWrite!=null || (busy && (imported==null || (request?.interactive==true && !pullEnabled)))) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                     PlanRefreshContainer(enabled=pullEnabled,refreshing=busy && request?.interactive==true,
@@ -1977,7 +1994,7 @@ class MainActivity : ComponentActivity() {
                                             Text(connectedTitle.ifBlank { stringResource(R.string.plan_library_current) }+" ▾")
                                         }
                                         if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
-                                        if(archiveState.sheet==sheetId) ArchiveSummary(archiveState,chosen?.id,reviewRecheck,::recheckReview,::reviewLinkOpened,!autoWriting && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen)
+                                        if(archiveState.sheet==sheetId) ArchiveSummary(archiveState,chosen?.id,reviewRecheck,::recheckReview,::reviewLinkOpened,!autoWriting && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen,operationProgress=archiveProgress)
                                         Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.titleMedium)
                                     }
                                 }
@@ -2037,8 +2054,8 @@ class MainActivity : ComponentActivity() {
                 confirmButton={TextButton(enabled=backupAllowed,onClick={refresh(recovery.url,true)}) { Text(stringResource(R.string.plan_switch_retry)) }},
                 dismissButton={TextButton(onClick={switchRecovery=null}) { Text(stringResource(android.R.string.cancel)) }})
         }
-        if(backupBusy) AlertDialog(onDismissRequest={},title={Text(stringResource(R.string.backup_working))},
-            text={LinearProgressIndicator(Modifier.fillMaxWidth())},confirmButton={})
+        if(backupBusy && !backupExporting) AlertDialog(onDismissRequest={},title={Text(stringResource(R.string.backup_working))},
+            text={backupProgress?.let { OperationProgressBar(it) } ?: LinearProgressIndicator(Modifier.fillMaxWidth())},confirmButton={})
         if(restoreConfirm) AlertDialog(onDismissRequest={restoreConfirm=false},title={Text(stringResource(R.string.backup_import))},
             text={Text(stringResource(R.string.backup_restore_confirm))},
             confirmButton={TextButton(enabled=backupAllowed,onClick={restoreConfirm=false;importBackup.launch(arrayOf("application/zip","application/json","text/plain","application/octet-stream"))}){Text(stringResource(R.string.backup_import))}},
@@ -2076,6 +2093,7 @@ class MainActivity : ComponentActivity() {
                 SettingsSection.BACKUP -> R.string.backup_title
                 SettingsSection.DEVELOPER -> R.string.developer_settings
             }),onUp=onUp) { IconButton(onClick={settingsHelp=true}) { Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title)) } }
+            longOperation()?.let { OperationProgressBar(it) }
             if(settingsSection==SettingsSection.ROOT) LazyColumn(Modifier.fillMaxSize(),
                 contentPadding=PaddingValues(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 item { SettingsDestination(stringResource(R.string.nav_training),stringResource(R.string.settings_training_summary),R.drawable.ic_nav_training) { settingsSection=SettingsSection.TRAINING } }
@@ -2086,21 +2104,17 @@ class MainActivity : ComponentActivity() {
                 item { SettingsDestination(stringResource(R.string.developer_settings),stringResource(R.string.settings_developer_summary),R.drawable.ic_settings) { settingsSection=SettingsSection.DEVELOPER } }
             } else if(settingsSection==SettingsSection.ARCHIVES) {
                 val canImport=backupAllowed
-                ArchiveSettingsScreen(statisticsSources.filter { it.id!=sheetId && it.id!=SpreadsheetLink.parse(link) },sheetId,statisticsLoading,statisticsImporting,statisticsProgress,detachedReviewLoading,canImport,
+                ArchiveSettingsScreen(statisticsSources.filter { it.id!=sheetId && it.id!=SpreadsheetLink.parse(link) },sheetId,statisticsLoading,statisticsImporting,detachedReviewLoading,canImport,
                     ::openDetachedReview,Modifier.fillMaxSize(),
                     currentTitle=connectedTitle,currentBlock=chosen?.name,link=link,hidden=hiddenPlans,onVisible=::setPlanVisible,
                     onConnect={url->refresh(url,true)},onCurrentReview={activeReview=true},
                     onImportXlsx={importXlsx.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/octet-stream"))},
-                    onExport={source,original->
-                        if(!source.localWorkbook && !WorkbookStore.isNative(source.id)) downloadGoogleOriginal(source.id,source.title,true)
-                        else launchWorkbookExport(source.id,source.title,original)
-                    },
-                    onExportCurrent={sheetId?.let { downloadGoogleOriginal(it,connectedTitle.ifBlank { getString(R.string.plan_library_current) },true) }},
+                     onExportCurrent={sheetId?.let { downloadGoogleOriginal(it,connectedTitle.ifBlank { getString(R.string.plan_library_current) },true) }},
                     onDownloadOriginal={source->downloadGoogleOriginal(source.id,source.title)})
-                if(activeReview && sheetId!=null) ImportReviewDialog(archiveState,reviewRecheck,::recheckReview,::reviewLinkOpened,false,onClose={activeReview=false})
+                if(activeReview && sheetId!=null) ImportReviewDialog(archiveState,reviewRecheck,::recheckReview,::reviewLinkOpened,false,operationProgress=archiveProgress,onClose={activeReview=false})
                 detachedReview?.let { state->
                     ImportReviewDialog(state,detachedRecheck,::recheckDetached,{},false,historicalOnly=true,
-                        onLocalEdit=::editDetachedCell,onClose=::closeDetachedReview)
+                        onLocalEdit=::editDetachedCell,operationProgress=statisticsOperation,onClose=::closeDetachedReview)
                 }
                 localCellEdit?.let { edit->
                     var text by remember(edit) { mutableStateOf(edit.before) }

@@ -14,10 +14,10 @@ import androidx.compose.ui.unit.dp
 import com.grizzlylog.core.*
 
 @Composable
-fun ArchiveSummary(state:ArchiveState,selected:Int?,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,allowTour:Boolean) {
+fun ArchiveSummary(state:ArchiveState,selected:Int?,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,allowTour:Boolean,operationProgress:OperationProgress?=null) {
     if(state.total==0) return
     var reviewOpen by rememberSaveable(state.sheet) { mutableStateOf(false) }
-    if(reviewOpen) ImportReviewDialog(state,recheck,onRecheck,onExternal,allowTour) { reviewOpen=false }
+    if(reviewOpen) ImportReviewDialog(state,recheck,onRecheck,onExternal,allowTour,operationProgress=operationProgress) { reviewOpen=false }
     val count=state.blocks.size.coerceAtMost(state.total)
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
