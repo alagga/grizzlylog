@@ -2,8 +2,16 @@ package com.grizzlylog.app
 
 import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
-import android.content.pm.ActivityInfo
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -283,17 +291,6 @@ private fun LiftPreview(title:String,subtitle:String,points:List<StatsPoint>,bes
     }
 }
 
-private fun Context.chartActivity():Activity? {
-    var current=this
-    while(current is ContextWrapper) {
-        if(current is Activity) return current
-        val next=current.baseContext
-        if(next===current) break
-        current=next
-    }
-    return current as? Activity
-}
-
 @Composable
 private fun AxisPicker(mode:StatsAxisMode,onChange:(StatsAxisMode)->Unit,modifier:Modifier=Modifier) {
     var open by remember { mutableStateOf(false) }
@@ -342,13 +339,19 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
     var help by rememberSaveable { mutableStateOf(false) }
     var axisName by rememberSaveable { mutableStateOf(StatsAxisMode.BLOCKS.name) }
     val axisMode=StatsAxisMode.valueOf(axisName)
-    var fullscreen by rememberSaveable { mutableStateOf(false) }
-    val activity=LocalContext.current.chartActivity()
-    // MainActivity handles orientation/size changes in-place, preserving live workout
-    // and chart state. Always restore the normal portrait policy when leaving.
-    DisposableEffect(activity,fullscreen) {
-        if(fullscreen) activity?.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        onDispose { if(fullscreen) activity?.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+    val context=LocalContext.current
+    val scheme=MaterialTheme.colorScheme
+    var launchId by rememberSaveable { mutableStateOf<String?>(null) }
+    var restoredSelection by remember { mutableStateOf<Int?>(null) }
+    val launcher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result->
+        launchId?.let(FullscreenChartTransfer::clear)
+        launchId=null
+        result.data?.takeIf { result.resultCode==Activity.RESULT_OK }?.let { data->
+            axisName=data.getStringExtra("axis")?.takeIf { it in StatsAxisMode.entries.map { mode->mode.name } } ?: axisName
+            blockCount=data.getIntExtra("blocks",blockCount)
+            year=data.getIntExtra("year",year)
+            restoredSelection=data.getIntExtra("selected",-1)
+        }
     }
     var points by remember(exercise,metric,weekly,sessionPoints) { mutableStateOf<List<StatsPoint>?>(if(exercise==null) sessionPoints else null) }
     LaunchedEffect(exercise,metric,weekly) {
@@ -368,6 +371,12 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
     val timeQuality=if(axisMode==StatsAxisMode.TIME && (estimated>0 || undated>0))
         stringResource(R.string.stats_time_quality,estimated,undated) else null
     var selected by remember(shown) { mutableIntStateOf(shown?.indexOfLast { it.value!=null }?.takeIf { it>=0 } ?: (shown?.lastIndex ?: -1)) }
+    LaunchedEffect(shown,restoredSelection) {
+        restoredSelection?.let { index->
+            selected=if(shown.isNullOrEmpty()) -1 else index.coerceIn(0,shown.lastIndex)
+            restoredSelection=null
+        }
+    }
     val point=shown?.getOrNull(selected)
     val unit=metricUnit(if(exercise==null) null else metric)
     val rpe=exercise==null || metric==StatsMetric.RPE
@@ -376,42 +385,19 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
     val dateLabel=point?.date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
     val selectedDate=if(point?.estimatedDate==true && dateLabel!=null) stringResource(R.string.stats_estimated_date,dateLabel) else dateLabel
     val sourceLabel=point?.let { if(axisMode==StatsAxisMode.TIME && selectedDate!=null) selectedDate+" · "+it.label else it.label }
-    fun close() { if(fullscreen) fullscreen=false else onClose() }
-    Dialog(onDismissRequest=::close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    val fullscreenTitle=if(exercise==null) title else "$title · "+stringResource(metricLabel(metric))
+    fun openFullscreen() {
+        val all=points ?: return
+        if(launchId!=null || shown.orEmpty().none { it.value!=null }) return
+        val id=FullscreenChartTransfer.put(FullscreenChartPayload(fullscreenTitle,all,unit,rpe,zeroBaseline,axisMode,effectiveBlocks,effectiveYear,selected,scheme))
+        launchId=id
+        runCatching { launcher.launch(Intent(context,FullscreenChartActivity::class.java).putExtra("chart",id)) }
+            .onFailure { FullscreenChartTransfer.clear(id);launchId=null;android.widget.Toast.makeText(context,R.string.stats_fullscreen_failed,android.widget.Toast.LENGTH_SHORT).show() }
+    }
+    Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
-            if(fullscreen) {
-                Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=8.dp)) {
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                        IconButton(onClick={fullscreen=false}) {
-                            Icon(painterResource(R.drawable.ic_chart_fullscreen_exit),stringResource(R.string.stats_fullscreen_exit))
-                        }
-                        Column(Modifier.weight(1f)) {
-                            val label=if(exercise==null) "Session RPE" else stringResource(metricLabel(metric))
-                            Text(if(exercise==null) title else "$title · $label",style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
-                            if(sourceLabel!=null) Text(sourceLabel,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        }
-                        Text(display(point?.value,unit),style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary,maxLines=1)
-                        IconButton(onClick={help=true}) { Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title)) }
-                    }
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
-                        val chartHeight=(maxHeight-26.dp).coerceAtLeast(44.dp)
-                        if(shown==null) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        else if(shown.none { it.value!=null }) Text(stringResource(if(axisMode==StatsAxisMode.TIME && shown.isEmpty()) R.string.stats_no_dates else R.string.stats_no_data))
-                        else ChartPlot(shown,rpe,zeroBaseline,chartHeight,selected,{selected=it},axisMode)
-                    }
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-                        TextButton(onClick={selected=(selected-1).coerceAtLeast(0)},enabled=selected>0) { Text(stringResource(R.string.stats_previous_point)) }
-                        AxisPicker(axisMode,{axisName=it.name})
-                        ChartRangePicker(axisMode,availableBlocks,availableYears,effectiveBlocks,effectiveYear,{blockCount=it},{year=it})
-                        TextButton(onClick={selected=(selected+1).coerceAtMost(shown.orEmpty().lastIndex)},enabled=selected<shown.orEmpty().lastIndex) { Text(stringResource(R.string.stats_next_point)) }
-                    }
-                    if(timeQuality!=null) Text(timeQuality,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.align(Alignment.CenterHorizontally))
-                }
-            } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 GrizzlyTopBar(title,onUp=onClose) {
-                    IconButton(onClick={fullscreen=true},enabled=activity!=null && points?.any { it.value!=null }==true) {
-                        Icon(painterResource(R.drawable.ic_chart_fullscreen),stringResource(R.string.stats_fullscreen))
-                    }
                     IconButton(onClick={help=true}) { Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title)) }
                 }
                 if(exercise!=null) GrizzlyChipStrip {
@@ -430,7 +416,12 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
                     else item {
                         Card(Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset)) {
                             Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                Text(display(point?.value,unit),style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                                    Text(display(point?.value,unit),style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary,modifier=Modifier.weight(1f))
+                                    IconButton(onClick=::openFullscreen,enabled=launchId==null && shown.any { it.value!=null }) {
+                                        Icon(painterResource(R.drawable.ic_chart_fullscreen),stringResource(R.string.stats_fullscreen))
+                                    }
+                                }
                                 if(point!=null) {
                                     Text(sourceLabel.orEmpty(),style=MaterialTheme.typography.bodyMedium)
                                     Text(stringResource(R.string.stats_coverage,point.known,point.recorded),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -527,4 +518,93 @@ private fun ChartPlot(points:List<StatsPoint>,rpe:Boolean,zeroBaseline:Boolean,h
             }
         }
     }
+}
+
+/** A single in-process immutable payload avoids large Intent/Binder transfers.
+ * No disk or network side effects. If the process was killed, close safely. */
+internal data class FullscreenChartPayload(val title:String,val points:List<StatsPoint>,val unit:String,
+    val rpe:Boolean,val zeroBaseline:Boolean,val axis:StatsAxisMode,val blocks:Int,val year:Int,val selected:Int,val scheme:ColorScheme)
+internal object FullscreenChartTransfer {
+    private var entry:Pair<String,FullscreenChartPayload>?=null
+    @Synchronized fun put(payload:FullscreenChartPayload):String=java.util.UUID.randomUUID().toString().also { entry=it to payload }
+    @Synchronized fun get(id:String?):FullscreenChartPayload?=entry?.takeIf { it.first==id }?.second
+    @Synchronized fun clear(id:String?) { if(entry?.first==id) entry=null }
+}
+
+/** Only this private Activity requests landscape. MainActivity stays portrait. */
+class FullscreenChartActivity:ComponentActivity() {
+    private val id:String? get()=intent.getStringExtra("chart")
+    override fun onCreate(savedInstanceState:Bundle?) {
+        super.onCreate(savedInstanceState)
+        val payload=FullscreenChartTransfer.get(id)
+        if(payload==null) { finish();return }
+        WindowCompat.setDecorFitsSystemWindows(window,false)
+        WindowCompat.getInsetsController(window,window.decorView).apply {
+            systemBarsBehavior=WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+        Diagnostics(this).event("stats_fullscreen_open")
+        setContent { MaterialTheme(colorScheme=payload.scheme) {
+            Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
+                FullscreenChartContent(payload,onResult={ axis,blocks,year,selected->
+                    setResult(Activity.RESULT_OK,Intent().putExtra("axis",axis.name).putExtra("blocks",blocks).putExtra("year",year).putExtra("selected",selected))
+                },onClose={ finish() })
+            }
+        } }
+    }
+    override fun onDestroy() {
+        if(isFinishing) { FullscreenChartTransfer.clear(id);Diagnostics(this).event("stats_fullscreen_close") }
+        super.onDestroy()
+    }
+}
+
+@Composable
+private fun FullscreenChartContent(p:FullscreenChartPayload,onResult:(StatsAxisMode,Int,Int,Int)->Unit,onClose:()->Unit) {
+    var axisName by rememberSaveable { mutableStateOf(p.axis.name) }
+    val axis=StatsAxisMode.valueOf(axisName)
+    var blocks by rememberSaveable { mutableIntStateOf(p.blocks) }
+    var year by rememberSaveable { mutableIntStateOf(p.year) }
+    var help by rememberSaveable { mutableStateOf(false) }
+    val dated=remember(p.points) { StatsXAxis.datedPoints(p.points) }
+    val availableBlocks=remember(p.points) { p.points.map { it.block }.distinct().size }
+    val years=remember(dated) { dated.mapNotNull { it.date?.year }.distinct().sortedDescending() }
+    val shown=remember(axis,blocks,year,p.points) {
+        if(axis==StatsAxisMode.TIME) StatsBlockTimeline.yearRange(dated,year) else StatsBlockTimeline.blockRange(p.points,blocks)
+    }
+    var selected by rememberSaveable(axisName,blocks,year) {
+        mutableIntStateOf(if(axis==p.axis && blocks==p.blocks && year==p.year && p.selected in shown.indices) p.selected
+            else shown.indexOfLast { it.value!=null })
+    }
+    val point=shown.getOrNull(selected)
+    val locale=LocalConfiguration.current.locales[0]
+    val date=point?.date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+    val source=point?.let { if(axis==StatsAxisMode.TIME && date!=null) (if(it.estimatedDate) stringResource(R.string.stats_estimated_date,date) else date)+" · "+it.label else it.label }
+    SideEffect { onResult(axis,blocks,year,selected) }
+    BackHandler { onClose() }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=8.dp)) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            IconButton(onClick=onClose) { Icon(painterResource(R.drawable.ic_chart_fullscreen_exit),stringResource(R.string.stats_fullscreen_exit)) }
+            Column(Modifier.weight(1f)) {
+                Text(p.title,style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
+                if(source!=null) Text(source,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
+            Text(display(point?.value,p.unit),style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary,maxLines=1)
+            IconButton(onClick={help=true}) { Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title)) }
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
+            if(shown.none { it.value!=null }) Text(stringResource(if(axis==StatsAxisMode.TIME && shown.isEmpty()) R.string.stats_no_dates else R.string.stats_no_data))
+            else ChartPlot(shown,p.rpe,p.zeroBaseline,(maxHeight-24.dp).coerceAtLeast(1.dp),selected,{selected=it},axis)
+        }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+            TextButton(onClick={selected=(selected-1).coerceAtLeast(0)},enabled=selected>0) { Text(stringResource(R.string.stats_previous_point)) }
+            AxisPicker(axis,{axisName=it.name})
+            ChartRangePicker(axis,availableBlocks,years,blocks,year,{blocks=it},{year=it})
+            TextButton(onClick={selected=(selected+1).coerceAtMost(shown.lastIndex)},enabled=selected<shown.lastIndex) { Text(stringResource(R.string.stats_next_point)) }
+        }
+        val estimated=shown.count { it.estimatedDate }
+        val undated=p.points.size-dated.size
+        if(axis==StatsAxisMode.TIME && (estimated>0 || undated>0))
+            Text(stringResource(R.string.stats_time_quality,estimated,undated),style=MaterialTheme.typography.labelSmall,modifier=Modifier.align(Alignment.CenterHorizontally))
+    }
+    if(help) GrizzlyHelpDialog(overview=R.string.help_statistics,onClose={help=false})
 }
