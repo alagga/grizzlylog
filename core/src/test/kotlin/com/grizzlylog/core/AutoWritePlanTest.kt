@@ -33,38 +33,54 @@ class AutoWritePlanTest {
         assertEquals("8,5~x0@10 – –",result.changes.single().after)
         assertEquals(b,ImportMeasurements.grouped(result.changes.single().after,"8-12",3)!!.first()!!.editableActual)
     }
-    @Test fun sharedWeightNeedsExactExplicitApproval() {
+    @Test fun fixedWeightUsesFreeRepsAndPreservesCoachValues() {
+        val (base,_)=fixture("45")
+        val g=base.copy(rows=base.rows.mapIndexed { i,r->if(i==3) r.toMutableList().apply { set(4,"");set(7,"8") } else r })
+        fun parse(grid:Grid):PlannedDay {
+            val d=GridDiscovery.discover(grid).days.single()
+            return PlanParser.day(grid,d,d.weeks.single())
+        }
+        val p=parse(g)
+        val sameWeight=a.copy(kg=BigDecimal("45"))
+        val all=mapOf("3:1" to sameWeight,"3:2" to a,"3:3" to sameWeight)
+        fun build(grid:Grid=g,plan:PlannedDay=p,actuals:Map<String,Actual> = all,owned:Map<Pair<Int,Int>,String> = emptyMap()) =
+            AutoWritePlan.build(plan,grid,actuals,emptySet(),emptySet(),emptyMap(),owned)
+        val result=build()
+        assertEquals(0,result.conflicts)
+        val cell=result.changes.single()
+        assertEquals(AthleteField.VARIABLE_REPS,cell.field)
+        assertEquals(4,cell.cell.column)
+        assertEquals("10@8 10x50@8 10@8",cell.after)
+        assertEquals("10@8 – –",build(actuals=mapOf("3:1" to sameWeight)).changes.single().after)
+        val after=g.copy(rows=g.rows.mapIndexed { i,r->if(i==3) r.toMutableList().apply { set(4,cell.after) } else r })
+        val read=parse(after)
+        assertEquals(p.fingerprint,read.fingerprint)
+        assertEquals(listOf(sameWeight,a,sameWeight),read.exercises.last().sets.map { it.actual })
+        assertEquals("45",after.cell(3,5))
+        assertEquals("8",after.cell(3,7))
+        assertTrue(build(after,read).changes.isEmpty())
+        val changed=all+("3:2" to sameWeight)
+        assertTrue(build(after,read,changed).changes.isEmpty())
+        assertEquals("10@8 10@8 10@8",build(after,read,changed,mapOf((3 to 4) to cell.after)).changes.single().after)
+        assertTrue(build(grid=g.copy(dateCells=setOf(3 to 4))).changes.isEmpty())
+        val full=g.copy(rows=g.rows.mapIndexed { i,r->if(i==3) r.toMutableList().apply { set(4,"10") } else r })
+        assertEquals(1,build(full,parse(full)).conflicts)
+        assertTrue(build(full,parse(full)).changes.isEmpty())
+    }
+    @Test fun fixedWeightAndRepsUseFreeSetRpeOnly() {
         val (g,p)=fixture("45")
-        assertEquals(0,p.exercises.last().sharedWeight!!.compareTo(BigDecimal("45")))
-        val all=mapOf("3:1" to a,"3:2" to a.copy(kg=BigDecimal("45")),"3:3" to a)
-        fun build(grid:Grid=g,plan:PlannedDay=p,actuals:Map<String,Actual> = all,approved:Set<SyncCell> = emptySet(),
-                  owned:Map<Pair<Int,Int>,String> = emptyMap()) =
-            AutoWritePlan.build(plan,grid,actuals,emptySet(),emptySet(),emptyMap(),owned,approved)
-        val blocked=build()
-        assertTrue(blocked.changes.isEmpty())
-        assertEquals(1,blocked.reasons["shared_weight"])
-        val proposed=blocked.sharedWeightConflicts.single()
-        assertTrue(proposed.sharedWeightReplacement)
-        assertEquals("45",proposed.cell.before)
-        assertEquals(proposed,build(approved=setOf(proposed)).changes.single())
-        assertTrue(build(actuals=all- "3:3",approved=setOf(proposed)).changes.isEmpty())
-        assertTrue(build(actuals=all+("3:1" to a.copy(kg=BigDecimal("51"))),approved=setOf(proposed)).changes.isEmpty())
-        val (g2,p2)=fixture("46")
-        assertTrue(build(g2,p2,approved=setOf(proposed)).changes.isEmpty())
-        val (g3,p3)=fixture("10x45@8 – –")
-        assertTrue(build(g3,p3,approved=setOf(proposed)).sharedWeightConflicts.isEmpty())
-        assertTrue(build(g3,p3,approved=setOf(proposed)).changes.isEmpty())
-        assertTrue(build(approved=setOf(proposed),owned=mapOf((3 to 5) to "44")).changes.isEmpty())
-        assertTrue(build(grid=g.copy(dateCells=setOf(3 to 5)),approved=setOf(proposed)).changes.isEmpty())
-        val s=CellSnapshot(CellIdentity("synthetic",1,3,5,p.fingerprint),"45.0","number",AthleteField.ACTUAL,
-            false,false,false,false,true)
-        assertTrue(AutoWritePlan.matchesSharedWeight(proposed,s))
-        assertTrue(AutoWritePlan.matchesSharedWeight(proposed,s.copy(rawType="string",rawValue="45")))
-        assertFalse(AutoWritePlan.matchesSharedWeight(proposed,s.copy(rawValue="45.001")))
-        assertFalse(AutoWritePlan.matchesSharedWeight(proposed,s.copy(formula=true)))
-        assertFalse(AutoWritePlan.matchesSharedWeight(proposed,s.copy(protected=true)))
-        assertFalse(AutoWritePlan.matchesSharedWeight(proposed,s.copy(rawType="formula")))
-        assertFalse(AutoWritePlan.matchesSharedWeight(proposed,s.copy(rawType="string",rawValue="45.0")))
+        val result=AutoWritePlan.build(p,g,mapOf("3:1" to a),emptySet(),emptySet(),emptyMap(),emptyMap())
+        val c=result.changes.single()
+        assertEquals(AthleteField.SET_RPE,c.field)
+        assertEquals(7,c.cell.column)
+        assertEquals("10x50@8 – –",c.after)
+        val after=g.copy(rows=g.rows.mapIndexed { i,r->if(i==3) r.toMutableList().apply { set(7,c.after) } else r })
+        val d=GridDiscovery.discover(after).days.single()
+        val p2=PlanParser.day(after,d,d.weeks.single())
+        assertEquals(p.fingerprint,p2.fingerprint)
+        assertEquals(a,p2.exercises.last().sets.first().actual)
+        assertEquals("45",after.cell(3,5))
+        assertEquals("10",after.cell(3,4))
     }
     @Test fun ownershipAndReopen() {
         val old="10x50@8 – –";val (g,p)=fixture(old)
@@ -79,7 +95,7 @@ class AutoWritePlanTest {
         val same=AutoWritePlan.build(p,g,mapOf("3:1" to a),emptySet(),emptySet(),emptyMap(),emptyMap())
         assertTrue(same.changes.isEmpty());assertEquals(0,same.conflicts)
     }
-    @Test fun individualScalarRequiresExactApprovalAndDoesNotCountAsCompleted() {
+    @Test fun individualScalarUsesFreeRpeAndDoesNotCountAsCompleted() {
         val (base,_)=fixture()
         val g=base.copy(rows=base.rows.mapIndexed { i,r->r.toMutableList().apply {
             if(i==3) { set(3,"2");set(4,"10");set(5,"45") }
@@ -88,12 +104,12 @@ class AutoWritePlanTest {
         val d=GridDiscovery.discover(g).days.single()
         val p=PlanParser.day(g,d,d.weeks.single())
         assertFalse(p.exercises.last().sets.first().completed)
-        fun build(approved:Set<SyncCell> = emptySet())=AutoWritePlan.build(p,g,mapOf("3:1" to a),emptySet(),emptySet(),emptyMap(),emptyMap(),approved)
-        val blocked=build()
-        assertEquals(1,blocked.conflicts)
-        val c=blocked.sharedWeightConflicts.single()
-        assertEquals("45",c.cell.before)
-        assertEquals("50@8",c.after)
-        assertEquals(c,build(setOf(c)).changes.single())
+        val result=AutoWritePlan.build(p,g,mapOf("3:1" to a),emptySet(),emptySet(),emptyMap(),emptyMap())
+        assertEquals(0,result.conflicts)
+        val c=result.changes.single()
+        assertEquals(AthleteField.SET_RPE,c.field)
+        assertEquals(7,c.cell.column)
+        assertEquals("",c.cell.before)
+        assertEquals("10x50@8",c.after)
     }
 }

@@ -9,7 +9,7 @@ data class SyncPlan(val cells:List<SyncCell>,val conflicts:Int=0,val reasons:Map
 /** Only confirmed local values, never prescriptions or defaults. Ownership receipts
  * authorize updates only to the exact previously verified literal actual cell. */
 object AutoWritePlan {
-    /** Explicitly approved scalar only: raw literal must equal the preview, never a formula or rounded number. */
+    /** Obsolete scalar approval path retained only for source compatibility; transport rejects it. */
     fun matchesSharedWeight(cell:SyncCell,snapshot:CellSnapshot):Boolean {
         if(!cell.sharedWeightReplacement || cell.field!=AthleteField.ACTUAL || snapshot.field!=AthleteField.ACTUAL ||
             snapshot.identity.row!=cell.cell.row || snapshot.identity.column!=cell.cell.column ||

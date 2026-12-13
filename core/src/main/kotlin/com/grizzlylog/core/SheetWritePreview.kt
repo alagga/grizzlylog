@@ -21,7 +21,7 @@ object SheetWritePreview {
                 val k=WorkoutChecklist.key(e,s)
                 val a=local[k]
                 val marker=k in checked && a==null
-                if((a==null && !marker) || s.completed || s.rawActual.isNotBlank() || !empty(s.row)) return@mapNotNull null
+                if((a==null && !marker) || s.resultOffset!=2 || s.completed || s.rawActual.isNotBlank() || !empty(s.row)) return@mapNotNull null
                 ActualWriteCandidate(plan.fingerprint,plan.day.headerRow,plan.week.startColumn,e.row,s.row,c,e.name,listOf(s.index),
                     if(marker) CompletionMarkers.CHECK else EntryCodec.encode(requireNotNull(a),s.target,if(s.ambiguousReps) Layout.GROUPED else Layout.INDIVIDUAL))
             } else {

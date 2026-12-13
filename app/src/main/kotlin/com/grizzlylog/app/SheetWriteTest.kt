@@ -209,18 +209,32 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
         }
         return try {
             val c=req.candidate
+            fun resultTarget(t:SyncCell):Boolean {
+                val n=t.cell
+                if(t.sharedWeightReplacement) return false
+                val offset=when(t.field) {
+                    AthleteField.ACTUAL -> 2
+                    AthleteField.VARIABLE_REPS -> 1
+                    AthleteField.SET_RPE -> 4
+                    AthleteField.NOTES -> return n.column==plan.week.startColumn+5
+                    else -> return false
+                }
+                return n.column==plan.week.startColumn+offset && n.merge==null &&
+                    plan.exercises.any { e->
+                        if(e.warmup) offset==2 && n.row==e.row
+                        else !e.countMismatch && e.sets.any { s->s.row==n.row && s.resultOffset==offset &&
+                            (offset==2 || s.coachWeight.isNotBlank()) }
+                    }
+            }
             if(plan.fingerprint!=c.fingerprint || plan.day.headerRow!=c.dayRow || plan.week.startColumn!=c.weekColumn ||
                 plan.week.legacy || targets.isEmpty() || targets.map { it.cell.row to it.cell.column }.distinct().size!=targets.size ||
-                targets.any { it.field !in setOf(AthleteField.ACTUAL,AthleteField.NOTES) ||
-                    it.cell.column!=plan.week.startColumn+(if(it.field==AthleteField.ACTUAL) 2 else 5) ||
-                    (it.field==AthleteField.ACTUAL && it.cell.merge!=null) }) return conflict("target_layout")
+                targets.any { !resultTarget(it) }) return conflict("target_layout")
             val windows=WriteGuard.windows(cached.grid,plan) ?: return conflict("guard_windows")
             if(targets.any { !WriteGuard.contains(windows,it.cell.row,it.cell.column) }) return conflict("outside_guard")
             val readback=WriteGuard.readbackWindows(targets.map { it.cell }) ?: return conflict("readback_windows")
             fun before(t:SyncCell,s:CellSnapshot)=if(t.field==AthleteField.NOTES) NoteWritePreview.matchesExpected(s,t.cell.before)
-                else if(t.sharedWeightReplacement) AutoWritePlan.matchesSharedWeight(t,s)
-                else if(t.cell.before.isEmpty()) SheetWritePreview.canFill(s,s)
-                else s.field==AthleteField.ACTUAL && s.rawType=="string" && s.rawValue==t.cell.before && preflight(s,s)==WriteDecision.ALLOW
+                else if(t.cell.before.isEmpty()) s.field==t.field && s.rawType=="blank" && s.rawValue==null && preflight(s,s)==WriteDecision.ALLOW
+                else s.field==t.field && s.rawType=="string" && s.rawValue==t.cell.before && preflight(s,s)==WriteDecision.ALLOW
             stage="baseline"
             val baseline=read(req,windows,targets,cached.grid) ?: return conflict("baseline_read")
             val badBaseline=targets.indices.filter { !before(targets[it],baseline[it].snapshot) }
