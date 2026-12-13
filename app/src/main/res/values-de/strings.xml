@@ -629,7 +629,7 @@
     <string name="help_plan_manage_title">Gespeicherte Pläne verwalten</string>
     <string name="help_plan_manage_body">• Häkchen: Plan in Statistik, Verlauf und Kalender ein- oder ausblenden.\n• Drei Punkte → Plan entfernen: lokale Kopie löschen. Erfasste Trainings und Feedback bleiben erhalten.\n• Importprüfung: gespeicherte Hinweise ansehen oder korrigieren.</string>
     <string name="help_plan_sync_title">Was wird synchronisiert?</string>
-    <string name="help_plan_sync_body">Nur der aktuelle Plan wird mit Google Sheets synchronisiert. Alte Pläne bleiben offline. Du kannst den aktuellen Plan exportieren. Die Vollsicherung enthält auch gespeicherte Pläne und lokale Korrekturen.</string>
+    <string name="help_plan_sync_body">Nur der aktuelle Plan wird mit Google Sheets synchronisiert. Alte Pläne bleiben offline. Über die drei Punkte am aktuellen Plan kannst du ihn bei Bedarf separat exportieren. Die Vollsicherung enthält auch gespeicherte Pläne und lokale Korrekturen.</string>
     <string name="help_review_colors_title">Hinweise verstehen</string>
     <string name="help_review_colors_body">Rot: Fehler. Gelb: Warnungen. Grau: weniger wichtige oder ignorierte Hinweise. Wähle einen Block, um die Liste zu filtern.</string>
     <string name="help_review_correct_title">Hinweis korrigieren</string>

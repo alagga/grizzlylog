@@ -629,7 +629,7 @@
     <string name="help_plan_manage_title">Use or remove saved plans</string>
     <string name="help_plan_manage_body">• Checkbox: include or exclude a plan in statistics, history and calendar.\n• Three dots → Remove plan: remove its local copy. Recorded workouts and feedback remain.\n• Import review: view or correct saved findings.</string>
     <string name="help_plan_sync_title">What syncs?</string>
-    <string name="help_plan_sync_body">Only the active plan syncs with Google Sheets. Older plans stay offline. You can export the active plan; the full backup also includes saved plans and local corrections.</string>
+    <string name="help_plan_sync_body">Only the active plan syncs with Google Sheets. Older plans stay offline. Use the active plan’s three-dot menu to export it separately if needed. The full backup also includes saved plans and local corrections.</string>
     <string name="help_review_colors_title">Understand findings</string>
     <string name="help_review_colors_body">Red: errors. Yellow: warnings. Grey: less important or ignored findings. Choose a block to filter the list.</string>
     <string name="help_review_correct_title">Correct a finding</string>

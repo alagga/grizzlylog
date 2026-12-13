@@ -957,6 +957,11 @@ class MainActivity : ComponentActivity() {
         detachedReviewGeneration++;detachedRecheck=null
         detachedReview=statisticsArchive.review(source)
         diagnostics.event("archive_review_cached",source.blocks.size)
+        val findings=source.blocks.flatMap { it.projection.review }
+        diagnostics.event("archive_review_findings",findings.size)
+        diagnostics.event("archive_review_errors",findings.count { it.kind.severity==ReviewSeverity.ERROR })
+        diagnostics.event("archive_review_main_lift_findings",findings.count { it.priority(false)==ReviewPriority.MAIN_LIFTS })
+        diagnostics.event("archive_review_warnings",findings.count { it.kind.severity==ReviewSeverity.WARNING })
     }
     private fun closeDetachedReview() {
         detachedReviewGeneration++;detachedReviewLoading=false;detachedReview=null;detachedRecheck=null;localCellEdit=null

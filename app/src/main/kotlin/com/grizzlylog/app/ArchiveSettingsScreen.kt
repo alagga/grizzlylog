@@ -35,11 +35,21 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                             Text(stringResource(if(currentSheet!=null) R.string.plan_library_connected else R.string.plan_library_disconnected),style=MaterialTheme.typography.bodySmall)
                             if(currentBlock!=null) Text(currentBlock,style=MaterialTheme.typography.labelMedium)
                         }
-                        if(currentSheet!=null) Checkbox(checked=true,onCheckedChange=null,enabled=false)
+                        if(currentSheet!=null) {
+                            var currentMenu by remember { mutableStateOf(false) }
+                            Box {
+                                IconButton(onClick={currentMenu=true},enabled=enabled) {
+                                    Icon(painterResource(R.drawable.ic_more),stringResource(R.string.more_options))
+                                }
+                                DropdownMenu(expanded=currentMenu,onDismissRequest={currentMenu=false}) {
+                                    DropdownMenuItem(text={Text(stringResource(R.string.xlsx_current_snapshot))},
+                                        onClick={currentMenu=false;onExportCurrent()})
+                                }
+                            }
+                        }
                     }
                     if(currentSheet!=null) {
                         OutlinedButton(onClick=onCurrentReview,enabled=!loading&&!importing&&!reviewLoading,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.review_title)) }
-                        TextButton(onClick=onExportCurrent,enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.xlsx_current_snapshot)) }
                     }
                     Button(onClick={connectLink=link;connectOpen=true},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
                         Text(stringResource(if(currentSheet==null) R.string.connect else R.string.plan_library_switch))
