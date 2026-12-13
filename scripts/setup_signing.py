@@ -25,9 +25,9 @@ def main():
         verify_cert(key, obj)
     print("Public SHA-1:", ":".join(PIN["sha1"][i:i+2].upper() for i in range(0,40,2)))
     subprocess.run([gh, "auth", "status", "--hostname", "github.com"], check=True)
-    if input("Upload the verified original bundle to alagga/grizzylog? Type YES: ") != "YES":
+    if input("Upload the verified original bundle to alagga/grizzlylog? Type YES: ") != "YES":
         return
-    subprocess.run([gh, "secret", "set", "GRIZZLYLOG_SIGNING_BUNDLE", "--repo", "alagga/grizzylog"],
+    subprocess.run([gh, "secret", "set", "GRIZZLYLOG_SIGNING_BUNDLE", "--repo", "alagga/grizzlylog"],
                    input=raw.encode("utf-8"), check=True)
     print("Original signing bundle uploaded. Preserve the private backup securely.")
 
