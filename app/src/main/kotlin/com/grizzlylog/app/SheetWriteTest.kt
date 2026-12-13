@@ -211,7 +211,6 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
             val c=req.candidate
             fun resultTarget(t:SyncCell):Boolean {
                 val n=t.cell
-                if(t.sharedWeightReplacement) return false
                 val offset=when(t.field) {
                     AthleteField.ACTUAL -> 2
                     AthleteField.VARIABLE_REPS -> 1

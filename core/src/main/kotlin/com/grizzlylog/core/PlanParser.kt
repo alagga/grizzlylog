@@ -173,7 +173,7 @@ object PlanParser {
                 val coach=coachWeight(raw,weightDate)
                 val routed=route(coach,reps,g.cell(row,c+4),count,date,g.ambiguousDate(row,c+4))
                 val measured=if(weightDate) null else if(coach.isNotBlank()) routed.measured
-                    ?: ImportMeasurements.grouped(raw,reps,count).takeIf { reps.contains('@') && !date }
+                    ?: ImportMeasurements.grouped(raw,reps,count).takeIf { routed.offset!=0 && reps.contains('@') && !date }
                     else ImportMeasurements.grouped(raw,reps,count)
                 val strict=measured!=null && measured.all { it?.isEditableStrict==true || it?.completionMarker==true }
                 // Recorded Wdh slots are observations, not part of the immutable prescription identity.
