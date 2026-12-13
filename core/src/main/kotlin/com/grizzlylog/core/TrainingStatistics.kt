@@ -1,11 +1,12 @@
 package com.grizzlylog.core
 
 import java.math.BigDecimal
+import java.time.LocalDate
 
 enum class StatsCategory { MAIN, VARIANT, ACCESSORY }
 enum class StatsMetric { LOAD, VOLUME, RPE, E1RM }
 data class StatsMoment(val id:String,val block:String,val week:String,val day:String,
-    val weekNumber:Int?,val dayNumber:Int?,val weekColumn:Int?=null) {
+    val weekNumber:Int?,val dayNumber:Int?,val weekColumn:Int?=null,val date:LocalDate?=null) {
     val blockNumber:Int?=PlanSelection.number(block)
     val label:String get()=block+" · "+week+" · "+day
     val weekLabel:String get()=block+" · "+week
@@ -25,7 +26,8 @@ data class StatsDataset(val sets:List<StatsSet> = emptyList(),val sessions:List<
     fun onlyBlocks(keep:Set<String>)=copy(sets=sets.filter { it.moment.block in keep },
         sessions=sessions.filter { it.moment.block in keep },blocks=blocks.intersect(keep))
 }
-data class StatsPoint(val label:String,val value:Double?,val known:Int,val recorded:Int,val breakBefore:Boolean=false,val axisLabel:String?=null)
+data class StatsPoint(val label:String,val value:Double?,val known:Int,val recorded:Int,val breakBefore:Boolean=false,val axisLabel:String?=null,
+    val block:String?=null,val weekNumber:Int?=null,val date:LocalDate?=null)
 data class ExerciseStats(val key:String,val name:String,val family:LiftFamily?,val category:StatsCategory,
     val sets:List<StatsSet>)
 object TrainingStatistics {
@@ -94,13 +96,19 @@ object TrainingStatistics {
                 StatsMetric.VOLUME -> values.sum()
                 StatsMetric.RPE -> values.average()
             }
-            StatsPoint(if(weekly) moment.weekLabel else moment.label,value,values.size,group.size,discontinuity(previous,moment),moment.axisLabel(weekly)).also { previous=moment }
+            // A weekly aggregate gets a real representative date only when
+            // all contributing sessions are dated; never place undated work in a calendar month.
+            val dates=group.map { it.moment.date }
+            val date=if(dates.all { it!=null }) dates.filterNotNull().minOrNull() else null
+            StatsPoint(if(weekly) moment.weekLabel else moment.label,value,values.size,group.size,discontinuity(previous,moment),moment.axisLabel(weekly),
+                moment.block,moment.weekNumber,date).also { previous=moment }
         }
     }
     fun sessionPoints(sessions:List<StatsSession>):List<StatsPoint> {
         var previous:StatsMoment?=null
         return sessions.distinctBy { it.moment.id }.sortedWith { a,b->order.compare(a.moment,b.moment) }.map {
-            StatsPoint(it.moment.label,it.rpe,1,1,discontinuity(previous,it.moment),it.moment.axisLabel(false)).also { _->previous=it.moment }
+            StatsPoint(it.moment.label,it.rpe,1,1,discontinuity(previous,it.moment),it.moment.axisLabel(false),
+                it.moment.block,it.moment.weekNumber,it.moment.date).also { _->previous=it.moment }
         }
     }
     /** Current source wins for overlapping block numbers. Other overlapping or

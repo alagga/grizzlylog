@@ -1,5 +1,9 @@
 package com.grizzlylog.app
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -12,6 +16,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -26,6 +32,8 @@ import com.grizzlylog.core.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 private fun formatted(n:Double?,digits:Int=2):String=n?.let { NumberFormat.getNumberInstance().apply { maximumFractionDigits=digits }.format(it) } ?: "—"
 private val mainKeys=listOf("squat","bench press","deadlift")
@@ -233,6 +241,33 @@ private fun LiftPreview(title:String,subtitle:String,points:List<StatsPoint>,bes
     }
 }
 
+private fun Context.chartActivity():Activity? {
+    var current=this
+    while(current is ContextWrapper) {
+        if(current is Activity) return current
+        val next=current.baseContext
+        if(next===current) break
+        current=next
+    }
+    return current as? Activity
+}
+
+@Composable
+private fun AxisPicker(mode:StatsAxisMode,onChange:(StatsAxisMode)->Unit,modifier:Modifier=Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier,contentAlignment=Alignment.Center) {
+        TextButton(onClick={open=true}) {
+            Text(stringResource(if(mode==StatsAxisMode.BLOCKS) R.string.stats_axis_blocks else R.string.stats_axis_time)+" ▾")
+        }
+        DropdownMenu(expanded=open,onDismissRequest={open=false}) {
+            for(option in StatsAxisMode.entries) DropdownMenuItem(
+                text={Text(stringResource(if(option==StatsAxisMode.BLOCKS) R.string.stats_axis_blocks else R.string.stats_axis_time))},
+                leadingIcon=if(mode==option) ({ Icon(painterResource(R.drawable.ic_done),null) }) else null,
+                onClick={open=false;onChange(option)})
+        }
+    }
+}
+
 @Composable
 private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<StatsPoint>,onClose:()->Unit) {
     var metricName by rememberSaveable { mutableStateOf(if(exercise?.category==StatsCategory.ACCESSORY) StatsMetric.LOAD.name else StatsMetric.E1RM.name) }
@@ -240,19 +275,70 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
     var weekly by rememberSaveable { mutableStateOf(false) }
     var range by rememberSaveable { mutableIntStateOf(30) }
     var help by rememberSaveable { mutableStateOf(false) }
+    var axisName by rememberSaveable { mutableStateOf(StatsAxisMode.BLOCKS.name) }
+    val axisMode=StatsAxisMode.valueOf(axisName)
+    var fullscreen by rememberSaveable { mutableStateOf(false) }
+    val activity=LocalContext.current.chartActivity()
+    // MainActivity handles orientation/size changes in-place, preserving live workout
+    // and chart state. Always restore the normal portrait policy when leaving.
+    DisposableEffect(activity,fullscreen) {
+        if(fullscreen) activity?.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        onDispose { if(fullscreen) activity?.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+    }
     var points by remember(exercise,metric,weekly,sessionPoints) { mutableStateOf<List<StatsPoint>?>(if(exercise==null) sessionPoints else null) }
     LaunchedEffect(exercise,metric,weekly) {
         if(exercise!=null) points=withContext(Dispatchers.Default) { TrainingStatistics.points(exercise.sets,metric,weekly) }
     }
-    val shown=remember(points,range) { points?.let { if(range==0) it else it.takeLast(range) } }
+    val dated=remember(points) { points?.let(StatsXAxis::datedPoints) }
+    val undated=points.orEmpty().size-dated.orEmpty().size
+    val shown=remember(points,dated,range,axisMode) {
+        val source=if(axisMode==StatsAxisMode.TIME) dated else points
+        source?.let { if(range==0) it else it.takeLast(range) }
+    }
     var selected by remember(shown) { mutableIntStateOf(shown?.indexOfLast { it.value!=null }?.takeIf { it>=0 } ?: (shown?.lastIndex ?: -1)) }
     val point=shown?.getOrNull(selected)
     val unit=metricUnit(if(exercise==null) null else metric)
     val rpe=exercise==null || metric==StatsMetric.RPE
-    Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    val zeroBaseline=exercise!=null && metric==StatsMetric.VOLUME
+    val locale=LocalConfiguration.current.locales[0]
+    val dateLabel=point?.date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+    val sourceLabel=point?.let { if(axisMode==StatsAxisMode.TIME && dateLabel!=null) dateLabel+" · "+it.label else it.label }
+    fun close() { if(fullscreen) fullscreen=false else onClose() }
+    Dialog(onDismissRequest=::close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            if(fullscreen) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=8.dp)) {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        IconButton(onClick={fullscreen=false}) {
+                            Icon(painterResource(R.drawable.ic_chart_fullscreen_exit),stringResource(R.string.stats_fullscreen_exit))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            val label=if(exercise==null) "Session RPE" else stringResource(metricLabel(metric))
+                            Text(if(exercise==null) title else "$title · $label",style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            if(sourceLabel!=null) Text(sourceLabel,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        }
+                        Text(display(point?.value,unit),style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary,maxLines=1)
+                        IconButton(onClick={help=true}) { Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title)) }
+                    }
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
+                        val chartHeight=(maxHeight-26.dp).coerceAtLeast(44.dp)
+                        if(shown==null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else if(shown.none { it.value!=null }) Text(stringResource(if(axisMode==StatsAxisMode.TIME && shown.isEmpty()) R.string.stats_no_dates else R.string.stats_no_data))
+                        else ChartPlot(shown,rpe,zeroBaseline,chartHeight,selected,{selected=it},axisMode)
+                    }
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                        TextButton(onClick={selected=(selected-1).coerceAtLeast(0)},enabled=selected>0) { Text(stringResource(R.string.stats_previous_point)) }
+                        if(shown.orEmpty().isNotEmpty()) Text("${selected+1} / ${shown.orEmpty().size}",style=MaterialTheme.typography.labelSmall)
+                        AxisPicker(axisMode,{axisName=it.name})
+                        if(axisMode==StatsAxisMode.TIME && undated>0) Text(stringResource(R.string.stats_undated_short,undated),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick={selected=(selected+1).coerceAtMost(shown.orEmpty().lastIndex)},enabled=selected<shown.orEmpty().lastIndex) { Text(stringResource(R.string.stats_next_point)) }
+                    }
+                }
+            } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 GrizzlyTopBar(title,onUp=onClose) {
+                    IconButton(onClick={fullscreen=true},enabled=activity!=null && points?.any { it.value!=null }==true) {
+                        Icon(painterResource(R.drawable.ic_chart_fullscreen),stringResource(R.string.stats_fullscreen))
+                    }
                     IconButton(onClick={help=true}) { Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title)) }
                 }
                 if(exercise!=null) GrizzlyChipStrip {
@@ -280,16 +366,17 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
                             Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                                 Text(display(point?.value,unit),style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
                                 if(point!=null) {
-                                    Text(point.label,style=MaterialTheme.typography.bodyMedium)
+                                    Text(sourceLabel.orEmpty(),style=MaterialTheme.typography.bodyMedium)
                                     Text(stringResource(R.string.stats_coverage,point.known,point.recorded),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                if(shown.none { it.value!=null }) Text(stringResource(R.string.stats_no_data))
+                                if(shown.none { it.value!=null }) Text(stringResource(if(axisMode==StatsAxisMode.TIME && shown.isEmpty()) R.string.stats_no_dates else R.string.stats_no_data))
                                 else {
                                     Text(unit,style=MaterialTheme.typography.labelMedium)
-                                    ChartPlot(shown,rpe,exercise!=null && metric==StatsMetric.VOLUME,300.dp,selected,{selected=it})
-                                    Text(stringResource(if(exercise!=null && weekly) R.string.stats_axis_week else R.string.stats_axis_session),
-                                        style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    ChartPlot(shown,rpe,zeroBaseline,300.dp,selected,{selected=it},axisMode)
                                 }
+                                AxisPicker(axisMode,{axisName=it.name},Modifier.fillMaxWidth())
+                                if(axisMode==StatsAxisMode.TIME && undated>0)
+                                    Text(stringResource(R.string.stats_undated,undated),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                 if(shown.isNotEmpty()) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                                     TextButton(onClick={selected=(selected-1).coerceAtLeast(0)},enabled=selected>0) { Text(stringResource(R.string.stats_previous_point)) }
                                     Text("${selected+1} / ${shown.size}",style=MaterialTheme.typography.labelMedium)
@@ -313,35 +400,40 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
 
 /** Shared plot geometry. Unknown measurements are gaps, not zeros. */
 @Composable
-private fun ChartPlot(points:List<StatsPoint>,rpe:Boolean,zeroBaseline:Boolean,height:Dp,selected:Int=-1,onSelect:((Int)->Unit)?=null) {
+private fun ChartPlot(points:List<StatsPoint>,rpe:Boolean,zeroBaseline:Boolean,height:Dp,selected:Int=-1,onSelect:((Int)->Unit)?=null,mode:StatsAxisMode=StatsAxisMode.BLOCKS) {
     val values=remember(points) { points.mapNotNull { it.value } }
     if(values.isEmpty()) return
     val axis=remember(values,zeroBaseline,rpe) { StatsChartAxis.build(values,zeroBaseline,rpe) }
+    val locale=LocalConfiguration.current.locales[0]
+    val xAxis=remember(points,mode,locale) { if(mode==StatsAxisMode.TIME) StatsXAxis.calendar(points,locale) else StatsXAxis.blocks(points) }
+    if(xAxis.positions.size!=points.size) return
     val lineColor=MaterialTheme.colorScheme.primary
     val gridColor=MaterialTheme.colorScheme.outlineVariant
     val tickColor=MaterialTheme.colorScheme.onSurfaceVariant
-    val xIndices=remember(points.size) { StatsChartAxis.xIndices(points.size) }
     val a11y=stringResource(R.string.stats_chart_accessibility,points.size)
     val pad=7.dp
-    Column {
+    Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top) {
             Column(Modifier.width(58.dp).height(height),verticalArrangement=Arrangement.SpaceBetween,horizontalAlignment=Alignment.End) {
                 for(tick in axis.ticks.asReversed()) Text(formatted(tick,3),style=MaterialTheme.typography.labelSmall,color=tickColor,
                     maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(end=5.dp))
             }
-            val touch=if(onSelect==null) Modifier else Modifier.pointerInput(points,onSelect) {
+            val touch=if(onSelect==null) Modifier else Modifier.pointerInput(xAxis,onSelect) {
                 detectTapGestures { tap->
                     val margin=pad.toPx()
-                    onSelect(StatsChartAxis.selectedIndex(((tap.x-margin)/(size.width-2*margin).coerceAtLeast(1f)).toDouble(),points.size))
+                    onSelect(xAxis.nearest(((tap.x-margin)/(size.width-2*margin).coerceAtLeast(1f)).toDouble()))
                 }
             }
             Canvas(Modifier.weight(1f).height(height).then(touch).semantics { contentDescription=a11y }) {
                 val inset=pad.toPx()
                 val w=(size.width-2*inset).coerceAtLeast(1f)
                 val h=(size.height-2*inset).coerceAtLeast(1f)
-                fun x(i:Int)=if(points.size==1) size.width/2 else inset+w*i/(points.size-1)
+                fun xx(f:Double)=inset+w*f.toFloat()
+                fun x(i:Int)=xx(xAxis.positions[i])
                 fun y(v:Double)=inset+h*(1-axis.fraction(v)).toFloat()
                 for(tick in axis.ticks) drawLine(gridColor,Offset(inset,y(tick)),Offset(inset+w,y(tick)),1.dp.toPx())
+                for(f in xAxis.minorGrid) drawLine(gridColor.copy(alpha=.45f),Offset(xx(f),inset),Offset(xx(f),inset+h),.5.dp.toPx())
+                for(f in xAxis.majorGrid) drawLine(gridColor,Offset(xx(f),inset),Offset(xx(f),inset+h),1.dp.toPx())
                 var previous:Offset?=null
                 for((i,p) in points.withIndex()) {
                     val v=p.value
@@ -355,15 +447,15 @@ private fun ChartPlot(points:List<StatsPoint>,rpe:Boolean,zeroBaseline:Boolean,h
                 if(selected in points.indices) drawLine(gridColor,Offset(x(selected),inset),Offset(x(selected),inset+h),1.dp.toPx())
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start=58.dp+pad,end=pad),horizontalArrangement=Arrangement.SpaceBetween) {
-            for((i,index) in xIndices.withIndex()) {
-                Text(points[index].axisLabel ?: "#${index+1}",style=MaterialTheme.typography.labelSmall,color=tickColor,
-                    maxLines=1,overflow=TextOverflow.Ellipsis,textAlign=when {
-                        xIndices.size==1->androidx.compose.ui.text.style.TextAlign.Center
-                        i==0->androidx.compose.ui.text.style.TextAlign.Start
-                        i==xIndices.lastIndex->androidx.compose.ui.text.style.TextAlign.End
-                        else->androidx.compose.ui.text.style.TextAlign.Center
-                    },modifier=Modifier.weight(1f))
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(start=58.dp+pad,end=pad).height(24.dp)) {
+            val labelWidth=(if(mode==StatsAxisMode.TIME) 64.dp else 48.dp).coerceAtMost(maxWidth)
+            var lastRight=(-2).dp
+            for(tick in xAxis.labels) {
+                val left=(maxWidth*tick.fraction.toFloat()-labelWidth/2).coerceIn(0.dp,(maxWidth-labelWidth).coerceAtLeast(0.dp))
+                if(left<lastRight+2.dp) continue
+                Text(tick.label,style=MaterialTheme.typography.labelSmall,color=tickColor,maxLines=1,overflow=TextOverflow.Ellipsis,
+                    textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.offset(x=left).width(labelWidth))
+                lastRight=left+labelWidth
             }
         }
     }

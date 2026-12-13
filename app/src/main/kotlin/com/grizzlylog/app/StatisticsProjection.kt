@@ -11,6 +11,7 @@ object StatisticsProjection {
         val eligible=sessions.filter { scope!=null && (it.sheetScope==scope ||
             (it.sheetScope.isBlank() && blocks.any { b->b.projection.days.any { (_,p)->LocalSession.context(requireNotNull(sheet),b.tab.id,p)==it.context && p.fingerprint==it.fingerprint } })) }
         val byContext=eligible.groupBy { it.context }
+        val zone=java.time.ZoneId.systemDefault()
         val seen=mutableSetOf<String>()
         val blockNames=blocks.map { it.tab.name }.toMutableSet()
         var excluded=0
@@ -22,7 +23,8 @@ object StatisticsProjection {
             val local=matching.singleOrNull { it.fingerprint==p.fingerprint }?.takeIf { matching.size==1 }
             if(matching.isNotEmpty() && local==null) { excluded+=matching.sumOf { it.sets.size };continue }
             if(p.day.weeks.count { it.number==p.week.number }!=1) { excluded+=p.exercises.sumOf { it.sets.size };continue }
-            val moment=StatsMoment(context,b.tab.name,p.week.label,p.day.title,p.week.number,day,p.week.startColumn)
+            val date=local?.let { TrainingCalendar.completedDate(it.finished,it.timing.endedAt,zone) }?.takeIf { it.year in 1900..2200 }
+            val moment=StatsMoment(context,b.tab.name,p.week.label,p.day.title,p.week.number,day,p.week.startColumn,date)
             val before=observations.size
             for(e in p.exercises) {
                 if(e.warmup) continue
@@ -47,7 +49,8 @@ object StatisticsProjection {
             val w=group.singleOrNull()
             if(w==null) { excluded+=group.sumOf { it.sets.size };continue }
             blockNames.add(w.block)
-            val moment=StatsMoment(w.id,w.block,w.week,w.day,ExerciseHistoryScope.weekNumber(w.week),w.dayNumber)
+            val date=TrainingCalendar.completedDate(w.finished,w.timing.endedAt,zone)?.takeIf { it.year in 1900..2200 }
+            val moment=StatsMoment(w.id,w.block,w.week,w.day,ExerciseHistoryScope.weekNumber(w.week),w.dayNumber,date=date)
             w.sets.values.filter { it.key !in w.reopenedKeys }.forEach { s-> observations.add(TrainingStatistics.local(w.id+":"+s.key,s.name,moment,s.actual)) }
             if(w.finished) TrainingStatistics.scalar(w.rpe)?.let { rpes.add(StatsSession(moment,it)) }
         }
