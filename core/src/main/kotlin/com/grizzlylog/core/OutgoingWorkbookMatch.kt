@@ -31,7 +31,9 @@ object OutgoingWorkbookMatch {
                     if(!equal(old.cell(r,anchor+1),exported.cell(r,anchor+1))) return false
                     for(k in c..c+4) {
                         val pos=r to k
-                        if(k in old.hiddenColumns || pos in old.dateCells || pos in exported.dateCells) continue
+                        if(k in old.hiddenColumns) continue
+                        if(pos in old.dateCells && pos !in old.confirmedNonDateCells) continue
+                        if(pos in exported.dateCells && pos !in old.dateCells) return false
                         val left=old.cell(r,k);val right=exported.cell(r,k)
                         if(!equal(left,right)) return false
                         if(left.isNotEmpty()) compared++

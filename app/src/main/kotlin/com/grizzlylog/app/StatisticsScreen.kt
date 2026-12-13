@@ -252,8 +252,16 @@ private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,select
         }
     },confirmButton={TextButton(onClick={closeCoverage(true)}) { Text(stringResource(R.string.stats_understood)) }})
     val selected=exercises?.firstOrNull { it.key==detailKey }
-    if(sessionDetail && sessionPoints!=null) ChartDetail("Session RPE",null,sessionPoints.orEmpty(),onClose={sessionDetail=false})
-    else if(selected!=null) key(selected.key) { ChartDetail(selected.name,selected,emptyList(),onClose={detailKey=null}) }
+    var retainedDetail by remember(detailKey,source) { mutableStateOf<ExerciseStats?>(null) }
+    var retainedSessions by remember(sessionDetail,source) { mutableStateOf<List<StatsPoint>?>(null) }
+    SideEffect {
+        if(selected!=null) retainedDetail=selected
+        if(sessionDetail && sessionPoints!=null) retainedSessions=sessionPoints
+    }
+    val chartExercise=selected ?: retainedDetail.takeIf { exercises==null }
+    val chartSessions=sessionPoints ?: retainedSessions
+    if(sessionDetail && chartSessions!=null) ChartDetail("Session RPE",null,chartSessions,onClose={sessionDetail=false})
+    else if(chartExercise!=null) key(chartExercise.key) { ChartDetail(chartExercise.name,chartExercise,emptyList(),onClose={detailKey=null}) }
 }
 
 @Composable
@@ -372,8 +380,8 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
         stringResource(R.string.stats_time_quality,estimated,undated) else null
     var selected by remember(shown) { mutableIntStateOf(shown?.indexOfLast { it.value!=null }?.takeIf { it>=0 } ?: (shown?.lastIndex ?: -1)) }
     LaunchedEffect(shown,restoredSelection) {
-        restoredSelection?.let { index->
-            selected=if(shown.isNullOrEmpty()) -1 else index.coerceIn(0,shown.lastIndex)
+        if(shown!=null) restoredSelection?.let { index->
+            selected=if(shown.isEmpty()) -1 else index.coerceIn(0,shown.lastIndex)
             restoredSelection=null
         }
     }
@@ -545,6 +553,13 @@ class FullscreenChartActivity:ComponentActivity() {
         }
         Diagnostics(this).event("stats_fullscreen_open")
         setContent { MaterialTheme(colorScheme=payload.scheme) {
+            val configuration=LocalConfiguration.current
+            LaunchedEffect(configuration.screenWidthDp,configuration.screenHeightDp,configuration.orientation) {
+                val log=Diagnostics(this@FullscreenChartActivity)
+                log.event("stats_fullscreen_width_dp",configuration.screenWidthDp)
+                log.event("stats_fullscreen_height_dp",configuration.screenHeightDp)
+                log.event("stats_fullscreen_orientation",configuration.orientation)
+            }
             Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
                 FullscreenChartContent(payload,onResult={ axis,blocks,year,selected->
                     setResult(Activity.RESULT_OK,Intent().putExtra("axis",axis.name).putExtra("blocks",blocks).putExtra("year",year).putExtra("selected",selected))
