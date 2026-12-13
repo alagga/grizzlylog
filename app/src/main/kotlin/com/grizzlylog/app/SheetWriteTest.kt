@@ -62,19 +62,23 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
         } finally {
             timing(if(cached==null) "write_readback_ms" else "write_guard_ms",(android.os.SystemClock.elapsedRealtime()-started).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
         }
+        fun rejected(reason:String):List<Observed>? {
+            timing("write_read_"+reason,targets.size)
+            return null
+        }
         val sheets=response.getJSONArray("sheets")
-        if(sheets.length()!=1) return null
+        if(sheets.length()!=1) return rejected("sheet_count")
         val sheet=sheets.getJSONObject(0)
         val prop=sheet.getJSONObject("properties")
         if(prop.getInt("sheetId")!=req.tab.id || prop.getString("title")!=req.tab.name ||
-            prop.getString("sheetType")!="GRID" || prop.optBoolean("hidden")) return null
+            prop.getString("sheetType")!="GRID" || prop.optBoolean("hidden")) return rejected("sheet_identity")
         val size=prop.getJSONObject("gridProperties")
-        if(windows.any { it.lastRow>size.getInt("rowCount") || it.lastColumn>size.getInt("columnCount") }) return null
-        val data=sheet.optJSONArray("data") ?: return null
-        if(data.length()!=windows.size) return null
+        if(windows.any { it.lastRow>size.getInt("rowCount") || it.lastColumn>size.getInt("columnCount") }) return rejected("grid_size")
+        val data=sheet.optJSONArray("data") ?: return rejected("missing_data")
+        if(data.length()!=windows.size) return rejected("range_count")
         val returned=(0 until data.length()).map { data.getJSONObject(it) }
         val blocks=windows.map { w->
-            val d=returned.singleOrNull { it.optInt("startRow")==w.firstRow && it.optInt("startColumn")==w.firstColumn } ?: return null
+            val d=returned.singleOrNull { it.optInt("startRow")==w.firstRow && it.optInt("startColumn")==w.firstColumn } ?: return rejected("range_mapping")
             Block(w,d)
         }
         val merges=sheet.optJSONArray("merges")
@@ -112,11 +116,12 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
                     }
                 }
             }
-            if(!WriteGuard.matches(cached,Grid(rows,hiddenRows,hiddenCols,regions,dates,nonDates),windows)) return null
+            val mismatch=WriteGuard.mismatchReason(cached,Grid(rows,hiddenRows,hiddenCols,regions,dates,nonDates),windows)
+            if(mismatch!=null) return rejected("guard_"+mismatch)
         }
         return targets.map { t->
             val n=t.cell
-            val b=blocks.singleOrNull { WriteGuard.contains(listOf(it.window),n.row,n.column) } ?: return null
+            val b=blocks.singleOrNull { WriteGuard.contains(listOf(it.window),n.row,n.column) } ?: return rejected("target_mapping")
             val cell=b.cell(n.row,n.column)
             val rowEnd=n.merge?.lastRow ?: n.row+1
             fun intersects(r:JSONObject):Boolean {
@@ -187,27 +192,54 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
     private fun executeTargets(req:TestWriteRequest,cached:ImportedGrid,plan:PlannedDay,targets:List<SyncCell>,
                                beforeSend:()->Unit):TestWriteResult {
         var sent=false
+        var stage="setup"
         verifiedGrid=null
+        fun conflict(reason:String,count:Int=targets.size):TestWriteResult {
+            timing("write_reject_"+reason,count)
+            return TestWriteResult.CONFLICT
+        }
+        fun unconfirmed(reason:String,count:Int=targets.size):TestWriteResult {
+            timing("write_unconfirmed_"+reason,count)
+            return TestWriteResult.UNCONFIRMED
+        }
+        fun logSnapshots(snapshots:List<CellSnapshot>) {
+            snapshots.flatMap(WriteDiagnostics::snapshotReasons).groupingBy { it }.eachCount().forEach { (reason,count)->
+                timing("write_target_"+reason,count)
+            }
+        }
         return try {
             val c=req.candidate
             if(plan.fingerprint!=c.fingerprint || plan.day.headerRow!=c.dayRow || plan.week.startColumn!=c.weekColumn ||
                 plan.week.legacy || targets.isEmpty() || targets.map { it.cell.row to it.cell.column }.distinct().size!=targets.size ||
                 targets.any { it.field !in setOf(AthleteField.ACTUAL,AthleteField.NOTES) ||
                     it.cell.column!=plan.week.startColumn+(if(it.field==AthleteField.ACTUAL) 2 else 5) ||
-                    (it.field==AthleteField.ACTUAL && it.cell.merge!=null) }) return TestWriteResult.CONFLICT
-            val windows=WriteGuard.windows(cached.grid,plan) ?: return TestWriteResult.CONFLICT
-            if(targets.any { !WriteGuard.contains(windows,it.cell.row,it.cell.column) }) return TestWriteResult.CONFLICT
-            val readback=WriteGuard.readbackWindows(targets.map { it.cell }) ?: return TestWriteResult.CONFLICT
+                    (it.field==AthleteField.ACTUAL && it.cell.merge!=null) }) return conflict("target_layout")
+            val windows=WriteGuard.windows(cached.grid,plan) ?: return conflict("guard_windows")
+            if(targets.any { !WriteGuard.contains(windows,it.cell.row,it.cell.column) }) return conflict("outside_guard")
+            val readback=WriteGuard.readbackWindows(targets.map { it.cell }) ?: return conflict("readback_windows")
             fun before(t:SyncCell,s:CellSnapshot)=if(t.field==AthleteField.NOTES) NoteWritePreview.matchesExpected(s,t.cell.before)
                 else if(t.cell.before.isEmpty()) SheetWritePreview.canFill(s,s)
                 else s.field==AthleteField.ACTUAL && s.rawType=="string" && s.rawValue==t.cell.before && preflight(s,s)==WriteDecision.ALLOW
-            val baseline=read(req,windows,targets,cached.grid) ?: return TestWriteResult.CONFLICT
-            if(targets.indices.any { !before(targets[it],baseline[it].snapshot) }) return TestWriteResult.CONFLICT
-            val fresh=read(req,windows,targets,cached.grid) ?: return TestWriteResult.CONFLICT
-            if(targets.indices.any { i->!before(targets[i],fresh[i].snapshot) ||
-                    preflight(baseline[i].snapshot,fresh[i].snapshot)!=WriteDecision.ALLOW }) return TestWriteResult.CONFLICT
+            stage="baseline"
+            val baseline=read(req,windows,targets,cached.grid) ?: return conflict("baseline_read")
+            val badBaseline=targets.indices.filter { !before(targets[it],baseline[it].snapshot) }
+            if(badBaseline.isNotEmpty()) {
+                logSnapshots(badBaseline.map { baseline[it].snapshot })
+                timing("write_target_expected_mismatch",badBaseline.size)
+                return conflict("baseline_target",badBaseline.size)
+            }
+            stage="fresh"
+            val fresh=read(req,windows,targets,cached.grid) ?: return conflict("fresh_read")
+            val badFresh=targets.indices.filter { i->!before(targets[i],fresh[i].snapshot) ||
+                    preflight(baseline[i].snapshot,fresh[i].snapshot)!=WriteDecision.ALLOW }
+            if(badFresh.isNotEmpty()) {
+                logSnapshots(badFresh.map { fresh[it].snapshot })
+                badFresh.flatMap { WriteDiagnostics.changedReasons(baseline[it].snapshot,fresh[it].snapshot) }
+                    .groupingBy { it }.eachCount().forEach { (reason,count)->timing("write_target_"+reason,count) }
+                return conflict("fresh_target",badFresh.size)
+            }
             val changes=targets.filter { it.after!=it.cell.before }
-            if(changes.isEmpty()) return TestWriteResult.CONFLICT
+            if(changes.isEmpty()) return conflict("no_changes")
             val requests=JSONArray()
             for(t in changes) {
                 val n=t.cell
@@ -218,22 +250,43 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
                     .put("fields","userEnteredValue")
                 requests.put(JSONObject().put("updateCells",update))
             }
+            stage="journal"
             beforeSend()
+            stage="send"
             sent=true
             request(base(req)+":batchUpdate",JSONObject().put("requests",requests))
             // One GET of disjoint affected destination ranges only, never a full-sheet reimport.
-            val after=read(req,readback,targets,null) ?: return TestWriteResult.UNCONFIRMED
-            val ok=targets.indices.all { i->
+            stage="readback"
+            val after=read(req,readback,targets,null) ?: return unconfirmed("readback_missing")
+            val badReadback=targets.indices.filter { i->
                 val t=targets[i];val s=after[i].snapshot
-                if(t.field==AthleteField.NOTES) NoteWritePreview.matchesExpected(s,t.after)
-                else s.rawType=="string" && s.rawValue==t.after && preflight(s,s)==WriteDecision.ALLOW
+                !(if(t.field==AthleteField.NOTES) NoteWritePreview.matchesExpected(s,t.after)
+                else s.rawType=="string" && s.rawValue==t.after && preflight(s,s)==WriteDecision.ALLOW)
             }
-            if(!ok) return TestWriteResult.UNCONFIRMED
+            if(badReadback.isNotEmpty()) {
+                logSnapshots(badReadback.map { after[it].snapshot })
+                return unconfirmed("readback_mismatch",badReadback.size)
+            }
+            stage="patch"
             if(targets.indices.all { after[it].formatted==targets[it].after }) {
                 verifiedGrid=VerifiedWritePatch.apply(cached.grid,changes.map { t->VerifiedCellChange(t.cell.row,t.cell.column,t.cell.before,t.after) })
                     ?.let { cached.copy(grid=it) }
             }
+            if(verifiedGrid==null) timing("write_patch_unavailable",changes.size)
             TestWriteResult.VERIFIED
-        } catch(_:Exception) { if(sent) TestWriteResult.UNCONFIRMED else TestWriteResult.FAILED }
+        } catch(e:Exception) {
+            val kind=when(e) {
+                is SheetsFailure -> "http"
+                is java.net.SocketTimeoutException -> "timeout"
+                is java.io.IOException -> "io"
+                is org.json.JSONException -> "json"
+                is SecurityException -> "security"
+                is IllegalStateException -> "state"
+                is IllegalArgumentException -> "argument"
+                else -> "other"
+            }
+            timing("write_failure_"+stage+"_"+kind,if(e is SheetsFailure) e.status else targets.size)
+            if(sent) TestWriteResult.UNCONFIRMED else TestWriteResult.FAILED
+        }
     }
 }

@@ -27,23 +27,28 @@ object WriteGuard {
 
     /** Exact cached values, date evidence, visibility and merge topology in all guards.
      * Unread regions are NOT considered fresh; a changed guard requires explicit refresh. */
-    fun matches(cached:Grid,fresh:Grid,windows:List<GridReadWindow>):Boolean {
-        if(windows.isEmpty()) return false
+    fun matches(cached:Grid,fresh:Grid,windows:List<GridReadWindow>):Boolean =
+        mismatchReason(cached,fresh,windows)==null
+
+    /** Fixed privacy-safe reason code; identical guard predicate, no cell contents. */
+    fun mismatchReason(cached:Grid,fresh:Grid,windows:List<GridReadWindow>):String? {
+        if(windows.isEmpty()) return "empty_windows"
         fun merges(g:Grid)=g.merges.filter { m->windows.any { intersects(it,m) } }.toSet()
-        if(merges(cached)!=merges(fresh)) return false
+        if(merges(cached)!=merges(fresh)) return "merge_changed"
         fun raw(g:Grid,r:Int,c:Int)=g.rows.getOrNull(r)?.getOrNull(c).orEmpty()
         for(w in windows) {
             for(r in w.firstRow until w.lastRow) {
-                if((r in cached.hiddenRows)!=(r in fresh.hiddenRows)) return false
+                if((r in cached.hiddenRows)!=(r in fresh.hiddenRows)) return "row_visibility"
                 for(c in w.firstColumn until w.lastColumn) {
                     val p=r to c
-                    if((c in cached.hiddenColumns)!=(c in fresh.hiddenColumns) || raw(cached,r,c)!=raw(fresh,r,c) ||
-                        (p in cached.dateCells)!=(p in fresh.dateCells) ||
-                        (p in cached.confirmedNonDateCells)!=(p in fresh.confirmedNonDateCells)) return false
+                    if((c in cached.hiddenColumns)!=(c in fresh.hiddenColumns)) return "column_visibility"
+                    if(raw(cached,r,c)!=raw(fresh,r,c)) return "value_changed"
+                    if((p in cached.dateCells)!=(p in fresh.dateCells) ||
+                        (p in cached.confirmedNonDateCells)!=(p in fresh.confirmedNonDateCells)) return "date_changed"
                 }
             }
         }
-        return true
+        return null
     }
 
     /** Disjoint destination-only ranges; coalesce adjacent cells and merged physical rows.

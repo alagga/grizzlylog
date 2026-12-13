@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity() {
     private fun autoAuthFailed(transient:Boolean=false) {
         autoJob=null;autoWriting=false
         if(transient) {
+            diagnostics.event("auto_sync_auth_transient")
             autoFailures++;autoRetryAt=SystemClock.elapsedRealtime()+AutoSyncSchedule.retryDelay(autoFailures)
             autoStatus=R.string.auto_sync_wait;autoDirtySince=0;autoDeferred=false
             scheduleAutoRetry()
@@ -262,8 +263,10 @@ class MainActivity : ComponentActivity() {
         val matched=autoSessions(sid,tab)
         val contexts=projection?.days.orEmpty().map { LocalSession.context(sid,tab.id,it.second) }.toSet()
         val matchedIds=matched.map { it.first.id }.toSet()
-        var conflicts=sessions.any { s->s.sheetScope==PlanParser.digest(sid) && s.context in contexts && s.id !in matchedIds &&
+        val identityConflicts=sessions.count { s->s.sheetScope==PlanParser.digest(sid) && s.context in contexts && s.id !in matchedIds &&
             (s.sets.isNotEmpty() || s.checkedItems.isNotEmpty() || s.personalNotes.isNotEmpty()) }
+        var conflicts=identityConflicts>0
+        if(conflicts) diagnostics.event("auto_sync_plan_session_identity",identityConflicts)
         var job:AutoJob?=null
         for((s,p) in matched) {
             val state=syncLedger.state(sid,tab.id,s)
@@ -310,13 +313,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }.addOnFailureListener { failure-> runOnUiThread {
-            if(!isDestroyed && autoJob===current) autoAuthFailed(!validatedOnline() ||
-                (failure as? com.google.android.gms.common.api.ApiException)?.statusCode in setOf(7,8,15))
+            if(!isDestroyed && autoJob===current) {
+                val code=(failure as? com.google.android.gms.common.api.ApiException)?.statusCode
+                if(code!=null) diagnostics.event("auto_sync_auth_status",code)
+                else diagnostics.event("auto_sync_auth_other")
+                autoAuthFailed(!validatedOnline() || code in setOf(7,8,15))
+            }
         } }
     }
     private fun autoAuthorized(value:String) {
         val j=autoJob ?: return
-        if(!autoEnabled || sheetId!=j.sheet || chosen!=j.tab || imported!==j.cached) { autoAuthFailed();return }
+        if(!autoEnabled || sheetId!=j.sheet || chosen!=j.tab || imported!==j.cached) {
+            diagnostics.event("auto_sync_auth_context_changed")
+            autoAuthFailed();return
+        }
         writeExecutor.execute {
             val started=SystemClock.elapsedRealtime()
             val first=j.batch.changes.first()
@@ -327,10 +337,10 @@ class MainActivity : ComponentActivity() {
             val test=SheetWriteTest(value) { code,ms->diagnostics.event(code,ms) }
             var result=try {
                 test.executeAutomatic(req,j.cached,p,j.batch.cells) { syncLedger.begin(j.sheet,j.tab.id,j.session) }
-            } catch(_:Throwable) { TestWriteResult.UNCONFIRMED }
+            } catch(_:Throwable) { diagnostics.event("auto_sync_writer_unexpected");TestWriteResult.UNCONFIRMED }
             if(result==TestWriteResult.VERIFIED) {
                 try { syncLedger.verified(j.sheet,j.tab.id,j.session,j.batch.changes) }
-                catch(_:Exception) { result=TestWriteResult.UNCONFIRMED }
+                catch(_:Exception) { diagnostics.event("auto_sync_journal_verify_failed");result=TestWriteResult.UNCONFIRMED }
             }
             if(result==TestWriteResult.CONFLICT || result==TestWriteResult.UNCONFIRMED) {
                 runCatching { syncLedger.block(j.sheet,j.tab.id,j.session) }.onFailure { diagnostics.event("auto_sync_journal_failed") }
@@ -341,7 +351,7 @@ class MainActivity : ComponentActivity() {
                     val parsed=PlanProjection.build(grid,names)
                     val snapshot=CachedPlan(j.sheet,j.tab,j.tabs,grid,names,j.stamp)
                     Triple(snapshot,parsed,grid)
-                }.getOrNull()
+                }.onFailure { diagnostics.event("auto_sync_projection_failed") }.getOrNull()
             } else null
             diagnostics.event("auto_sync_ms",(SystemClock.elapsedRealtime()-started).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
             diagnostics.event(when(result) {
@@ -374,7 +384,10 @@ class MainActivity : ComponentActivity() {
                     } else {
                         autoStatus=R.string.auto_sync_conflict
                         // A verified but unpatchable result requires refresh; do not loop on old cache.
-                        if(result==TestWriteResult.VERIFIED) runCatching { syncLedger.block(j.sheet,j.tab.id,j.session) }
+                        if(result==TestWriteResult.VERIFIED) {
+                            diagnostics.event("auto_sync_verified_refresh_needed")
+                            runCatching { syncLedger.block(j.sheet,j.tab.id,j.session) }.onFailure { diagnostics.event("auto_sync_journal_failed") }
+                        }
                     }
                     autoDirtySince=0
                 }
