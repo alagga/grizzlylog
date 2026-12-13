@@ -176,7 +176,7 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
         else { pickAfterRepair=video;setEditor=slot.key }
     }
     fun mark(part:FeedbackPart,checked:Boolean) {
-        onSave(w.copy(receipts=if(checked) w.receipts+(part.id to part.signature) else w.receipts-part.id)) {}
+        onSave(w.copy(receipts=if(checked) w.receipts+(part.id to part.signature) else w.receipts-part.id,restoredMediaReceipts=w.restoredMediaReceipts-part.id)) {}
     }
     fun share(part:FeedbackPart) {
         // User-approved optimistic share progress: Android chooser launch is not delivery.
@@ -263,7 +263,7 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
                         Text(stringResource(R.string.feedback_missing_item),color=MaterialTheme.colorScheme.error)
                         if(repairSlots.isEmpty()) Text(stringResource(R.string.feedback_repair_in_training),style=MaterialTheme.typography.bodySmall)
                     }
-                    if(part.missingVideo) Text(stringResource(if(done) R.string.feedback_sent_without_video else R.string.feedback_video_missing),
+                    if(part.missingVideo) Text(stringResource(if(done && part.id in w.restoredMediaReceipts) R.string.feedback_restored_media else if(done) R.string.feedback_sent_without_video else R.string.feedback_video_missing),
                         color=weekStatusColor(WeekStatus.IN_PROGRESS),style=MaterialTheme.typography.bodySmall)
                     if(part.missing && repairSlots.isNotEmpty()) TextButton(enabled=!saving,onClick=::openRepair) {
                         Text(stringResource(if(repairSlots.size>1) R.string.feedback_choose_required_set else R.string.edit_set))
@@ -348,7 +348,7 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
             text={Text(stringResource(if(warningMarkOnly) R.string.feedback_waive_mark_info else R.string.feedback_waive_share_info))},
             confirmButton={TextButton(enabled=!saving,onClick={
                 if(warningMarkOnly) {
-                    onSave(session.copy(receipts=session.receipts+(warning.id to warning.signature))) { ok->
+                    onSave(session.copy(receipts=session.receipts+(warning.id to warning.signature),restoredMediaReceipts=session.restoredMediaReceipts-warning.id)) { ok->
                         if(ok) { warningPart=null;warningSignature=null }
                     }
                 } else {

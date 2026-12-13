@@ -6,7 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class StatisticsSource(val id:String,val title:String,val tabs:List<SheetTab>,val total:Int,val data:StatsDataset,
-    val blocks:List<ArchivedBlock> = emptyList())
+    val blocks:List<ArchivedBlock> = emptyList(),val localWorkbook:Boolean=false)
 data class RetainedPlan(val id:String,val title:String,val total:Int,val snapshots:List<CachedPlan>)
 
 /** Disconnected read-only imports have a separate manifest and cache namespace.
@@ -14,6 +14,67 @@ data class RetainedPlan(val id:String,val title:String,val total:Int,val snapsho
 class StatisticsArchive(context:Context) {
     private val app=context.applicationContext
     private val prefs=app.getSharedPreferences("statistics_sources_v1",Context.MODE_PRIVATE)
+    private val workbooks=WorkbookStore(app)
+    private fun snapshot(id:String,tab:SheetTab,working:Map<String,WorkbookSheet>):CachedPlan? {
+        val cached=cache(id,tab).read()?.takeIf { it.sheet==id && it.tab==tab } ?: return null
+        val sheet=working[tab.name] ?: return cached
+        return cached.copy(data=ImportedGrid(sheet.grid,sheet.red,sheet.links))
+    }
+    private fun workingSheets(id:String):Map<String,WorkbookSheet> =
+        workbooks.working(id)?.let { XlsxWorkbook.read(it).associateBy { s->s.name } }.orEmpty()
+    private fun retained(id:String):RetainedPlan {
+        val o=JSONObject(requireNotNull(prefs.getString(id,null)))
+        val working=workingSheets(id)
+        val snapshots=savedTabs(id).mapNotNull { tab->snapshot(id,tab,working) }
+        return RetainedPlan(id,o.getString("title"),maxOf(o.getInt("total"),snapshots.size),snapshots)
+    }
+    @Synchronized fun importWorkbook(bytes:ByteArray,title:String):StatisticsSource {
+        val id=WorkbookStore.nativeId(bytes)
+        if(prefs.contains(id) && workbooks.has(id)) return load(id).single()
+        val sheets=XlsxWorkbook.read(bytes).filterNot { it.hidden }
+        val tabs=sheets.map { SheetTab(it.id,it.name) }
+        val candidates=PlanSelection.blocks(tabs.map { BlockEntry(it.id,it.name) }).map { it.id }.toSet()
+        require(candidates.isNotEmpty())
+        val plans=sheets.filter { it.id in candidates }.map { sheet->
+            CachedPlan(id,SheetTab(sheet.id,sheet.name),tabs,ImportedGrid(sheet.grid,sheet.red,sheet.links),emptyMap(),System.currentTimeMillis())
+        }
+        // Validate the plan projection before publishing a manifest.
+        require(plans.any { PlanProjection.build(it.data,it.names).discovery.days.isNotEmpty() } ||
+            plans.any { PlanSelection.number(it.tab.name)!=null })
+        workbooks.restore(id,WorkbookFiles(bytes))
+        retain(RetainedPlan(id,title.take(200).ifBlank { "Excel" },plans.size,plans),preferExisting=true)
+        return load(id).single()
+    }
+    @Synchronized fun ensureLocal(source:StatisticsSource):StatisticsSource {
+        if(!workbooks.has(source.id)) workbooks.ensureGenerated(retained(source.id))
+        return load(source.id).single()
+    }
+    @Synchronized fun exportWorkbook(source:StatisticsSource,original:Boolean):ByteArray {
+        ensureLocal(source)
+        val files=requireNotNull(workbooks.files(source.id))
+        return if(original) files.original else files.edited ?: files.original
+    }
+    @Synchronized fun localRecheck(source:StatisticsSource):Pair<StatisticsSource,ArchiveState> {
+        val updated=ensureLocal(source)
+        return updated to review(updated)
+    }
+    @Synchronized fun localCell(source:StatisticsSource,target:ReviewTarget):String {
+        ensureLocal(source)
+        val tab=source.tabs.single { it.id==target.tab }
+        val finding=requireNotNull(target.finding)
+        val row=requireNotNull(finding.row);val col=requireNotNull(finding.column)
+        return workingSheets(source.id).getValue(tab.name).grid.cell(row,col)
+    }
+    @Synchronized fun editLocal(source:StatisticsSource,target:ReviewTarget,before:String,value:String):Pair<StatisticsSource,ArchiveState> {
+        val tab=source.tabs.single { it.id==target.tab }
+        val f=requireNotNull(target.finding);val row=requireNotNull(f.row);val col=requireNotNull(f.column)
+        ensureLocal(source)
+        // The working XLSX is the authoritative local correction store.
+        // On restart load() projects its values even if the cache write was interrupted.
+        workbooks.edit(source.id,tab.name,row,col,before,value)
+        val updated=load(source.id).single()
+        return updated to review(updated)
+    }
     private fun cache(id:String,tab:SheetTab)=PlanCache(app,"statistics-archive/"+PlanParser.digest(id)+"/"+tab.id+".json")
     private fun manifest(id:String,title:String,tabs:List<SheetTab>,total:Int)=JSONObject()
         .put("id",id).put("title",title).put("total",total)
@@ -32,12 +93,7 @@ class StatisticsArchive(context:Context) {
         return RetainedPlan(active.sheet,old?.optString("title")?.takeIf { it.isNotBlank() } ?: title,
             maxOf(candidates.size,old?.optInt("total") ?: 0,snapshots.size),snapshots)
     }
-    @Synchronized fun retainedPlans():List<RetainedPlan> = prefs.all.map { (id,value)->
-        val o=JSONObject(value as String)
-        require(SpreadsheetLink.parse(id)==id && o.getString("id")==id)
-        val snapshots=savedTabs(id).mapNotNull { tab->cache(id,tab).read()?.takeIf { it.sheet==id && it.tab==tab } }
-        RetainedPlan(id,o.getString("title"),maxOf(o.getInt("total"),snapshots.size),snapshots)
-    }
+    @Synchronized fun retainedPlans():List<RetainedPlan> = prefs.all.keys.map { id->retained(id) }
     /** Additive restore: existing local copies win; switch archival may update
      * only with a newer cached snapshot. Manifest published after all copies. */
     @Synchronized fun retain(plan:RetainedPlan,preferExisting:Boolean=false) {
@@ -54,6 +110,12 @@ class StatisticsArchive(context:Context) {
         check(prefs.edit().putString(plan.id,manifest(plan.id,title,selected.map { it.tab },
             maxOf(plan.total,old?.optInt("total") ?: 0,selected.size)).toString()).commit())
     }
+    @Synchronized fun retainConnected(plan:RetainedPlan) {
+        retain(plan)
+        // A generated values-only workbook must never prevent preservation
+        // of the actual structured snapshot (e.g. unsupported Excel tab name).
+        runCatching { workbooks.ensureGenerated(retained(plan.id)) }
+    }
     @Synchronized fun load(onlyId:String?=null):List<StatisticsSource> {
         val sources=mutableListOf<StatisticsSource>()
         for((id,value) in prefs.all) {
@@ -67,13 +129,14 @@ class StatisticsArchive(context:Context) {
                 var dataset=StatsDataset()
                 val loaded=mutableListOf<SheetTab>()
                 val blocks=mutableListOf<ArchivedBlock>()
+                val working=workingSheets(id)
                 for(tab in tabs) {
                     if(Thread.currentThread().isInterrupted) throw InterruptedException()
-                    val p=runCatching { cache(id,tab).read() }.getOrNull()?.takeIf { it.sheet==id && it.tab==tab } ?: continue
+                    val p=runCatching { snapshot(id,tab,working) }.getOrNull() ?: continue
                     val block=ArchivedBlock(tab,PlanProjection.build(p.data,p.names),p.fetchedAt)
                     dataset=dataset.plus(StatisticsProjection.build(emptyList(),id,listOf(block)));loaded.add(tab);blocks.add(block)
                 }
-                sources.add(StatisticsSource(id,o.getString("title"),loaded,o.getInt("total"),dataset,blocks))
+                sources.add(StatisticsSource(id,o.getString("title"),loaded,o.getInt("total"),dataset,blocks,workbooks.has(id)))
             } catch(e:InterruptedException) { throw e } catch(_:Exception) { /* isolate malformed source */ }
         }
         return sources.sortedBy { it.title.lowercase() }
@@ -81,10 +144,11 @@ class StatisticsArchive(context:Context) {
     @Synchronized fun review(source:StatisticsSource):ArchiveState {
         val blocks=mutableMapOf<Int,ArchivedBlock>()
         val failed=mutableSetOf<Int>()
+        val working=workingSheets(source.id)
         for(tab in source.tabs) {
             if(Thread.currentThread().isInterrupted) throw InterruptedException()
             val block=runCatching {
-                val p=requireNotNull(cache(source.id,tab).read())
+                val p=requireNotNull(snapshot(source.id,tab,working))
                 require(p.sheet==source.id && p.tab==tab)
                 ArchivedBlock(tab,PlanProjection.build(p.data,p.names),p.fetchedAt)
             }.getOrNull()
@@ -114,6 +178,7 @@ class StatisticsArchive(context:Context) {
         return source.copy(data=dataset,blocks=state.blocks.values.toList()) to state
     }
     @Synchronized fun import(id:String,title:String,token:String,progress:(Int,Int)->Unit):StatisticsSource {
+        require(!WorkbookStore.isNative(id) && !workbooks.has(id))
         val reader=SheetsReader(token)
         val tabs=reader.tabs(id)
         val candidates=PlanSelection.blocks(tabs.map { BlockEntry(it.id,it.name) }).mapNotNull { b->tabs.firstOrNull { it.id==b.id } }
@@ -146,9 +211,10 @@ class StatisticsArchive(context:Context) {
         }
         check(loaded.isNotEmpty())
         // A refresh must not silently remove previously archived tabs.
-        val retained=(loaded+priorTabs.filter { old->loaded.none { it.id==old.id } &&
+        val retainedTabs=(loaded+priorTabs.filter { old->loaded.none { it.id==old.id } &&
             runCatching { cache(id,old).read()?.let { it.sheet==id && it.tab==old }==true }.getOrDefault(false) }).distinctBy { it.id }
-        check(prefs.edit().putString(id,manifest(id,title,retained,maxOf(candidates.size,retained.size)).toString()).commit())
+        check(prefs.edit().putString(id,manifest(id,title,retainedTabs,maxOf(candidates.size,retainedTabs.size)).toString()).commit())
+        runCatching { workbooks.ensureGenerated(retained(id)) }
         return load(id).single()
     }
 }

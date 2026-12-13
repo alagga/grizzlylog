@@ -62,7 +62,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     val reopenedKeys:Set<String> = emptySet(),val restHiddenFor:Long?=null,
     val feedbackReviews:Map<String,String> = emptyMap(),val noteRevisions:Map<String,List<PersonalNote>> = emptyMap(),
     val feedbackArchived:Boolean=false,val videoDrafts:Map<String,String> = emptyMap(),
-    val filmMoves:Map<String,String> = emptyMap()) {
+    val filmMoves:Map<String,String> = emptyMap(),val restoredMediaReceipts:Set<String> = emptySet()) {
     // Only confirmed outbound data participates in sync scheduling; timer, media
     // and feedback changes must not restart the debounce or trigger a write scan.
     val writeIntent by lazy(LazyThreadSafetyMode.PUBLICATION) {
@@ -110,6 +110,13 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
         FeedbackEntry(it.key,it.exercise,it.index,it.total,requireNotNull(it.actual),video=videoDrafts[it.key])
     },exerciseNotes,notes,exerciseFeedback=true,reopened=reopenedKeys) }
     fun queue()=feedbackQueue
+    /** Video URI permissions are device-local. Preserve feedback content and
+     * only carry forward a sent receipt when the portable text is identical. */
+    fun portableSnapshot():LocalSession {
+        val portable=copy(sets=sets.mapValues { (_,v)->v.copy(video=null) },videoDrafts=emptyMap())
+        val status=FeedbackBackup.portable(queue(),portable.queue(),receipts,restoredMediaReceipts)
+        return portable.copy(receipts=status.receipts,restoredMediaReceipts=status.missingMedia)
+    }
     private val feedbackDone by lazy(LazyThreadSafetyMode.PUBLICATION) { finished && queue().complete(receipts) }
     fun feedbackComplete()=feedbackDone && pendingExerciseFeedback().isEmpty()
     fun packet():String=buildString {
@@ -128,7 +135,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
         .put("progressKeys",progressKeys?.let { JSONArray(it.toList()) } ?: JSONObject.NULL).put("importedKeys",JSONArray(importedKeys.toList()))
         .put("reopenedKeys",JSONArray(reopenedKeys.toList())).put("restHiddenFor",restHiddenFor ?: JSONObject.NULL)
         .put("noteRevisions",JSONObject(noteRevisions.mapValues { (_,v)->JSONArray(v.map { it.json() }) }))
-        .put("videoDrafts",JSONObject(videoDrafts)).put("filmMoves",JSONObject(filmMoves)).put("feedbackArchived",feedbackArchived).put("feedbackReviews",JSONObject(feedbackReviews)).put("feedbackSlots",feedbackSlots?.let { slots->JSONArray(slots.map { s->
+        .put("videoDrafts",JSONObject(videoDrafts)).put("filmMoves",JSONObject(filmMoves)).put("restoredMediaReceipts",JSONArray(restoredMediaReceipts.toList())).put("feedbackArchived",feedbackArchived).put("feedbackReviews",JSONObject(feedbackReviews)).put("feedbackSlots",feedbackSlots?.let { slots->JSONArray(slots.map { s->
             JSONObject().put("key",s.key).put("exercise",s.exercise).put("index",s.index).put("total",s.total)
                 .put("group",s.group).put("film",s.film).put("grouped",s.grouped)
                 .put("actual",s.actual?.let { EntryCodec.encode(it,Prescription(null,null,null),Layout.GROUPED) } ?: JSONObject.NULL)
@@ -170,12 +177,16 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
                 e.keys().asSequence().associateWith { e.getString(it) },o.optString("rpe"),o.optBoolean("finished"),o.getLong("changed"),o.optString("sheetScope"),p.keys().asSequence().associateWith { PersonalNote.read(p.getJSONObject(it)) },
                 WorkoutTiming(o.optLong("startedAt",0).takeIf { it>0 },o.optLong("endedAt",0).takeIf { it>0 },o.optLong("pausedAt",0).takeIf { it>0 },o.optLong("pausedMillis",0)),slots,receipts.keys().asSequence().associateWith { receipts.getString(it) },checked,keys("progressKeys"),keys("importedKeys").orEmpty(),keys("reopenedKeys").orEmpty(),o.optLong("restHiddenFor",0).takeIf { it>0 },reviews.keys().asSequence().associateWith { reviews.getString(it) },revisions.keys().asSequence().associateWith { k->
                     val a=revisions.getJSONArray(k);require(a.length()<=1000);(0 until a.length()).map { PersonalNote.read(a.getJSONObject(it)) }
-                },o.optBoolean("feedbackArchived",false),readStringMap(o,"videoDrafts"),readStringMap(o,"filmMoves")).also {
+                },o.optBoolean("feedbackArchived",false),readStringMap(o,"videoDrafts"),readStringMap(o,"filmMoves"),
+                    o.optJSONArray("restoredMediaReceipts")?.let { a->
+                        require(a.length()<=3000);(0 until a.length()).map { a.getString(it) }.toSet()
+                    }.orEmpty()).also {
                     require(it.id.length in 1..100 && it.dayNumber in 1..100 && it.notes.length<=20000)
                     require(it.context.matches(Regex("[0-9a-f]{64}")) && it.fingerprint.matches(Regex("[0-9a-f]{64}")))
                     require(it.sheetScope.isBlank() || it.sheetScope.matches(Regex("[0-9a-f]{64}")))
                     require(it.checkedItems.size<=1000 && it.checkedItems.all { k->k.matches(Regex("[0-9]+:[0-9]+")) })
                     require(it.receipts.size<=3000 && it.receipts.values.all { v->v.matches(Regex("[0-9a-f]{64}")) })
+                    require(it.restoredMediaReceipts.size<=3000 && it.restoredMediaReceipts.all { key->key.length in 1..300 && key in it.receipts })
                     require(it.noteRevisions.size<=1000 && it.noteRevisions.values.sumOf { r->r.size }<=1000)
                     require(it.videoDrafts.size<=1000 && it.videoDrafts.all { (k,v)->k.matches(Regex("[0-9]+:[0-9]+")) && v.startsWith("content://") && v.length<=8192 })
                     require(it.filmMoves.size<=1000 && it.filmMoves.all { (k,v)->k.matches(Regex("[0-9]+:[0-9]+")) && v.matches(Regex("[0-9]+:[0-9]+")) })
@@ -261,7 +272,7 @@ class LocalTraining(context:Context) {
         save(current.copy(timing=next),true)
     }
     fun export():String=JSONObject().put("format","grizzlylog-v1").put("sessions",JSONArray(all().map { s ->
-        s.copy(sets=s.sets.mapValues { (_,v)->v.copy(video=null) },videoDrafts=emptyMap()).json()
+        s.portableSnapshot().json()
     })).put("competitions",CompetitionStore.encode(competitionStore.all())).toString()
     fun restore(raw:String):Int = synchronized(lock) {
         require(raw.length<=12000000)
@@ -276,7 +287,7 @@ class LocalTraining(context:Context) {
         for(s in rows) if(!prefs.contains(s.id)) {
             val restored=if(s.timing.running && hasRunning) s.abort() else s
             if(restored.timing.running) hasRunning=true
-            edit.putString(s.id,restored.copy(sets=restored.sets.mapValues { (_,v)->v.copy(video=null) },videoDrafts=emptyMap()).json().toString());count++
+            edit.putString(s.id,restored.portableSnapshot().json().toString());count++
         }
         check(edit.commit())
         if(meetRows.isNotEmpty()) competitionStore.merge(meetRows)

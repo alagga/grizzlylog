@@ -16,7 +16,8 @@ import com.grizzlylog.core.SpreadsheetLink
 fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,loading:Boolean,importing:Boolean,progress:Pair<Int,Int>?,
                           reviewLoading:Boolean,canImport:Boolean,onImport:(String,String)->Unit,onReview:(StatisticsSource)->Unit,modifier:Modifier=Modifier,
                           currentTitle:String="",currentBlock:String?=null,link:String="",hidden:Set<String> = emptySet(),
-                          onVisible:(String,Boolean)->Unit={_,_->},onConnect:(String)->Unit={},onCurrentReview:()->Unit={}) {
+                          onVisible:(String,Boolean)->Unit={_,_->},onConnect:(String)->Unit={},onCurrentReview:()->Unit={},
+                          onImportXlsx:()->Unit={},onExport:(StatisticsSource,Boolean)->Unit={_,_->},onExportCurrent:()->Unit={}) {
     var open by rememberSaveable { mutableStateOf(false) }
     var url by rememberSaveable { mutableStateOf("") }
     var title by rememberSaveable { mutableStateOf("") }
@@ -36,7 +37,10 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                         }
                         if(currentSheet!=null) Checkbox(checked=true,onCheckedChange=null,enabled=false)
                     }
-                    if(currentSheet!=null) OutlinedButton(onClick=onCurrentReview,enabled=!loading&&!importing&&!reviewLoading,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.review_title)) }
+                    if(currentSheet!=null) {
+                        OutlinedButton(onClick=onCurrentReview,enabled=!loading&&!importing&&!reviewLoading,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.review_title)) }
+                        TextButton(onClick=onExportCurrent,enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.xlsx_current_snapshot)) }
+                    }
                     Button(onClick={connectLink=link;connectOpen=true},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
                         Text(stringResource(if(currentSheet==null) R.string.connect else R.string.plan_library_switch))
                     }
@@ -48,6 +52,7 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
             Text(stringResource(R.string.stats_import_info),style=MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             Button(onClick={url="";title="";open=true},enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.stats_import)) }
+            OutlinedButton(onClick=onImportXlsx,enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.xlsx_import)) }
             if(loading || importing || reviewLoading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top=8.dp))
             if(importing) progress?.let { Text(stringResource(R.string.stats_import_progress,it.first,it.second)) }
         }
@@ -67,7 +72,12 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                     OutlinedButton(onClick={onReview(source)},enabled=!loading&&!importing&&!reviewLoading,modifier=Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.review_title))
                     }
-                    TextButton(onClick={onImport(source.id,source.title)},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
+                    Text(stringResource(if(WorkbookStore.isNative(source.id)) R.string.xlsx_native_copy else R.string.xlsx_cached_copy),style=MaterialTheme.typography.labelSmall)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick={onExport(source,true)},enabled=enabled,modifier=Modifier.weight(1f)) { Text(stringResource(R.string.xlsx_export_original)) }
+                        OutlinedButton(onClick={onExport(source,false)},enabled=enabled,modifier=Modifier.weight(1f)) { Text(stringResource(R.string.xlsx_export_edited)) }
+                    }
+                    if(!source.localWorkbook && !WorkbookStore.isNative(source.id)) TextButton(onClick={onImport(source.id,source.title)},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.archives_refresh))
                     }
                 }

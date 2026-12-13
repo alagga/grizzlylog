@@ -12,6 +12,19 @@ data class FeedbackQueue(val parts:List<FeedbackPart>,val known:Boolean) {
     fun sent(part:FeedbackPart,receipts:Map<String,String>)=!part.missing && receipts[part.id]==part.signature
     fun complete(receipts:Map<String,String>)=known && parts.all { sent(it,receipts) }
 }
+data class PortableFeedbackReceipts(val receipts:Map<String,String>,val missingMedia:Set<String>)
+
+/** Keep the original confirmation only for the same stable part and unchanged
+ * message text when the device-local attachment URI is removed for backup. */
+object FeedbackBackup {
+    fun portable(before:FeedbackQueue,after:FeedbackQueue,receipts:Map<String,String>,priorMedia:Set<String>):PortableFeedbackReceipts {
+        val sent=before.parts.filter { before.sent(it,receipts) }.associateBy { it.id }
+        val matches=after.parts.filter { p->!p.missing && sent[p.id]?.text==p.text }
+        val rebound=matches.associate { it.id to it.signature }
+        val media=matches.filter { sent[it.id]?.video!=null }.map { it.id }.toSet()
+        return PortableFeedbackReceipts(receipts+rebound,priorMedia+media)
+    }
+}
 object FeedbackWorkflow {
     /** Local explicit substitutions, never change the coach's source film flags.
      * Each original individual requirement maps to one unused slot of the same exercise. */

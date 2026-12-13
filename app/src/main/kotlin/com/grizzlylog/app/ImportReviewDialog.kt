@@ -101,7 +101,7 @@ private fun ReviewRow.filter():ReviewFilter=when(section) {
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,allowTour:Boolean,historicalOnly:Boolean=false,onClose:()->Unit) {
+fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(ReviewTarget)->Unit,onExternal:(ReviewTarget)->Unit,allowTour:Boolean,historicalOnly:Boolean=false,onLocalEdit:((ReviewTarget)->Unit)?=null,onClose:()->Unit) {
     val context=LocalContext.current
     val prefs=context.getSharedPreferences("import-review",android.content.Context.MODE_PRIVATE)
     val scope=remember(state.sheet) { PlanParser.digest(state.sheet) }
@@ -169,7 +169,11 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
             if(action==SnackbarResult.ActionPerformed) acknowledge(row.key,!next)
         }
     }
-    fun open(target:ReviewTarget) { interacted=true;openFailed=false;runCatching { uriHandler.openUri(link(target.tab,target.finding?.cell.orEmpty())) }.onSuccess { lastTarget=target;onExternal(target) }.onFailure { openFailed=true } }
+    fun open(target:ReviewTarget) {
+        interacted=true;openFailed=false
+        if(onLocalEdit!=null) { lastTarget=target;onLocalEdit(target);return }
+        runCatching { uriHandler.openUri(link(target.tab,target.finding?.cell.orEmpty())) }.onSuccess { lastTarget=target;onExternal(target) }.onFailure { openFailed=true }
+    }
     fun check(target:ReviewTarget) { interacted=true;lastTarget=target;onRecheck(target) }
     val result=recheck?.takeIf { it.sheet==state.sheet }
     val checking=result?.running==true
@@ -262,7 +266,7 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                     }
                 }
                 if(helpOpen) {
-                    if(historicalOnly) GrizzlyHelpDialog(overview=R.string.help_archive_review,onClose={helpOpen=false})
+                    if(historicalOnly) GrizzlyHelpDialog(overview=if(onLocalEdit!=null) R.string.help_xlsx_review else R.string.help_archive_review,onClose={helpOpen=false})
                     else GrizzlyHelpDialog(includeReview=true,onReplay={startTour()},replayEnabled=safe,onClose={helpOpen=false})
                 }
                 if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -357,7 +361,7 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                         OutlinedCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).semantics {
                             if(canIgnore) customActions=listOf(CustomAccessibilityAction(ignoreAction) { toggleIgnored(row);true })
                         }.combinedClickable(
-                            enabled=!checking,onClickLabel=stringResource(R.string.review_open_cell),onLongClickLabel=stringResource(R.string.review_copy),
+                            enabled=!checking,onClickLabel=stringResource(if(onLocalEdit!=null) R.string.xlsx_save_cell else R.string.review_open_cell),onLongClickLabel=stringResource(R.string.review_copy),
                             onClick={open(target)},onLongClick={interacted=true;clipboard.setText(AnnotatedString(copyText));coroutineScope.launch { snackbar.showSnackbar(copied,duration=SnackbarDuration.Short) }})) {
                             Column(Modifier.padding(start=12.dp,end=8.dp,top=6.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                 Row(verticalAlignment=Alignment.CenterVertically) {

@@ -2,45 +2,193 @@ package com.grizzlylog.app
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.grizzlylog.core.SpreadsheetLink
+import com.grizzlylog.core.*
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.*
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipEntry
 
-/** Portable, bounded, additive application backup. Never contains OAuth tokens,
- * signing material, video files or write ownership journals. Cached grids are
- * structured training snapshots, NOT full-fidelity native Excel workbooks. */
-class PlanLibraryBackup(context:Context,private val settings:SharedPreferences) {
+/** Portable additive backup. V3 ZIP contains a bounded JSON manifest and
+ * exact original/working XLSX files; old v1/v2 JSON imports remain supported.
+ * Never exports credentials, write-ownership journals or external video files. */
+class PlanLibraryBackup(private val context:Context,private val settings:SharedPreferences) {
     private val cache=PlanCache(context)
     private val archive=BlockArchive(context)
     private val library=StatisticsArchive(context)
     private val local=LocalTraining(context)
+    private val workbooks=WorkbookStore(context)
     private val visibility=context.getSharedPreferences("plan_visibility_v1",Context.MODE_PRIVATE)
     private val statsUi=context.getSharedPreferences("statistics_ui",Context.MODE_PRIVATE)
-    companion object { const val MAX_BYTES=48_000_000;private const val FORMAT="grizzlylog-full-v2" }
+    private fun prefs(name:String)=context.getSharedPreferences(name,Context.MODE_PRIVATE)
+    companion object {
+        const val MAX_BYTES=48_000_000
+        private const val MAX_ARCHIVE=160_000_000L
+        private const val V2="grizzlylog-full-v2"
+        private const val V3="grizzlylog-full-v3"
+        private val hash=Regex("[0-9a-f]{64}")
+        private val planKey=Regex("plan_[0-9a-f]{64}_(seen|unread|manual_block)")
+        private val workbookPath=Regex("workbooks/[0-9a-f]{64}/(original|edited)\\.xlsx")
+    }
     private fun array(a:JSONArray)= (0 until a.length()).map { a.getJSONObject(it) }
-    fun export(active:CachedPlan?,title:String):String {
+    private fun ids(a:JSONArray):Set<String> = (0 until a.length()).map { a.getString(it) }.toSet()
+    private fun records(active:CachedPlan?,title:String):Map<String,RetainedPlan> {
         val records=library.retainedPlans().associateBy { it.id }.toMutableMap()
         if(active!=null) records[active.sheet]=library.connectedSnapshot(active,archive,title)
+        return records
+    }
+    private fun localMetadata():JSONObject {
+        val history=JSONObject()
+        for((k,v) in prefs("history_observations_v1").all) if(hash.matches(k) && v is String) history.put(k,v)
+        val ignored=JSONObject()
+        for((k,v) in prefs("import-review").all) if(hash.matches(k) && v is Set<*>)
+            ignored.put(k,JSONArray(v.filterIsInstance<String>()))
+        val tours=JSONObject()
+        for((k,v) in prefs("guided-tours").all) if(v is Boolean) tours.put(k,v)
+        val plans=JSONObject()
+        for((k,v) in settings.all) if(planKey.matches(k)) {
+            if(v is String) plans.put(k,v)
+            else if(v is Set<*>) plans.put(k,JSONArray(v.filterIsInstance<String>()))
+        }
+        return JSONObject().put("history",history).put("ignored",ignored).put("tours",tours).put("plans",plans)
+            .put("diagnosticCapacity",prefs("diagnostics").getInt("capacity_mib",1).coerceIn(1,8))
+    }
+    private fun manifest(records:Map<String,RetainedPlan>,active:CachedPlan?,fileIds:List<String>):JSONObject {
         val config=JSONObject()
         for(key in listOf("rest_enabled","rest_asked","custom_tabs","auto_sync_paused")) {
             if(settings.contains(key)) config.put(key,settings.getBoolean(key,false))
         }
         config.put("coverage_suppressed",statsUi.getBoolean("coverage_suppressed",false))
-        val training=local.export()
-        require(training.length<=12_000_000)
-        val root=JSONObject().put("format",FORMAT).put("training",JSONObject(training)).put("settings",config)
+        val training=local.export();require(training.length<=12_000_000)
+        return JSONObject().put("format",V3).put("training",JSONObject(training)).put("settings",config)
             .put("active",active?.sheet ?: JSONObject.NULL).put("activeTab",active?.tab?.id ?: JSONObject.NULL)
+            .put("workbooks",JSONArray(fileIds)).put("localMetadata",localMetadata())
             .put("sources",JSONArray(records.values.map { p->JSONObject().put("id",p.id).put("title",p.title).put("total",p.total)
                 .put("enabled",!visibility.getBoolean(p.id,false)).put("snapshots",JSONArray(p.snapshots.map(cache::encode))) }))
-        return root.toString().also { require(it.toByteArray(Charsets.UTF_8).size<=MAX_BYTES) }
     }
-    /** Validate every source and workout before writing. Restore adds missing
-     * records and never replaces an existing connected plan or cached block. */
+    fun exportZip(output:OutputStream,active:CachedPlan?,title:String) {
+        val records=records(active,title)
+        require(records.size<=100)
+        val fileIds=records.keys.filter { workbooks.has(it) }
+        val manifest=manifest(records,active,fileIds).toString().toByteArray(Charsets.UTF_8)
+        require(manifest.size<=MAX_BYTES)
+        var total=0L
+        ZipOutputStream(output).use { zip->
+            fun add(path:String,bytes:ByteArray) {
+                total+=bytes.size;require(total<=MAX_ARCHIVE)
+                zip.putNextEntry(ZipEntry(path));zip.write(bytes);zip.closeEntry()
+            }
+            add("manifest.json",manifest)
+            for(id in fileIds) {
+                val files=requireNotNull(workbooks.files(id))
+                val prefix="workbooks/"+PlanParser.digest(id)+"/"
+                add(prefix+"original.xlsx",files.original)
+                files.edited?.let { add(prefix+"edited.xlsx",it) }
+            }
+            // The currently connected plan is also retained in the manifest;
+            // this convenience XLSX is a values-only export of available blocks.
+            if(active!=null) runCatching { workbooks.generated(records.getValue(active.sheet)) }.getOrNull()?.let { add("active-snapshot.xlsx",it) }
+        }
+    }
+    private fun readLimited(input:InputStream,max:Int):ByteArray {
+        val out=ByteArrayOutputStream();val buffer=ByteArray(8192)
+        while(true) { val n=input.read(buffer);if(n<0) break;require(out.size()+n<=max);out.write(buffer,0,n) }
+        return out.toByteArray()
+    }
+    fun restoreFrom(input:InputStream,allowConnect:Boolean):Int {
+        val buffered=BufferedInputStream(input)
+        buffered.mark(4);val a=buffered.read();val b=buffered.read();buffered.reset()
+        if(a!=80 || b!=75) return restore(readLimited(buffered,MAX_BYTES).toString(Charsets.UTF_8),allowConnect)
+        // Stage only validated, fixed-shape entry names; never extract to an
+        // arbitrary path or replace app files before validation.
+        val temp=File(context.cacheDir,"restore-"+java.util.UUID.randomUUID()).apply { check(mkdirs()) }
+        val staged=mutableMapOf<String,File>();var total=0L
+        try {
+            ZipInputStream(buffered).use { zip->
+                var count=0
+                while(true) {
+                    val entry=zip.nextEntry ?: break
+                    val path=entry.name
+                    require(++count<=202 && !entry.isDirectory && path !in staged &&
+                        (path=="manifest.json" || path=="active-snapshot.xlsx" || workbookPath.matches(path)))
+                    val max=if(path=="manifest.json") MAX_BYTES else XlsxWorkbook.MAX_FILE
+                    val file=File(temp,count.toString())
+                    file.outputStream().use { out->
+                        val buffer=ByteArray(8192);var written=0
+                        while(true) { val n=zip.read(buffer);if(n<0) break;written+=n;total+=n
+                            require(written<=max && total<=MAX_ARCHIVE);out.write(buffer,0,n) }
+                    }
+                    staged[path]=file;zip.closeEntry()
+                }
+            }
+            val root=JSONObject(requireNotNull(staged["manifest.json"]).readText(Charsets.UTF_8))
+            require(root.getString("format")==V3)
+            val fileIds=ids(root.getJSONArray("workbooks"));require(fileIds.size<=100)
+            val paths=mutableSetOf("manifest.json")
+            if("active-snapshot.xlsx" in staged) { XlsxWorkbook.read(staged.getValue("active-snapshot.xlsx").readBytes());paths.add("active-snapshot.xlsx") }
+            for(id in fileIds) {
+                require(SpreadsheetLink.parse(id)==id)
+                val prefix="workbooks/"+PlanParser.digest(id)+"/"
+                val original=requireNotNull(staged[prefix+"original.xlsx"]).readBytes()
+                XlsxWorkbook.read(original)
+                if(WorkbookStore.isNative(id)) require(WorkbookStore.nativeId(original)==id)
+                paths.add(prefix+"original.xlsx")
+                staged[prefix+"edited.xlsx"]?.let { XlsxWorkbook.read(it.readBytes());paths.add(prefix+"edited.xlsx") }
+            }
+            require(staged.keys==paths)
+            return restoreRoot(root,allowConnect,fileIds) { id->
+                val prefix="workbooks/"+PlanParser.digest(id)+"/"
+                WorkbookFiles(staged.getValue(prefix+"original.xlsx").readBytes(),staged[prefix+"edited.xlsx"]?.readBytes())
+            }
+        } finally { temp.deleteRecursively() }
+    }
     fun restore(raw:String,allowConnect:Boolean):Int {
         require(raw.toByteArray(Charsets.UTF_8).size<=MAX_BYTES)
         val root=JSONObject(raw)
         if(root.getString("format")=="grizzlylog-v1") return local.restore(raw)
-        require(root.getString("format")==FORMAT)
+        require(root.getString("format")==V2)
+        return restoreRoot(root,allowConnect,emptySet()) { error("No workbook") }
+    }
+    private fun validateMetadata(root:JSONObject?):JSONObject? {
+        if(root==null) return null
+        fun entries(key:String,max:Int,block:(String,Any)->Unit) {
+            val obj=root.optJSONObject(key) ?: return
+            require(obj.length()<=max)
+            for(k in obj.keys()) block(k,obj.get(k))
+        }
+        entries("history",100000) { k,v->
+            require(hash.matches(k) && v is String && v.length<=10000)
+            require(JSONObject(v).getString("name").length<=1000)
+        }
+        entries("ignored",100) { k,v->require(hash.matches(k) && v is JSONArray && v.length()<=100000 && ids(v).all(hash::matches)) }
+        entries("tours",1000) { k,v->require(k.length in 1..200 && v is Boolean) }
+        entries("plans",1000) { k,v->
+            require(planKey.matches(k))
+            if(k.endsWith("_manual_block")) require(v is String && v.toIntOrNull()!=null)
+            else require(v is JSONArray && v.length()<=1000 && ids(v).all { it.toIntOrNull()!=null })
+        }
+        return root
+    }
+    private fun mergeMetadata(meta:JSONObject?) {
+        if(meta==null) return
+        for((key,name) in listOf("history" to "history_observations_v1","ignored" to "import-review","tours" to "guided-tours","plans" to "")) {
+            val obj=meta.optJSONObject(key) ?: continue
+            val target=if(name.isEmpty()) settings else prefs(name)
+            val edit=target.edit()
+            for(k in obj.keys()) if(!target.contains(k)) when(val value=obj.get(k)) {
+                is String->edit.putString(k,value)
+                is Boolean->edit.putBoolean(k,value)
+                is JSONArray->edit.putStringSet(k,ids(value))
+            }
+            check(edit.commit())
+        }
+        if(!prefs("diagnostics").contains("capacity_mib"))
+            check(prefs("diagnostics").edit().putInt("capacity_mib",meta.optInt("diagnosticCapacity",1).let { if(it==8)8 else 1 }).commit())
+    }
+    /** Validate all records first. Restore adds missing IDs/blocks/files; no
+     * existing local data, connection, edited workbook or remote sheet is replaced. */
+    private fun restoreRoot(root:JSONObject,allowConnect:Boolean,fileIds:Set<String>,files:(String)->WorkbookFiles):Int {
         val training=root.getJSONObject("training");require(training.getString("format")=="grizzlylog-v1")
         val workouts=training.getJSONArray("sessions");require(workouts.length()<=5000)
         val sessions=array(workouts).map { LocalSession.read(it) };require(sessions.map { it.id }.distinct().size==sessions.size)
@@ -61,9 +209,11 @@ class PlanLibraryBackup(context:Context,private val settings:SharedPreferences) 
             require(plans.map { it.tab.id }.distinct().size==plans.size)
             RetainedPlan(id,title,total,plans)
         }
-        require(records.map { it.id }.distinct().size==records.size)
+        require(records.map { it.id }.distinct().size==records.size && fileIds.all { id->records.any { it.id==id } })
+        require(records.filter { WorkbookStore.isNative(it.id) }.all { it.id in fileIds || workbooks.has(it.id) })
         val active=root.optString("active").takeIf { !root.isNull("active") && it.isNotBlank() }
         val selected=if(active!=null) {
+            require(!WorkbookStore.isNative(active))
             val record=records.single { it.id==active }
             record.snapshots.single { it.tab.id==root.getInt("activeTab") }
         } else null
@@ -71,10 +221,13 @@ class PlanLibraryBackup(context:Context,private val settings:SharedPreferences) 
         for(key in listOf("rest_enabled","rest_asked","custom_tabs","coverage_suppressed"))
             if(config.has(key)) require(config.get(key) is Boolean)
         require(training.toString().length<=12_000_000)
-        // All parsing completed. Non-destructive merges; a partial I/O failure
-        // does not delete existing data or switch the active connection.
+        val meta=validateMetadata(root.optJSONObject("localMetadata"))
+        // Non-destructive multi-store merge; a failed I/O can leave additional
+        // restored files, but no existing data is removed or overwritten.
+        for(id in fileIds) workbooks.restore(id,files(id))
         for(record in records) library.retain(record,preferExisting=true)
         val count=local.restore(training.toString())
+        mergeMetadata(meta)
         val ve=visibility.edit()
         for(s in sourceObjects) if(!visibility.contains(s.getString("id")))
             ve.putBoolean(s.getString("id"),!s.optBoolean("enabled",true))
@@ -83,7 +236,6 @@ class PlanLibraryBackup(context:Context,private val settings:SharedPreferences) 
         for(key in listOf("rest_enabled","rest_asked","custom_tabs"))
             if(config.has(key)) edit.putBoolean(key,config.getBoolean(key))
         if(config.has("coverage_suppressed")) check(statsUi.edit().putBoolean("coverage_suppressed",config.getBoolean("coverage_suppressed")).commit())
-        // Restore never grants write authority or imports a foreign journal.
         edit.putBoolean("auto_sync_paused",true)
         if(allowConnect && selected!=null) {
             val record=records.single { it.id==selected.sheet }
