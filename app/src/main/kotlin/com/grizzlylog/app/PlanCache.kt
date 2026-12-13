@@ -11,9 +11,9 @@ data class CachedPlan(val sheet:String,val tab:SheetTab,val tabs:List<SheetTab>,
 class PlanCache(context:Context,path:String="last-plan-v1.json") {
     private val file=AtomicFile(File(context.filesDir,path).apply { parentFile?.mkdirs() })
     private fun pairs(v:Set<Pair<Int,Int>>)=JSONArray(v.map { JSONArray(listOf(it.first,it.second)) })
-    @Synchronized fun save(p:CachedPlan) {
+    fun encode(p:CachedPlan):JSONObject {
         val g=p.data.grid
-        val o=JSONObject().put("fetchedAt",p.fetchedAt).put("sheet",p.sheet).put("tab",JSONObject().put("id",p.tab.id).put("name",p.tab.name))
+        return JSONObject().put("fetchedAt",p.fetchedAt).put("sheet",p.sheet).put("tab",JSONObject().put("id",p.tab.id).put("name",p.tab.name))
             .put("tabs",JSONArray(p.tabs.map { JSONObject().put("id",it.id).put("name",it.name) }))
             .put("rows",JSONArray(g.rows.map { JSONArray(it.dropLastWhile { v->v.isEmpty() }) }))
             .put("hiddenRows",JSONArray(g.hiddenRows.toList())).put("hiddenColumns",JSONArray(g.hiddenColumns.toList()))
@@ -21,6 +21,9 @@ class PlanCache(context:Context,path:String="last-plan-v1.json") {
             .put("dates",pairs(g.dateCells)).put("confirmedNonDates",pairs(g.confirmedNonDateCells)).put("red",pairs(p.data.redCells))
             .put("links",JSONArray(p.data.links.map { (k,v)->JSONArray(listOf(k.first,k.second,JSONArray(v))) }))
             .put("names",JSONArray(p.names.map { (k,v)->JSONArray(listOf(k.first,k.second,v)) }))
+    }
+    @Synchronized fun save(p:CachedPlan) {
+        val o=encode(p)
         val out=file.startWrite()
         try { out.write(o.toString().toByteArray(Charsets.UTF_8));file.finishWrite(out) }
         catch(e:Throwable) { file.failWrite(out);throw e }
@@ -34,7 +37,9 @@ class PlanCache(context:Context,path:String="last-plan-v1.json") {
     }
     @Synchronized fun read():CachedPlan? {
         if(!file.baseFile.exists()) return null
-        val o=JSONObject(file.readFully().toString(Charsets.UTF_8))
+        return decode(JSONObject(file.readFully().toString(Charsets.UTF_8)))
+    }
+    fun decode(o:JSONObject):CachedPlan {
         fun list(k:String)=o.getJSONArray(k).let { a->(0 until a.length()).map { a.get(it) } }
         fun ints(k:String)=list(k).map { (it as Number).toInt() }.toSet()
         fun pairs(k:String)=list(k).map { it as JSONArray }.map { it.getInt(0) to it.getInt(1) }.toSet()

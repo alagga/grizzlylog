@@ -76,7 +76,7 @@ fun workoutNoteEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<Arc
     return local+imported
 }
 @Composable
-fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab?,selectedPlan:PlanProjection?,archive:ArchiveState,modifier:Modifier=Modifier) {
+fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab?,selectedPlan:PlanProjection?,archive:ArchiveState,modifier:Modifier=Modifier,archived:List<StatisticsSource> = emptyList()) {
     var query by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var mode by rememberSaveable { mutableIntStateOf(0) }
@@ -85,9 +85,13 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
         if(selectedTab!=null && selectedPlan!=null) map[selectedTab.id]=ArchivedBlock(selectedTab,selectedPlan,0)
         map.values.sortedByDescending { PlanSelection.number(it.tab.name) ?: -1 }
     }
-    var grouped by remember(sessions,sheet,blocks,mode) { mutableStateOf<Map<String,List<HistoryEntry>>?>(null) }
-    LaunchedEffect(sessions,sheet,blocks,mode) {
-        if(mode==0) grouped=withContext(Dispatchers.Default) { historyEntries(sessions,sheet,blocks).groupBy { ExerciseNames.historyKey(it.name) } }
+    var grouped by remember(sessions,sheet,blocks,mode,archived) { mutableStateOf<Map<String,List<HistoryEntry>>?>(null) }
+    LaunchedEffect(sessions,sheet,blocks,mode,archived) {
+        if(mode==0) grouped=withContext(Dispatchers.Default) {
+            val main=historyEntries(sessions,sheet,blocks)
+            val old=archived.flatMap { historyEntries(sessions,it.id,it.blocks) }
+            (main+old).distinctBy { it.id }.groupBy { ExerciseNames.historyKey(it.name) }
+        }
     }
     val visible=remember(grouped,query) { grouped.orEmpty().entries.filter { (_,v)->v.any { it.name.contains(query,true) } }.sortedBy { it.value.first().label.title.lowercase() } }
     LazyColumn(modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)) {
