@@ -73,7 +73,7 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if(shownMode=="history") holder.SaveableStateProvider("history") {
-                HistoryScreen(sessions,sheet,selectedTab,selectedPlan,archive,Modifier.fillMaxSize())
+                HistoryScreen(sessions,sheet,selectedTab,selectedPlan,archive,Modifier.fillMaxSize(),sources.filter { it.id!=sheet })
             } else holder.SaveableStateProvider("charts-v2") {
                 StatisticsDashboard(sessions,sheet,selectedTab,selectedPlan,archive,sources,loading,shownMode,Modifier.fillMaxSize(),coverageRequest)
             }
@@ -96,7 +96,13 @@ private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,select
     var detailKey by rememberSaveable { mutableStateOf<String?>(null) }
     var sessionDetail by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    val detached=remember(sources,sheet) { sources.filter { it.id!=sheet } }
+    val detachedRaw=remember(sources,sheet) { sources.filter { it.id!=sheet } }
+    var detached by remember(detachedRaw,sessions) { mutableStateOf(detachedRaw) }
+    LaunchedEffect(detachedRaw,sessions) {
+        detached=withContext(Dispatchers.Default) { detachedRaw.map { source->
+            if(source.blocks.isEmpty()) source else source.copy(data=StatisticsProjection.build(sessions,source.id,source.blocks))
+        } }
+    }
     val blocks=remember(sheet,selectedTab,selectedPlan,archive.blocks,archive.sheet) {
         val map=if(archive.sheet==sheet) archive.blocks.toMutableMap() else mutableMapOf()
         if(selectedTab!=null && selectedPlan!=null) map[selectedTab.id]=ArchivedBlock(selectedTab,selectedPlan,0)

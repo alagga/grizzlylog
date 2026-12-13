@@ -69,8 +69,12 @@ class SheetsReader(private val token: String,private val timing:(String,Int)->Un
     internal fun richRanges(id:String,ranges:List<String>,fields:String):JSONObject =
         get(id,mapOf("fields" to fields),ranges=ranges)
 
+    var workbookTitle:String?=null
+        private set
     fun tabs(id: String): List<SheetTab> {
-        val sheets=get(id,mapOf("fields" to "sheets(properties(sheetId,title,sheetType,hidden))")).getJSONArray("sheets")
+        val result=get(id,mapOf("fields" to "properties(title),sheets(properties(sheetId,title,sheetType,hidden))"))
+        workbookTitle=result.optJSONObject("properties")?.optString("title")?.takeIf { it.isNotBlank() }?.take(200)
+        val sheets=result.getJSONArray("sheets")
         return (0 until sheets.length()).mapNotNull { i ->
             val p=sheets.getJSONObject(i).getJSONObject("properties")
             if (p.optBoolean("hidden") || p.optString("sheetType")!="GRID") null
