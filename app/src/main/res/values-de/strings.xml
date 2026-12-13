@@ -457,7 +457,7 @@
     <string name="stats_per_session">Pro Training</string>
     <string name="stats_per_week">Pro Woche</string>
     <string name="stats_load">Höchstes Gewicht</string>
-    <string name="stats_volume">Volumen (Gewicht × Wdh.)</string>
+    <string name="stats_volume">Volumen</string>
     <string name="stats_rpe">Mittlere Satz-RPE</string>
     <string name="stats_e1rm">Geschätztes 1RM</string>
     <string name="stats_e1rm_info">RPE-adjustierte Epley-Schätzung: Gewicht × (1 + (Wdh. + 10 − RPE) / 30). Nur saubere positive Sätze mit RPE 6–10 und maximal 10 effektiven Wiederholungen; ein maximaler Single entspricht dem Gewicht.</string>
@@ -468,7 +468,7 @@
     <string name="stats_coverage">Messwerte: %1$d / %2$d</string>
     <string name="stats_points">%1$d / %2$d Punkte</string>
     <string name="stats_tap_point">Punkt antippen</string>
-    <string name="help_statistics">Die Übersicht zeigt die geschätzte Maximalkraft der drei Wettkampfübungen und Session RPE. Unter Übungen wählst du Mainlifts, Varianten oder Assistenzen; Varianten bleiben getrennt. Höchstes Gewicht, Volumen (Gewicht mal Wiederholungen), mittlere Satz-RPE und e1RM pro Training oder Woche. e1RM verwendet RPE-adjustierte Epley-Schätzung nur für saubere Sätze mit RPE 6 bis 10 und höchstens 10 effektiven Wdh.; maximaler Single entspricht dem Gewicht. Fehlende Werte werden nicht geschätzt; Messwert-Abdeckung steht am Diagramm. Bei BW zählt nur Zusatzgewicht. Halbe Wdh. zählen zum Volumen, nicht zum e1RM. Tippe auf einen Punkt oder nutze die Pfeile; die Zahlen filtern die letzten 12, 30 oder 60 Punkte. Reihenfolge Block/Woche/Tag, keine erfundenen Daten. Unter Einstellungen > Altpläne importierst du separate Google-Tabellen schreibgeschützt und öffnest dort die jeweilige Import-Prüfung. Unter Verlauf innerhalb der Statistik findest du die einzelnen Übungssätze des verbundenen Plans und alle lokalen Trainings mit Suche. Alle Pläne kombiniert nummerierte überschneidungsfreie Blöcke; Überschneidungen haben Vorrang im aktuellen Plan, andere siehst du in der jeweiligen Quelle. Unvollständige Archive und nicht eindeutige Sätze sind gekennzeichnet. Bei älteren Plänen kann die Abdeckung geringer sein.</string>
+    <string name="help_statistics">Mainlifts zeigt Kniebeuge, Bankdrücken und Kreuzheben getrennt: geschätztes 1RM aus den letzten 12 erfassten Trainings, letzter bekannter Wert in diesem Ausschnitt und bester verfügbarer Wert der gewählten Datenquelle. Session RPE steht darunter. Tippe auf eine Karte für ein großes Diagramm. Wähle geschätztes 1RM, höchstes Gewicht, Volumen (kg mal Wdh.) oder mittlere Satz-RPE. Volumen startet pro Woche, andere Kennzahlen pro Training; Session RPE bleibt pro Training. Letzte 12, Letzte 30 oder Alle filtert geordnete Punkte, keine Kalendertage. Die X-Achse zeigt Block/Woche/Tag oder Block/Woche; # bezeichnet bei unbekannten Nummern die Punktreihenfolge. Tippe auf einen Punkt oder nutze Zurück und Weiter, um Wert, Herkunft und Messwert-Abdeckung zu sehen. Lücken sind keine Nullwerte; Linien werden bei fehlenden Werten oder Unterbrechungen getrennt. e1RM nutzt RPE-adjustierte Epley-Schätzung für saubere positive Sätze mit RPE 6–10 und maximal 10 effektiven Wdh.; maximaler Single entspricht dem Gewicht. Bei BW zählt nur Zusatzlast. Halbe Wdh. zählen zum Volumen, nicht zum e1RM. Weitere Übungen listet Varianten und Assistenzen getrennt mit Suche. Verlauf enthält einzelne Sätze des verbundenen Plans und lokale Trainings. Bei Altplänen gibt es eine Quellenauswahl; überschneidende oder nicht nummerierte Archivblöcke sind nur einzeln verfügbar. Das Warnsymbol öffnet die Datenabdeckung. Altplanimport und Prüfung bleiben unter Einstellungen > Altpläne. Keine erfundenen Kalenderdaten.</string>
     <string name="stats_squat">Kniebeuge</string>
     <string name="stats_bench">Bankdrücken</string>
     <string name="stats_deadlift">Kreuzheben</string>
@@ -515,4 +515,19 @@
     <string name="auto_sync_connection_info">Bestätigte Trainingseinträge werden lokal gespeichert und bei vorhandener Berechtigung automatisch mit diesem verbundenen Plan synchronisiert. Altpläne bleiben schreibgeschützt. In den Einstellungen kannst du die Synchronisierung pausieren.</string>
     <string name="auto_sync_setting">Automatische Synchronisierung</string>
     <string name="auto_sync_setting_info">Standardmäßig aktiv für den verbundenen Plan. Pausieren behält neue Einträge lokal; beim Fortsetzen werden passende gespeicherte Einträge synchronisiert.</string>
+    <string name="stats_other">Weitere Übungen</string>
+    <string name="stats_main_intro">Wettkampfübungen · letzte 12 erfasste Trainings. Tippe auf einen Lift für Details.</string>
+    <string name="stats_open_chart">Diagramm öffnen</string>
+    <string name="stats_last_value">Letzter Messwert</string>
+    <string name="stats_best_all">Bestwert · gesamt</string>
+    <string name="stats_mean_visible">Ø · gezeigte Trainings</string>
+    <string name="stats_session_metric">Pro Training</string>
+    <string name="stats_data_info">Datenabdeckung</string>
+    <string name="stats_archive_incomplete">Einige Archivblöcke sind nicht verfügbar.</string>
+    <string name="stats_last_n">Letzte %1$d</string>
+    <string name="stats_axis_week">Block / Woche · # = Punktreihenfolge, falls unbekannt</string>
+    <string name="stats_axis_session">Block / Woche / Tag · # = Punktreihenfolge, falls unbekannt</string>
+    <string name="stats_previous_point">Zurück</string>
+    <string name="stats_next_point">Weiter</string>
+    <string name="stats_chart_accessibility">Diagramm mit %1$d geordneten Punkten. In der Detailansicht einzelne Messwerte über Zurück und Weiter auswählen.</string>
 </resources>

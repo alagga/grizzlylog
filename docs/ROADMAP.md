@@ -66,3 +66,5 @@ Build49 integrated, CI verified and standalone APK extracted; see [focused audit
 Build 50 GL-023: consolidate statistics/history and move detached plan management to Settings. Small usability refinement of GL-021, no additional P0–P3 deviation. Continue actual data and device acceptance, P1 and GL-009.
 
 Build50 integrated with CI verification; device/source acceptance remains open. See [focused audit](audits/2026-12-12-build50.md).
+
+Build 51 GL-024: user explicitly approves default-on active-plan automatic sync after one normal workout test, before remaining P1 normal/offline acceptance. Continue daily logs and database/backup comparison on test copy. User-requested SBD-first visual refinement of GL-006 in parallel. No permission to release production APK or change workflow. GL-009 remains mandatory.

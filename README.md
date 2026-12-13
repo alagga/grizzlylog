@@ -11,7 +11,7 @@ Dein Coach arbeitet weiterhin in Google Sheets; GrizzlyLog macht den Trainingspl
 - Training lokal dokumentieren, Pausentimer und Session-RPE nutzen.
 - Übungsfeedback und Trainingsvideos für den Coach vorbereiten.
 - Statistik, Übungsverlauf, historische Pläne und Wettkampfkalender.
-- Google-Sheets-Synchronisierung mit Schutz der Coach-Vorgaben; automatische Schreibtests nur für ausdrücklich aktivierte Testkopien.
+- Google-Sheets-Synchronisierung mit Schutz der Coach-Vorgaben; automatische Synchronisierung des verbundenen Plans standardmäßig aktiv; Tests weiterhin nur mit einer Testkopie.
 
 ## Entwicklungsstand / Development status
 

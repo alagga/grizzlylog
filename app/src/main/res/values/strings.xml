@@ -457,7 +457,7 @@
     <string name="stats_per_session">Per workout</string>
     <string name="stats_per_week">Per week</string>
     <string name="stats_load">Heaviest weight</string>
-    <string name="stats_volume">Volume (weight × reps)</string>
+    <string name="stats_volume">Volume</string>
     <string name="stats_rpe">Mean set RPE</string>
     <string name="stats_e1rm">Estimated 1RM</string>
     <string name="stats_e1rm_info">RPE-adjusted Epley estimate: weight × (1 + (reps + 10 − RPE) / 30). Only clean positive sets with RPE 6–10 and up to 10 effective reps; a maximal single equals the load.</string>
@@ -468,7 +468,7 @@
     <string name="stats_coverage">Measurements: %1$d / %2$d</string>
     <string name="stats_points">%1$d / %2$d points</string>
     <string name="stats_tap_point">Tap a point</string>
-    <string name="help_statistics">Overview shows estimated maximal strength of the three competition lifts and Session RPE. In Exercises choose main lifts, variations or accessories; variants remain separate. Heaviest load, volume (weight times reps), mean set RPE and estimated 1RM per workout or week. e1RM uses RPE-adjusted Epley only for clean sets with RPE 6 to 10 and up to 10 effective reps; a maximal single equals the load. Missing values are not estimated; coverage is shown on each chart. BW uses additional load only. Half reps count toward volume, not e1RM. Tap a point or use arrows; numbers filter the last 12, 30 or 60 points. Ordered by block/week/day, not invented dates. In Settings > Archived plans, import a separate Google spreadsheet read-only without connecting or changing it, and open its import review there. History inside Stats lists raw exercise sets from the connected plan and all local workouts, with search. All plans combines nonoverlapping numbered blocks, current plan takes precedence, others remain in their individual source. Incomplete archives and ambiguous sets are indicated. Older plans may have lower coverage.</string>
+    <string name="help_statistics">Main lifts shows squat, bench press and deadlift separately: estimated 1RM from the latest 12 recorded workouts, latest known value in that window and best available value across the chosen source. Session RPE is below the lifts. Tap a card for a full-size chart. Choose estimated 1RM, heaviest weight, volume (kg times reps), or mean set RPE; volume defaults to weekly aggregation, others to workouts. Session RPE is per workout. Last 12, Last 30, or All filters ordered points, not calendar days. Numeric X labels are block/week/day or block/week; # labels are ordinal points when these numbers are unknown. Tap a point or use Previous and Next to inspect its value, source label and measurement coverage. Gaps are not zero and lines break on missing data or discontinuities. e1RM uses RPE-adjusted Epley for clean positive sets with RPE 6–10 and up to 10 effective reps; a maximal single equals the load. BW uses additional load only. Half reps count toward volume, not e1RM. Other exercises lists variations and accessories separately with search. History retains raw connected-plan sets and local workouts. Select a source only when archive plans exist; combined sources omit overlapping or unnumbered archive blocks, available individually. Warning icon opens data coverage. Settings > Archived plans manages read-only imports and reviews. No invented calendar dates.</string>
     <string name="stats_squat">Squat</string>
     <string name="stats_bench">Bench press</string>
     <string name="stats_deadlift">Deadlift</string>
@@ -515,4 +515,19 @@
     <string name="auto_sync_connection_info">Confirmed training entries are saved locally and synced automatically to this connected plan when permitted. Archived plans stay read-only. You can pause sync in Settings.</string>
     <string name="auto_sync_setting">Automatic synchronization</string>
     <string name="auto_sync_setting_info">On by default for the connected plan. Pause to keep new entries local; resume to sync matching saved entries.</string>
+    <string name="stats_other">Other exercises</string>
+    <string name="stats_main_intro">Competition lifts · latest 12 recorded workouts. Tap a lift for details.</string>
+    <string name="stats_open_chart">Open detailed chart</string>
+    <string name="stats_last_value">Latest measurement</string>
+    <string name="stats_best_all">Best · all available</string>
+    <string name="stats_mean_visible">Mean · shown workouts</string>
+    <string name="stats_session_metric">Per workout</string>
+    <string name="stats_data_info">Data coverage</string>
+    <string name="stats_archive_incomplete">Some archived blocks are unavailable.</string>
+    <string name="stats_last_n">Last %1$d</string>
+    <string name="stats_axis_week">Block / week · # = point order if unknown</string>
+    <string name="stats_axis_session">Block / week / day · # = point order if unknown</string>
+    <string name="stats_previous_point">Previous</string>
+    <string name="stats_next_point">Next</string>
+    <string name="stats_chart_accessibility">Chart with %1$d ordered points. In detail use Previous and Next to read individual measurements.</string>
 </resources>
