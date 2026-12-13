@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.grizzlylog.core.SpreadsheetLink
 
@@ -91,7 +92,12 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
     if(connectOpen) AlertDialog(onDismissRequest={connectOpen=false},title={Text(stringResource(R.string.plan_connection))},
         text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.plan_library_switch_info))
-            OutlinedTextField(connectLink,{connectLink=it.take(1000)},label={Text(stringResource(R.string.sheet_link))},singleLine=true)
+            OutlinedTextField(connectLink,{connectLink=it.take(1000)},label={Text(stringResource(R.string.sheet_link))},singleLine=true,
+                modifier=Modifier.fillMaxWidth(),trailingIcon={
+                    if(connectLink.isNotEmpty()) IconButton(onClick={connectLink=""}) {
+                        Icon(painterResource(R.drawable.ic_workout_close),stringResource(R.string.plan_link_clear))
+                    }
+                })
         }},confirmButton={TextButton(enabled=enabled&&SpreadsheetLink.parse(connectLink)!=null,onClick={connectOpen=false;onConnect(connectLink)}) { Text(stringResource(R.string.connect)) }},
         dismissButton={TextButton(onClick={connectOpen=false}) { Text(stringResource(android.R.string.cancel)) }})
 }
