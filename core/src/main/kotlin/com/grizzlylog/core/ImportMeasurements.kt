@@ -182,6 +182,25 @@ object ImportMeasurements {
             }
         }
     }
+    /** Result in a free Wdh/RPE cell alongside an immutable scalar coach load.
+     * Each short reps@RPE token uses that load, never the preceding slot's deviation. */
+    fun fixedWeightResults(raw:String,weight:String,count:Int,allowShort:Boolean):List<ImportedMeasurement?>? {
+        if(raw.isBlank() || PlanParser.decimal(weight)==null) return null
+        val parts=tokens(raw.trim()) ?: return null
+        if(parts.size !in 1..count) return null
+        val out=parts.map { p->
+            val e=explicit.matchEntire(p.body)
+            val s=short.matchEntire(p.body)
+            when {
+                CompletionMarkers.isGap(p.body) -> null
+                CompletionMarkers.isMarker(p.body) -> measured(p.raw,"",p.body,"")
+                e!=null && e.groupValues[1].isNotBlank() -> measured(p.raw,e.groupValues[1],e.groupValues[2],e.groupValues[3],note=p.note)
+                allowShort && s!=null -> measured(p.raw,s.groupValues[1],weight,s.groupValues[2],note=p.note)
+                else -> return null
+            }
+        }
+        return out.takeIf { it.any { m->m!=null } }
+    }
     fun grouped(raw:String,repField:String,count:Int):List<ImportedMeasurement?>? {
         if(raw.isBlank()) return emptyList()
         if(durationSeconds(repField)!=null) return timedGroup(raw,count)

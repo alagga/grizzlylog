@@ -168,7 +168,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
         }
         val editable=!saving && !checked
         val emptyChecked=checked && initial==null && sourceMarker==null && session.checked(k)
-        NumericCell(if(emptyChecked) "" else kg,{kg=it},"kg",s.kg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),compact,bodyweight=bodyweight)
+        NumericCell(if(emptyChecked) "" else kg,{kg=it},"kg",s.targetKg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),compact,bodyweight=bodyweight)
         PickerCell(if(emptyChecked) "" else reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(reps),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact,repGestures=true)
         PickerCell(if(emptyChecked) "" else rpe,{rpe=it},"RPE",s.rpe,TrainingInputs.rpeChoices,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact)
         FilledIconButton(onClick={
@@ -368,14 +368,14 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                             IconButton(onClick={personal=e.name},enabled=!saving) { Icon(painterResource(R.drawable.ic_edit_note),stringResource(R.string.edit_note)) }
                             IconButton(onClick={noteHistoryName=e.name}) { Icon(painterResource(R.drawable.ic_nav_history),stringResource(R.string.note_history)) }
                         }
-                        if(old!=null && different && (old.raw.isNotBlank() || old.sets.any { it.actual!=null || it.rawActual.isNotBlank() })) {
+                        if(old!=null && different && ((old.raw.isNotBlank() && old.sharedWeight==null) || old.sets.any { it.actual!=null || (it.rawActual.isNotBlank() && it.coachWeight.isBlank()) })) {
                             Surface(color=MaterialTheme.colorScheme.surfaceVariant,shape=MaterialTheme.shapes.small) {
                                 Column(Modifier.fillMaxWidth().padding(10.dp)) {
                                     Text(stringResource(R.string.previous_replacement),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
                                     Text(old.label.title,style=MaterialTheme.typography.titleSmall)
                                     if(old.label.detail.isNotBlank()) Text(old.label.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                    old.sets.forEach { s->(s.actual?.display() ?: s.rawActual).takeIf { it.isNotBlank() }?.let { Text(s.index.toString()+": "+it,style=MaterialTheme.typography.bodySmall) } }
-                                    if(old.raw.isNotBlank()) Text(old.raw,style=MaterialTheme.typography.bodySmall)
+                                    old.sets.forEach { s->(s.actual?.display() ?: s.rawActual.takeIf { s.coachWeight.isBlank() }.orEmpty()).takeIf { it.isNotBlank() }?.let { Text(s.index.toString()+": "+it,style=MaterialTheme.typography.bodySmall) } }
+                                    if(old.raw.isNotBlank() && old.sharedWeight==null) Text(old.raw,style=MaterialTheme.typography.bodySmall)
                                     Text(stringResource(R.string.replacement_explanation),style=MaterialTheme.typography.bodySmall)
                                 }
                             }

@@ -39,7 +39,7 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
         }
     }
     fun unparsedCount():Int = days.sumOf { (_,p)->p.exercises.sumOf { e->
-        (if(e.raw.isNotBlank() && !PlanParser.sharedWeightOnly(e) && !e.completionMarker) 1 else 0)+e.sets.count { it.rawActual.isNotBlank() && it.actual==null && it.measurement?.completionMarker!=true }
+        (if(e.raw.isNotBlank() && !PlanParser.sharedWeightOnly(e) && !e.completionMarker) 1 else 0)+e.sets.count { it.rawActual.isNotBlank() && it.coachWeight.isBlank() && it.actual==null && it.measurement?.completionMarker!=true }
     } }
     fun log(diagnostics:Diagnostics,ordinal:Int?=null) {
         fun count(code:String,n:Int) { if(ordinal==null) diagnostics.event(code,n) else diagnostics.event("archive_"+code,n,ordinal) }
@@ -89,7 +89,7 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
             if(e.countMismatch) issue("import_count_mismatch_cell",e.row,c+(if(p.week.legacy) 1 else 0))
             if(e.raw.isNotBlank() && !PlanParser.sharedWeightOnly(e)) issue("import_unparsed_cell",e.row,c+(if(p.week.legacy) 1 else 2))
             for(s in e.sets) {
-                if(s.rawActual.isNotBlank() && s.actual==null) issue("import_unparsed_cell",s.row,c+2)
+                if(s.rawActual.isNotBlank() && s.coachWeight.isBlank() && s.actual==null) issue("import_unparsed_cell",s.row,c+2)
                 if(s.ambiguousReps && s.reps.isNotBlank() && !PlanParser.isRange(s.reps)) issue("import_ambiguous_reps_cell",if(p.week.legacy) e.row else s.row,c+1)
                 if(p.week.legacy && s.measurement?.repsDate==true) issue("import_ambiguous_actual_reps_cell",s.row,c+4)
                 if(s.ambiguousKg) issue("import_ambiguous_kg_cell",s.row,c+3)

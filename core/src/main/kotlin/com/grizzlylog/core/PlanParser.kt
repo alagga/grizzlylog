@@ -11,16 +11,22 @@ data class PlanSet(
     val ambiguousReps:Boolean=false,
     val importDetail:String="",val ambiguousKg:Boolean=false,val ambiguousRpe:Boolean=false,
     val identityAmbiguousReps:Boolean=ambiguousReps,
-    val measurement:ImportedMeasurement?=null
+    val measurement:ImportedMeasurement?=null,
+    /** Literal initial load in modern Ist-Kg, not a performed measurement. */
+    val coachWeight:String="",
+    /** Modern per-set/group result destination relative to week start; 0 = no safe slot. */
+    val resultOffset:Int=2
 ) {
     val completed:Boolean get()=actual!=null || measurement?.completionMarker==true
     val durationSeconds:BigDecimal? get()=reps.takeUnless { ambiguousReps }?.let(ImportMeasurements::durationSeconds)
     val repsRange:NumericInterval? get()=reps.takeUnless { ambiguousReps }?.let { NumericInterval.parse(it,BigDecimal.ONE,BigDecimal("1000")) }
-    val kgRange:NumericInterval? get()=kg.takeUnless { ambiguousKg }?.let { NumericInterval.parse(it,BigDecimal.ZERO,BigDecimal("10000")) }
+    val targetKg:String get()=kg.ifBlank { coachWeight }
+    private val targetKgAmbiguous:Boolean get()=kg.isNotBlank() && ambiguousKg
+    val kgRange:NumericInterval? get()=targetKg.takeUnless { targetKgAmbiguous }?.let { NumericInterval.parse(it,BigDecimal.ZERO,BigDecimal("10000")) }
     val rpeRange:NumericInterval? get()=rpe.takeUnless { ambiguousRpe }?.let { NumericInterval.parse(it,BigDecimal.ONE,BigDecimal.TEN) }
     val target:Prescription get() = Prescription(
         reps.takeUnless { ambiguousReps }?.let(PlanParser::positiveInt),
-        kg.takeUnless { ambiguousKg }?.let(PlanParser::decimal)?.takeIf { it.signum()>=0 },
+        targetKg.takeUnless { targetKgAmbiguous }?.let(PlanParser::decimal)?.takeIf { it.signum()>=0 },
         rpe.takeUnless { ambiguousRpe }?.let(PlanParser::decimal)?.takeIf { it>=BigDecimal.ZERO && it<=BigDecimal.TEN })
 }
 data class PlanExercise(
@@ -35,7 +41,7 @@ data class PlanExercise(
         return NoteDistribution.join(cells.toSortedMap().values.toList())
     }
     val label:ExerciseLabel by lazy(LazyThreadSafetyMode.PUBLICATION) { ExerciseNames.presentation(name,techniqueSuffix) }
-    val sharedWeight:BigDecimal? get()=if(layout==Layout.GROUPED && sets.all { it.measurement==null && it.actual==null }) PlanParser.decimal(raw) else null
+    val sharedWeight:BigDecimal? get()=if(layout==Layout.GROUPED && sets.isNotEmpty() && sets.all { it.coachWeight.isNotBlank() && it.measurement==null && it.actual==null }) PlanParser.decimal(raw) else null
     val completionMarker:Boolean get()=(warmup && CompletionMarkers.isMarker(raw)) || sets.any { it.measurement?.completionMarker==true }
 }
 data class PlannedDay(
@@ -55,7 +61,7 @@ data class PlannedDay(
     fun prior(e:PlanExercise):PlanExercise? = previous.singleOrNull { it.row==e.row && !it.warmup }
     /** Previous values may be shown across a replacement but never used for weight suggestions. */
     fun suggestedWeight(e:PlanExercise,s:PlanSet):BigDecimal? {
-        if(e.layout!=Layout.GROUPED || e.countMismatch || s.ambiguousReps || s.completed || s.kg.isNotBlank()) return null
+        if(e.layout!=Layout.GROUPED || e.countMismatch || s.ambiguousReps || s.completed || s.targetKg.isNotBlank()) return null
         val old=prior(e) ?: return null
         if(old.layout!=Layout.GROUPED || old.countMismatch || !ExerciseNames.sameExercise(e.name,old.name)) return null
         if(exercises.count { ExerciseNames.sameExercise(it.name,e.name) }!=1 ||
@@ -79,8 +85,25 @@ object PlanParser {
     fun isRange(s:String)=rangePattern.matches(s.trim())
     private fun meaningful(s:String)=s.trim().lowercase(Locale.ROOT) !in setOf("","/","-","–","x","off","entfällt")
     private val n="[0-9]+(?:[.,][0-9]+)?"
-    // Preserve the established modern identity/target classification for existing drafts.
-    private val abbreviated=Regex("^([0-9]+)\\s*@\\s*($n|\\?)$")
+    private val literalLoad=Regex("^$n$")
+    private fun coachWeight(raw:String,date:Boolean):String = raw.trim().takeIf { !date && literalLoad.matches(it) && decimal(it)?.signum()?.let { n->n>=0 }==true }.orEmpty()
+    // A numeric coach load can coexist with results in a free Wdh or RPE cell.
+    private data class Routed(val reps:String,val rpe:String,val offset:Int,val measured:List<ImportedMeasurement?>?)
+    private fun route(coach:String,reps:String,rpe:String,count:Int,repDate:Boolean,rpeDate:Boolean):Routed {
+        if(coach.isBlank()) return Routed(reps,rpe,2,null)
+        val inReps=if(repDate) null else ImportMeasurements.fixedWeightResults(reps,coach,count,true)
+        val inRpe=if(rpeDate) null else ImportMeasurements.fixedWeightResults(rpe,coach,count,false)
+        return when {
+            inReps!=null && inRpe!=null -> Routed(reps,rpe,0,null)
+            inReps!=null -> Routed("",rpe,1,inReps)
+            inRpe!=null -> Routed(reps,"",4,inRpe)
+            // Preserve uncertain historical split records as read-only evidence, never guess a writable slot.
+            !repDate && reps.contains('@') -> Routed("",rpe,0,ImportMeasurements.grouped(coach,reps,count))
+            reps.isBlank() && !repDate -> Routed(reps,rpe,1,null)
+            rpe.isBlank() && !rpeDate && !repDate && (positiveInt(reps)!=null || isRange(reps)) -> Routed(reps,rpe,4,null)
+            else -> Routed(reps,rpe,0,null)
+        }
+    }
     fun individualActual(raw:String,reps:Int?):Actual?=ImportMeasurements.individual(raw,reps)?.actual
     fun groupedActual(raw:String,repField:String,count:Int):List<Actual>? {
         val parsed=ImportMeasurements.grouped(raw,repField,count) ?: return null
@@ -134,23 +157,31 @@ object PlanParser {
                 val rows=(row until groupEnd).filter { r -> r !in g.hiddenRows && (c+1..c+4).any { meaningful(g.cell(r,it)) } }
                 val sets=rows.mapIndexed { i,r ->
                     val reps=g.cell(r,c+1); val raw=g.cell(r,c+2);val date=g.ambiguousDate(r,c+1)
-                    val measurement=if(g.ambiguousDate(r,c+2)) raw.takeIf { it.isNotBlank() }?.let { ImportedMeasurement(it,weightDate=true) } else ImportMeasurements.individual(raw,if(date) null else positiveInt(reps))
-                    PlanSet(i+1,r,reps,g.cell(r,c+3),g.cell(r,c+4),raw,
+                    val weightDate=g.ambiguousDate(r,c+2)
+                    val coach=coachWeight(raw,weightDate)
+                    val rpeDate=g.ambiguousDate(r,c+4)
+                    val routed=route(coach,reps,g.cell(r,c+4),1,date,rpeDate)
+                    val measurement=if(weightDate) raw.takeIf { it.isNotBlank() }?.let { ImportedMeasurement(it,weightDate=true) } else if(coach.isNotBlank()) routed.measured?.firstOrNull() else ImportMeasurements.individual(raw,if(date) null else positiveInt(reps))
+                    PlanSet(i+1,r,routed.reps,g.cell(r,c+3),routed.rpe,raw,
                         measurement?.editableActual,
                         film(r),g.rows.getOrNull(r)?.getOrNull(c+5).orEmpty(),date,ambiguousKg=g.ambiguousDate(r,c+3),ambiguousRpe=g.ambiguousDate(r,c+4),
-                        identityAmbiguousReps=(r to c+1) in g.dateCells,measurement=measurement)
+                        identityAmbiguousReps=(r to c+1) in g.dateCells,measurement=measurement,coachWeight=coach,resultOffset=routed.offset)
                 }
                 PlanExercise(name,row,count,Layout.INDIVIDUAL,sets,countMismatch=mergeMismatch || sets.size!=count)
             } else {
                 val reps=g.cell(row,c+1);val raw=g.cell(row,c+2)
                 val date=g.ambiguousDate(row,c+1)
-                val measured=if(g.ambiguousDate(row,c+2)) null else ImportMeasurements.grouped(raw,reps,count)
+                val weightDate=g.ambiguousDate(row,c+2)
+                val coach=coachWeight(raw,weightDate)
+                val routed=route(coach,reps,g.cell(row,c+4),count,date,g.ambiguousDate(row,c+4))
+                val measured=if(weightDate) null else if(coach.isNotBlank()) routed.measured
+                    else ImportMeasurements.grouped(raw,reps,count)
                 val strict=measured!=null && measured.all { it?.isEditableStrict==true || it?.completionMarker==true }
-                val legacyReps=decimal(raw)!=null && abbreviated.containsMatchIn(reps.substringBefore(' '))
+                // Recorded Wdh slots are observations, not part of the immutable prescription identity.
                 val sets=(1..count).map { i ->
-                    PlanSet(i,row,if(legacyReps) "" else reps,g.cell(row,c+3),g.cell(row,c+4),"",
-                        measured?.getOrNull(i-1)?.editableActual,film(row), "",date || legacyReps,ambiguousKg=g.ambiguousDate(row,c+3),ambiguousRpe=g.ambiguousDate(row,c+4),
-                        identityAmbiguousReps=(row to c+1) in g.dateCells || legacyReps,measurement=measured?.getOrNull(i-1))
+                    PlanSet(i,row,routed.reps,g.cell(row,c+3),routed.rpe,"",
+                        measured?.getOrNull(i-1)?.editableActual,film(row), "",date,ambiguousKg=g.ambiguousDate(row,c+3),ambiguousRpe=g.ambiguousDate(row,c+4),
+                        identityAmbiguousReps=(row to c+1) in g.dateCells,measurement=measured?.getOrNull(i-1),coachWeight=coach,resultOffset=routed.offset)
                 }
                 PlanExercise(name,row,count,Layout.GROUPED,sets,
                     raw=if(raw.isNotBlank() && !strict) raw else "",

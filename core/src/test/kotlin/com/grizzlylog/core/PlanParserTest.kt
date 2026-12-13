@@ -94,4 +94,37 @@ class PlanParserTest {
         assertTrue(old.ambiguousDate(2,7))
         assertTrue(PlanParser.isRange("6-10"))
     }
+    @Test fun scalarCoachWeightsAreTargetsNotPerformedSets() {
+        val rows=MutableList(10){MutableList(9){""}}
+        rows[0][1]="Order";rows[0][2]="Monday";rows[0][3]="Woche 1"
+        rows[1][1]="Nr";rows[1][2]="Übung"
+        listOf("Sätze","Wdh","Ist-Kg","Ziel-Kg","RPE","Notizen").forEachIndexed { i,v -> rows[1][3+i]=v }
+        rows[2][2]="Lift";rows[2][3]="2";rows[2][4]="3";rows[2][5]="105,5";rows[3][4]="3";rows[3][5]="110";rows[3][7]="7"
+        rows[4][2]="Accessory";rows[4][3]="2";rows[4][5]="55";rows[4][7]="8"
+        rows[5][2]="Warmup jumps";rows[5][3]="2";rows[5][4]="10";rows[5][5]="6"
+        rows[6][2]="Explicit target";rows[6][3]="2";rows[6][4]="8-12";rows[6][5]="60";rows[6][6]="65";rows[6][7]="8"
+        rows[7][2]="Old record";rows[7][3]="2";rows[7][4]="12@8 10@9";rows[7][5]="70"
+        rows[8][2]="Date";rows[8][3]="2";rows[8][4]="10";rows[8][5]="42"
+        val g=Grid(rows,merges=listOf(MergeRegion(2,4,2,3),MergeRegion(2,4,3,4)),dateCells=setOf(8 to 5))
+        fun plan(grid:Grid):PlannedDay { val day=GridDiscovery.discover(grid).days.single();return PlanParser.day(grid,day,day.weeks.single()) }
+        val p=plan(g)
+        val lift=p.exercises.first()
+        assertEquals(listOf("105,5","110"),lift.sets.map { it.targetKg })
+        assertEquals(listOf("105.5","110"),lift.sets.map { it.target.kg?.toPlainString() })
+        assertTrue(lift.sets.none { it.completed || it.measurement!=null })
+        val accessory=p.exercises[1]
+        assertEquals(listOf("55","55"),accessory.sets.map { it.target.kg?.toPlainString() })
+        assertTrue(accessory.sets.all { it.target.reps==null && it.target.rpe?.toPlainString()=="8" && !it.completed })
+        assertEquals("6",p.exercises[2].sets.first().targetKg)
+        assertEquals("65",p.exercises[3].sets.first().targetKg)
+        assertEquals(listOf(12,10),p.exercises[4].sets.map { it.actual?.reps })
+        assertTrue(p.exercises[5].sets.all { it.target.kg==null && !it.completed })
+        assertEquals(2,WorkoutChecklist.importedKeys(p).size)
+        assertFalse(WorkoutChecklist.hasImportedProgress(p.copy(exercises=p.exercises.take(4))))
+        assertTrue(WorkoutChecklist.hasImportedProgress(p))
+        val updated=g.copy(rows=g.rows.mapIndexed { i,r->if(i==2) r.toMutableList().apply { set(5,"105,5@7") } else r })
+        val after=plan(updated)
+        assertTrue(after.exercises.first().sets.first().completed)
+        assertEquals(p.fingerprint,after.fingerprint)
+    }
 }
