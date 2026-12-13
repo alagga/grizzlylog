@@ -3,7 +3,7 @@ package com.grizzlylog.app
 import com.grizzlylog.core.*
 
 /** Construct on the existing IO executor, publish atomically with the imported grid. */
-data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,PlannedDay>>,val review:List<ImportFinding> = emptyList()) {
+data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,PlannedDay>>,val review:List<ImportFinding> = emptyList(),val blockDate:StatsBlockDate?=null) {
     data class Audit(val countMismatch:Int,val rawEntries:Int,val layoutWarnings:Int,val missingWeights:Int,
         val fractional:Int,val partial:Int,val rpeRanges:Int,val textPrescriptions:Int,val missingAnchors:Int,val measured:Int,
         val timedLoads:Int,val sourceDateValues:Int,val unresolved:Int)
@@ -33,7 +33,9 @@ data class PlanProjection(val discovery:Discovery,val days:List<Pair<Int,Planned
                     i+1 to plan
                 }
             }
-            return PlanProjection(discovery,days,ImportReview.collect(data.grid,discovery,days.map { it.second })).also { it.audit }
+            val weeks=discovery.days.flatMap { it.weeks }.filter { it.publication==Publication.AVAILABLE }.maxOfOrNull { it.number }
+            val date=StatsBlockDate(StatsBlockTimeline.headerStart(data.grid),weeks?.takeIf { it in 1..520 })
+            return PlanProjection(discovery,days,ImportReview.collect(data.grid,discovery,days.map { it.second }),date).also { it.audit }
         }
     }
     fun unparsedCount():Int = days.sumOf { (_,p)->p.exercises.sumOf { e->

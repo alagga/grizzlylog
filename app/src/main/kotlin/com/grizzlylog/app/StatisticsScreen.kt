@@ -54,8 +54,15 @@ private fun display(value:Double?,unit:String)=if(value==null) "—" else format
 
 @Composable
 fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab?,selectedPlan:PlanProjection?,archive:ArchiveState,
-                     sources:List<StatisticsSource>,loading:Boolean,modifier:Modifier=Modifier) {
+                     sources:List<StatisticsSource>,loading:Boolean,modifier:Modifier=Modifier,coverageRequest:Long=0L) {
     var mode by rememberSaveable { mutableStateOf("main") }
+    var modeRequest by rememberSaveable { mutableLongStateOf(0L) }
+    LaunchedEffect(coverageRequest) {
+        if(coverageRequest!=0L && coverageRequest!=modeRequest) {
+            modeRequest=coverageRequest
+            if(mode=="history") mode="main"
+        }
+    }
     val shownMode=if(mode in listOf("main","other","history")) mode else "main"
     val holder=rememberSaveableStateHolder()
     Column(modifier.fillMaxSize()) {
@@ -68,7 +75,7 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
             if(shownMode=="history") holder.SaveableStateProvider("history") {
                 HistoryScreen(sessions,sheet,selectedTab,selectedPlan,archive,Modifier.fillMaxSize())
             } else holder.SaveableStateProvider("charts-v2") {
-                StatisticsDashboard(sessions,sheet,selectedTab,selectedPlan,archive,sources,loading,shownMode,Modifier.fillMaxSize())
+                StatisticsDashboard(sessions,sheet,selectedTab,selectedPlan,archive,sources,loading,shownMode,Modifier.fillMaxSize(),coverageRequest)
             }
         }
     }
@@ -76,10 +83,16 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
 
 @Composable
 private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab?,selectedPlan:PlanProjection?,archive:ArchiveState,
-    sources:List<StatisticsSource>,loading:Boolean,mode:String,modifier:Modifier) {
+    sources:List<StatisticsSource>,loading:Boolean,mode:String,modifier:Modifier,coverageRequest:Long) {
     var source by rememberSaveable { mutableStateOf("all") }
     var menu by remember { mutableStateOf(false) }
     var info by rememberSaveable { mutableStateOf(false) }
+    val context=LocalContext.current
+    val noticePrefs=remember(context) { context.getSharedPreferences("statistics_ui",Context.MODE_PRIVATE) }
+    var suppressed by remember { mutableStateOf(noticePrefs.getBoolean("coverage_suppressed",false)) }
+    var dontShow by rememberSaveable { mutableStateOf(false) }
+    var acknowledged by rememberSaveable { mutableStateOf(false) }
+    var handledCoverageRequest by rememberSaveable { mutableLongStateOf(0L) }
     var detailKey by rememberSaveable { mutableStateOf<String?>(null) }
     var sessionDetail by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -98,11 +111,13 @@ private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,select
     LaunchedEffect(detached,source,loading) {
         if(!loading && source!="all" && source!="current" && detached.none { it.id==source }) source="all"
     }
-    val data=when(source) {
+    val rawData=when(source) {
         "all"->combined?.first
         "current"->active
         else->detached.firstOrNull { it.id==source }?.data
     }
+    var data by remember(rawData) { mutableStateOf<StatsDataset?>(null) }
+    LaunchedEffect(rawData) { data=rawData?.let { withContext(Dispatchers.Default) { it.withPlanDates() } } }
     var exercises by remember(data) { mutableStateOf<List<ExerciseStats>?>(null) }
     LaunchedEffect(data) { exercises=data?.let { withContext(Dispatchers.Default) { TrainingStatistics.exercises(it) } } }
     var previews by remember(exercises) { mutableStateOf<Map<String,List<StatsPoint>>?>(null) }
@@ -122,6 +137,23 @@ private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,select
         else->selectedSource?.let { it.tabs.size<it.total }==true
     }
     val incomplete=currentIncomplete || archiveIncomplete || overlap>0 || (data?.excluded ?: 0)>0
+    LaunchedEffect(data!=null,incomplete,loading,archive.syncing,coverageRequest,detailKey,sessionDetail,suppressed,acknowledged) {
+        if(data==null || detailKey!=null || sessionDetail) return@LaunchedEffect
+        val manual=coverageRequest!=0L && coverageRequest!=handledCoverageRequest
+        if(manual || (incomplete && !loading && !archive.syncing && !acknowledged && !suppressed)) {
+            if(manual) handledCoverageRequest=coverageRequest
+            dontShow=suppressed
+            info=true
+        }
+    }
+    fun closeCoverage(save:Boolean) {
+        if(save) {
+            suppressed=dontShow
+            noticePrefs.edit().putBoolean("coverage_suppressed",dontShow).apply()
+        }
+        acknowledged=true
+        info=false
+    }
     val sourceLabel=when(source) {
         "all"->stringResource(R.string.stats_all_sources)
         "current"->stringResource(R.string.stats_current_source)
@@ -131,16 +163,15 @@ private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,select
         it.category!=StatsCategory.MAIN && (query.isBlank() || it.name.contains(query,true) || it.key.contains(query,true))
     } }
     Column(modifier) {
-        if(detached.isNotEmpty() || incomplete) Row(Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset),verticalAlignment=Alignment.CenterVertically) {
-            if(detached.isNotEmpty()) Box(Modifier.weight(1f)) {
+        if(detached.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset),verticalAlignment=Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
                 TextButton(onClick={menu=true}) { Text(sourceLabel+" ▾",maxLines=1,overflow=TextOverflow.Ellipsis) }
                 DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                     DropdownMenuItem(text={Text(stringResource(R.string.stats_all_sources))},onClick={source="all";detailKey=null;sessionDetail=false;menu=false})
                     DropdownMenuItem(text={Text(stringResource(R.string.stats_current_source))},onClick={source="current";detailKey=null;sessionDetail=false;menu=false})
                     detached.forEach { s->DropdownMenuItem(text={Text(s.title)},onClick={source=s.id;detailKey=null;sessionDetail=false;menu=false}) }
                 }
-            } else Spacer(Modifier.weight(1f))
-            if(incomplete) IconButton(onClick={info=true}) { Icon(painterResource(R.drawable.ic_review_warning),stringResource(R.string.stats_data_info),tint=MaterialTheme.colorScheme.tertiary) }
+            }
         }
         if(loading || archive.syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
         if(exercises==null || data==null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset))
@@ -192,15 +223,20 @@ private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,select
             }
         }
     }
-    if(info) AlertDialog(onDismissRequest={info=false},title={Text(stringResource(R.string.stats_data_info))},text={
+    if(info) AlertDialog(onDismissRequest={closeCoverage(false)},title={Text(stringResource(R.string.stats_data_info))},text={
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(if(incomplete) R.string.stats_coverage_notice else R.string.stats_coverage_ok))
             if(currentIncomplete) Text(stringResource(R.string.stats_blocks,blocks.size,archive.total))
             if(archiveIncomplete) Text(stringResource(R.string.stats_archive_incomplete))
             if(overlap>0) Text(stringResource(R.string.stats_overlap,overlap))
             if((data?.excluded ?: 0)>0) Text(stringResource(R.string.stats_excluded,data!!.excluded))
-            Text(stringResource(R.string.stats_chronology))
+            Text(stringResource(R.string.stats_coverage_repair))
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Checkbox(checked=dontShow,onCheckedChange={dontShow=it})
+                Text(stringResource(R.string.stats_coverage_suppress),modifier=Modifier.weight(1f))
+            }
         }
-    },confirmButton={TextButton(onClick={info=false}) { Text(stringResource(android.R.string.ok)) }})
+    },confirmButton={TextButton(onClick={closeCoverage(true)}) { Text(stringResource(R.string.stats_understood)) }})
     val selected=exercises?.firstOrNull { it.key==detailKey }
     if(sessionDetail && sessionPoints!=null) ChartDetail("Session RPE",null,sessionPoints.orEmpty(),onClose={sessionDetail=false})
     else if(selected!=null) key(selected.key) { ChartDetail(selected.name,selected,emptyList(),onClose={detailKey=null}) }
@@ -269,11 +305,34 @@ private fun AxisPicker(mode:StatsAxisMode,onChange:(StatsAxisMode)->Unit,modifie
 }
 
 @Composable
+private fun ChartRangePicker(mode:StatsAxisMode,availableBlocks:Int,years:List<Int>,blockCount:Int,year:Int,
+    onBlocks:(Int)->Unit,onYear:(Int)->Unit) {
+    var open by remember { mutableStateOf(false) }
+    val options=if(mode==StatsAxisMode.BLOCKS) listOf(0)+(1..availableBlocks).toList() else listOf(0)+years
+    val selected=if(mode==StatsAxisMode.BLOCKS) blockCount else year
+    val allLabel=stringResource(if(mode==StatsAxisMode.BLOCKS) R.string.stats_all_blocks else R.string.stats_all_years)
+    val lastBlock=stringResource(R.string.stats_last_block)
+    val blockLabels=if(mode==StatsAxisMode.BLOCKS) options.associateWith { n->
+        when(n) { 0->allLabel;1->lastBlock;else->stringResource(R.string.stats_last_blocks,n) }
+    } else emptyMap()
+    fun label(option:Int):String=if(option==0) allLabel else blockLabels[option] ?: option.toString()
+    Box {
+        TextButton(onClick={open=true}) { Text(label(selected)+" ▾") }
+        DropdownMenu(expanded=open,onDismissRequest={open=false},modifier=Modifier.heightIn(max=320.dp)) {
+            for(option in options) DropdownMenuItem(text={Text(label(option))},
+                leadingIcon=if(option==selected) ({ Icon(painterResource(R.drawable.ic_done),null) }) else null,
+                onClick={open=false;if(mode==StatsAxisMode.BLOCKS) onBlocks(option) else onYear(option)})
+        }
+    }
+}
+
+@Composable
 private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<StatsPoint>,onClose:()->Unit) {
     var metricName by rememberSaveable { mutableStateOf(if(exercise?.category==StatsCategory.ACCESSORY) StatsMetric.LOAD.name else StatsMetric.E1RM.name) }
     val metric=StatsMetric.valueOf(metricName)
     var weekly by rememberSaveable { mutableStateOf(false) }
-    var range by rememberSaveable { mutableIntStateOf(30) }
+    var blockCount by rememberSaveable { mutableIntStateOf(3) }
+    var year by rememberSaveable { mutableIntStateOf(0) }
     var help by rememberSaveable { mutableStateOf(false) }
     var axisName by rememberSaveable { mutableStateOf(StatsAxisMode.BLOCKS.name) }
     val axisMode=StatsAxisMode.valueOf(axisName)
@@ -291,10 +350,17 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
     }
     val dated=remember(points) { points?.let(StatsXAxis::datedPoints) }
     val undated=points.orEmpty().size-dated.orEmpty().size
-    val shown=remember(points,dated,range,axisMode) {
-        val source=if(axisMode==StatsAxisMode.TIME) dated else points
-        source?.let { if(range==0) it else it.takeLast(range) }
+    val availableBlocks=remember(points) { points.orEmpty().map { it.block }.distinct().size }
+    val availableYears=remember(dated) { dated.orEmpty().mapNotNull { it.date?.year }.distinct().sortedDescending() }
+    val effectiveYear=year.takeIf { it==0 || it in availableYears } ?: 0
+    val effectiveBlocks=if(blockCount>availableBlocks) 0 else blockCount
+    val shown=remember(points,dated,effectiveBlocks,effectiveYear,axisMode) {
+        if(axisMode==StatsAxisMode.TIME) dated?.let { StatsBlockTimeline.yearRange(it,effectiveYear) }
+        else points?.let { StatsBlockTimeline.blockRange(it,effectiveBlocks) }
     }
+    val estimated=shown.orEmpty().count { it.estimatedDate }
+    val timeQuality=if(axisMode==StatsAxisMode.TIME && (estimated>0 || undated>0))
+        stringResource(R.string.stats_time_quality,estimated,undated) else null
     var selected by remember(shown) { mutableIntStateOf(shown?.indexOfLast { it.value!=null }?.takeIf { it>=0 } ?: (shown?.lastIndex ?: -1)) }
     val point=shown?.getOrNull(selected)
     val unit=metricUnit(if(exercise==null) null else metric)
@@ -302,7 +368,8 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
     val zeroBaseline=exercise!=null && metric==StatsMetric.VOLUME
     val locale=LocalConfiguration.current.locales[0]
     val dateLabel=point?.date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
-    val sourceLabel=point?.let { if(axisMode==StatsAxisMode.TIME && dateLabel!=null) dateLabel+" · "+it.label else it.label }
+    val selectedDate=if(point?.estimatedDate==true && dateLabel!=null) stringResource(R.string.stats_estimated_date,dateLabel) else dateLabel
+    val sourceLabel=point?.let { if(axisMode==StatsAxisMode.TIME && selectedDate!=null) selectedDate+" · "+it.label else it.label }
     fun close() { if(fullscreen) fullscreen=false else onClose() }
     Dialog(onDismissRequest=::close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
@@ -328,11 +395,11 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
                     }
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                         TextButton(onClick={selected=(selected-1).coerceAtLeast(0)},enabled=selected>0) { Text(stringResource(R.string.stats_previous_point)) }
-                        if(shown.orEmpty().isNotEmpty()) Text("${selected+1} / ${shown.orEmpty().size}",style=MaterialTheme.typography.labelSmall)
                         AxisPicker(axisMode,{axisName=it.name})
-                        if(axisMode==StatsAxisMode.TIME && undated>0) Text(stringResource(R.string.stats_undated_short,undated),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        ChartRangePicker(axisMode,availableBlocks,availableYears,effectiveBlocks,effectiveYear,{blockCount=it},{year=it})
                         TextButton(onClick={selected=(selected+1).coerceAtMost(shown.orEmpty().lastIndex)},enabled=selected<shown.orEmpty().lastIndex) { Text(stringResource(R.string.stats_next_point)) }
                     }
+                    if(timeQuality!=null) Text(timeQuality,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.align(Alignment.CenterHorizontally))
                 }
             } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 GrizzlyTopBar(title,onUp=onClose) {
@@ -353,13 +420,6 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
                             item { FilterChip(weekly,{weekly=true},{Text(stringResource(R.string.stats_per_week))}) }
                         }
                     }
-                    item {
-                        GrizzlyChipStrip {
-                            for(n in listOf(12,30,0)) item(key=n) {
-                                FilterChip(range==n,{range=n},{Text(if(n==0) stringResource(R.string.stats_all_points) else stringResource(R.string.stats_last_n,n))})
-                            }
-                        }
-                    }
                     if(shown==null) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset)) }
                     else item {
                         Card(Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset)) {
@@ -374,9 +434,11 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
                                     Text(unit,style=MaterialTheme.typography.labelMedium)
                                     ChartPlot(shown,rpe,zeroBaseline,300.dp,selected,{selected=it},axisMode)
                                 }
-                                AxisPicker(axisMode,{axisName=it.name},Modifier.fillMaxWidth())
-                                if(axisMode==StatsAxisMode.TIME && undated>0)
-                                    Text(stringResource(R.string.stats_undated,undated),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
+                                    AxisPicker(axisMode,{axisName=it.name})
+                                    ChartRangePicker(axisMode,availableBlocks,availableYears,effectiveBlocks,effectiveYear,{blockCount=it},{year=it})
+                                }
+                                if(timeQuality!=null) Text(timeQuality,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                 if(shown.isNotEmpty()) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                                     TextButton(onClick={selected=(selected-1).coerceAtLeast(0)},enabled=selected>0) { Text(stringResource(R.string.stats_previous_point)) }
                                     Text("${selected+1} / ${shown.size}",style=MaterialTheme.typography.labelMedium)
