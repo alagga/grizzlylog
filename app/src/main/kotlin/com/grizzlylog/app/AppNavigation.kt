@@ -89,7 +89,35 @@ fun GrizzlyHelpDialog(@StringRes overview:Int?=null,includeReview:Boolean=false,
     AlertDialog(onDismissRequest=onClose,title={Text(stringResource(R.string.help_title))},
         text={
             Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                if(overview!=null) Text(stringResource(overview))
+                if(overview!=null) {
+                    Text(stringResource(overview))
+                    val sections=when(overview) {
+                        R.string.help_archives -> listOf(
+                            R.string.help_plan_connect_title to R.string.help_plan_connect_body,
+                            R.string.help_plan_import_title to R.string.help_plan_import_body,
+                            R.string.help_plan_manage_title to R.string.help_plan_manage_body,
+                            R.string.help_plan_sync_title to R.string.help_plan_sync_body)
+                        R.string.help_xlsx_review -> listOf(
+                            R.string.help_review_colors_title to R.string.help_review_colors_body,
+                            R.string.help_review_correct_title to R.string.help_review_correct_body,
+                            R.string.help_review_gestures_title to R.string.help_review_gestures_body)
+                        R.string.help_archive_review -> listOf(
+                            R.string.help_review_colors_title to R.string.help_review_colors_body,
+                            R.string.help_review_gestures_title to R.string.help_review_gestures_body)
+                        R.string.help_backup -> listOf(
+                            R.string.help_backup_contents_title to R.string.help_backup_contents_body,
+                            R.string.help_backup_restore_title to R.string.help_backup_restore_body,
+                            R.string.help_backup_limits_title to R.string.help_backup_limits_body)
+                        else -> emptyList()
+                    }
+                    sections.forEach { (heading,body)->
+                        HorizontalDivider()
+                        Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(heading),style=MaterialTheme.typography.titleSmall)
+                            Text(stringResource(body),style=MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
                 if(includeReview) {
                     if(overview!=null) HorizontalDivider()
                     Text(stringResource(R.string.review_title),style=MaterialTheme.typography.titleMedium)

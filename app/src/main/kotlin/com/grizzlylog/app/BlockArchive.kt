@@ -26,6 +26,10 @@ class BlockArchive(context:Context) {
     @Synchronized fun saveConfirmed(plan:CachedPlan) {
         cache(plan.sheet,plan.tab.id).save(plan)
     }
+    @Synchronized internal fun removeDetached(sheet:String):Boolean {
+        require(SpreadsheetLink.parse(sheet)==sheet)
+        return java.io.File(app.filesDir,"block-archive/"+PlanParser.digest(sheet)).deleteRecursively()
+    }
     fun load(sheet:String,tabs:List<SheetTab>,cancelled:()->Boolean):Map<Int,ArchivedBlock> {
         val result=mutableMapOf<Int,ArchivedBlock>()
         for(tab in tabs) {

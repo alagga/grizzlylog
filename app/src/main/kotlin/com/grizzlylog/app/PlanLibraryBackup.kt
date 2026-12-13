@@ -73,6 +73,7 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
             .put("active",active?.sheet ?: JSONObject.NULL).put("activeTab",active?.tab?.id ?: JSONObject.NULL)
             .put("workbooks",JSONArray(fileIds)).put("googleOriginals",JSONArray(fileIds.filter { workbooks.hasGoogle(it) })).put("localMetadata",localMetadata())
             .put("sources",JSONArray(sources))
+            .put("excludedPlanScopes",JSONArray(visibility.all.filter { (id,value)->value==true && id !in records && SpreadsheetLink.parse(id)==id }.keys.toList()))
     }
     fun exportZip(output:OutputStream,active:CachedPlan?,title:String,progress:(OperationProgress)->Unit={}) {
         progress(OperationProgress(R.string.progress_backup_prepare))
@@ -261,6 +262,15 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
         val count=local.restore(training.toString())
         mergeMetadata(meta)
         val ve=visibility.edit()
+        // Visibility for independently retained workouts from explicitly
+        // removed plans survives full backup/restore without restoring the plan.
+        val exclusions=root.optJSONArray("excludedPlanScopes")
+        if(exclusions!=null) {
+            for(i in 0 until minOf(exclusions.length(),10000)) {
+                val id=exclusions.optString(i)
+                if(SpreadsheetLink.parse(id)==id && id !in records.map { it.id } && !visibility.contains(id)) ve.putBoolean(id,true)
+            }
+        }
         for(s in sourceObjects) if(!visibility.contains(s.getString("id")))
             ve.putBoolean(s.getString("id"),!s.optBoolean("enabled",true))
         check(ve.commit())

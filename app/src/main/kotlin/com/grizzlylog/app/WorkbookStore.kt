@@ -39,6 +39,10 @@ class WorkbookStore(context:Context) {
         val out=f.startWrite()
         try { out.write(bytes);f.finishWrite(out) } catch(e:Throwable) { f.failWrite(out);throw e }
     }
+    internal fun removeDetached(id:String):Boolean=synchronized(lock) {
+        require(SpreadsheetLink.parse(id)==id)
+        File(dir,PlanParser.digest(id)).deleteRecursively()
+    }
     fun hasGoogle(id:String):Boolean=synchronized(lock) { exists(google(id)) }
     fun has(id:String):Boolean=synchronized(lock) { exists(original(id)) || exists(google(id)) }
     fun hasEdited(id:String):Boolean=synchronized(lock) { exists(edited(id)) }

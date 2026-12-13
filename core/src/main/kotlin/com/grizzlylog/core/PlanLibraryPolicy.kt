@@ -12,4 +12,6 @@ object PlanLibraryPolicy {
         return result.values.toList()
     }
     fun visible(id:String,active:String?,hidden:Set<String>):Boolean = id==active || id !in hidden
+    fun canRemove(id:String,active:String?,configured:String?,retained:Boolean):Boolean =
+        retained && id.isNotBlank() && id!=active && id!=configured
 }

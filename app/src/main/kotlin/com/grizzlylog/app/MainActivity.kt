@@ -101,6 +101,39 @@ class MainActivity : ComponentActivity() {
         if(planVisibility.edit().putBoolean(id,!visible).commit()) loadVisibility()
         else toast(R.string.local_save_error)
     }
+    private fun removeArchivedPlan(source:StatisticsSource) {
+        val id=source.id
+        val active=sheetId
+        val configured=SpreadsheetLink.parse(link)
+        if(!backupAllowed || !PlanLibraryPolicy.canRemove(id,active,configured,statisticsSources.any { it.id==id })) return
+        // Preserve independent sessions but exclude the removed source's scope
+        // from statistics/history/calendar, just like hiding an archived plan.
+        val wasHidden=id in hiddenPlans
+        if(!planVisibility.edit().putBoolean(id,true).commit()) { toast(R.string.local_save_error);return }
+        loadVisibility()
+        statisticsImporting=true;statisticsOperation=OperationProgress(R.string.progress_remove_plan)
+        val generation=++statisticsGeneration
+        statisticsJob=statisticsExecutor.submit {
+            val result=runCatching { statisticsArchive.remove(id,active,configured) }
+            val removed=!statisticsArchive.contains(id)
+            runOnUiThread {
+                if(isDestroyed || generation!=statisticsGeneration) return@runOnUiThread
+                statisticsImporting=false;statisticsOperation=null
+                if(removed) {
+                    statisticsSources=statisticsSources.filterNot { it.id==id }
+                    if(detachedReview?.sheet==id) closeDetachedReview()
+                    diagnostics.event("archive_removed")
+                    toast(if(result.getOrDefault(false)) R.string.plan_removed else R.string.plan_remove_cleanup)
+                } else {
+                    if(!wasHidden) planVisibility.edit().remove(id).commit()
+                    loadVisibility()
+                    diagnostics.event("archive_remove_failed")
+                    toast(R.string.plan_remove_failed)
+                }
+                scheduleAutoSync()
+            }
+        }
+    }
     private fun activeSnapshot():CachedPlan? {
         val sid=sheetId ?: return null;val tab=chosen ?: return null;val grid=imported ?: return null
         return CachedPlan(sid,tab,tabs,grid,historicalNames,selectedFetchedAt)
@@ -924,6 +957,11 @@ class MainActivity : ComponentActivity() {
         detachedReviewGeneration++;detachedRecheck=null
         detachedReview=statisticsArchive.review(source)
         diagnostics.event("archive_review_cached",source.blocks.size)
+        val findings=source.blocks.flatMap { it.projection.review }
+        diagnostics.event("archive_review_findings",findings.size)
+        diagnostics.event("archive_review_errors",findings.count { it.kind.severity==ReviewSeverity.ERROR })
+        diagnostics.event("archive_review_main_lift_findings",findings.count { it.priority(false)==ReviewPriority.MAIN_LIFTS })
+        diagnostics.event("archive_review_warnings",findings.count { it.kind.severity==ReviewSeverity.WARNING })
     }
     private fun closeDetachedReview() {
         detachedReviewGeneration++;detachedReviewLoading=false;detachedReview=null;detachedRecheck=null;localCellEdit=null
@@ -2082,7 +2120,7 @@ class MainActivity : ComponentActivity() {
         }
         if(confirm==3) AlertDialog(onDismissRequest={confirm=0},title={Text(stringResource(R.string.new_recording_title))},text={Text(stringResource(R.string.new_recording_warning))},confirmButton={TextButton(onClick={diagnostics.recording(true);recording=true;confirm=0}) {Text(stringResource(R.string.start_recording))}},dismissButton={TextButton(onClick={confirm=0}) {Text(stringResource(android.R.string.cancel))}})
         if(confirm==1||confirm==2) AlertDialog(onDismissRequest={confirm=0},title={Text(stringResource(R.string.root_warning_title))},text={Text(stringResource(R.string.root_warning))},confirmButton={TextButton(onClick={val a=confirm;confirm=0;buffer(a)}){Text(stringResource(android.R.string.ok))}},dismissButton={TextButton(onClick={confirm=0}){Text(stringResource(android.R.string.cancel))}})
-        if(settingsHelp) GrizzlyHelpDialog(overview=when(settingsSection) { SettingsSection.ROOT->R.string.help_settings;SettingsSection.TRAINING->R.string.help_settings_training;SettingsSection.GENERAL->R.string.help_settings_general;SettingsSection.ARCHIVES->R.string.help_archives;SettingsSection.DIAGNOSTICS->R.string.diagnostics_info;SettingsSection.BACKUP->R.string.backup_info;SettingsSection.DEVELOPER->R.string.tour_reset_info },onClose={settingsHelp=false})
+        if(settingsHelp) GrizzlyHelpDialog(overview=when(settingsSection) { SettingsSection.ROOT->R.string.help_settings;SettingsSection.TRAINING->R.string.help_settings_training;SettingsSection.GENERAL->R.string.help_settings_general;SettingsSection.ARCHIVES->R.string.help_archives;SettingsSection.DIAGNOSTICS->R.string.diagnostics_info;SettingsSection.BACKUP->R.string.help_backup;SettingsSection.DEVELOPER->R.string.tour_reset_info },onClose={settingsHelp=false})
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             GrizzlyTopBar(stringResource(when(settingsSection) {
                 SettingsSection.ROOT -> R.string.settings
@@ -2110,7 +2148,7 @@ class MainActivity : ComponentActivity() {
                     onConnect={url->refresh(url,true)},onCurrentReview={activeReview=true},
                     onImportXlsx={importXlsx.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/octet-stream"))},
                      onExportCurrent={sheetId?.let { downloadGoogleOriginal(it,connectedTitle.ifBlank { getString(R.string.plan_library_current) },true) }},
-                    onDownloadOriginal={source->downloadGoogleOriginal(source.id,source.title)})
+                    onDownloadOriginal={source->downloadGoogleOriginal(source.id,source.title)},onRemove=::removeArchivedPlan)
                 if(activeReview && sheetId!=null) ImportReviewDialog(archiveState,reviewRecheck,::recheckReview,::reviewLinkOpened,false,operationProgress=archiveProgress,onClose={activeReview=false})
                 detachedReview?.let { state->
                     ImportReviewDialog(state,detachedRecheck,::recheckDetached,{},false,historicalOnly=true,
@@ -2155,10 +2193,23 @@ class MainActivity : ComponentActivity() {
                     }
                     SettingsSection.BACKUP -> {
                         item {
-                            Text(stringResource(R.string.backup_info))
-                            Spacer(Modifier.height(12.dp))
-                            Button(onClick={exportBackup.launch("GrizzlyLog-full-backup.zip")},enabled=backupAllowed,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.backup_export))}
-                            OutlinedButton(onClick={restoreConfirm=true},enabled=backupAllowed,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.backup_import))}
+                            Text(stringResource(R.string.backup_info),style=MaterialTheme.typography.bodyMedium)
+                        }
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    Button(onClick={exportBackup.launch("GrizzlyLog-full-backup.zip")},enabled=backupAllowed,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.backup_export))}
+                                    Text(stringResource(R.string.backup_included_short),style=MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(onClick={restoreConfirm=true},enabled=backupAllowed,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.backup_import))}
+                                    Text(stringResource(R.string.backup_restore_short),style=MaterialTheme.typography.bodySmall)
+                                }
+                            }
 
                         }
                     }

@@ -192,6 +192,21 @@ class StatisticsArchive(context:Context) {
     }
     @Synchronized fun contains(id:String):Boolean=prefs.contains(id)
 
+    /** Explicit removal affects only this detached source. The manifest is
+     * removed first so even an I/O failure cannot resurrect an incomplete plan.
+     * Independent training/feedback stores and the active plan are untouched. */
+    @Synchronized fun remove(id:String,active:String?,configured:String?):Boolean {
+        require(PlanLibraryPolicy.canRemove(id,active,configured,prefs.contains(id)))
+        require(SpreadsheetLink.parse(id)==id)
+        check(prefs.edit().remove(id).commit())
+        loaded.remove(id)
+        val marker=canonical.edit().remove(id).commit()
+        val snapshots=java.io.File(app.filesDir,"statistics-archive/"+PlanParser.digest(id)).deleteRecursively()
+        val files=workbooks.removeDetached(id)
+        val cache=connected.removeDetached(id)
+        return marker && snapshots && files && cache
+    }
+
     /** Read the export once; use cached Google display data and projections
      * for equivalent blocks. Missing blocks and real differences are parsed.
      * Keep official XLSX bytes separate from canonical snapshots. */
