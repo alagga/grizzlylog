@@ -95,7 +95,7 @@ object AutoWritePlan {
             if(candidate==null) { conflict("note");continue }
             cells.addAll(candidate.baseline.cells.mapIndexed { i,c->SyncCell(c,candidate.values[i],AthleteField.NOTES) })
         }
-        if(cells.map { it.cell.row to it.cell.column }.distinct().size!=cells.size) return SyncPlan(emptyList(),conflicts+1)
+        if(cells.map { it.cell.row to it.cell.column }.distinct().size!=cells.size) return SyncPlan(emptyList(),conflicts+1,reasons+("duplicate_destination" to 1))
         return SyncPlan(cells,conflicts,reasons)
     }
 }
