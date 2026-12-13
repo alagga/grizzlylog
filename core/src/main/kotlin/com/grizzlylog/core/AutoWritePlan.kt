@@ -1,30 +1,52 @@
 package com.grizzlylog.core
 
-data class SyncCell(val cell:NoteCell,val after:String,val field:AthleteField)
-data class SyncPlan(val cells:List<SyncCell>,val conflicts:Int=0,val reasons:Map<String,Int> = emptyMap()) {
+data class SyncCell(val cell:NoteCell,val after:String,val field:AthleteField,val sharedWeightReplacement:Boolean=false)
+data class SyncPlan(val cells:List<SyncCell>,val conflicts:Int=0,val reasons:Map<String,Int> = emptyMap(),
+                    val sharedWeightConflicts:List<SyncCell> = emptyList()) {
     val changes get()=cells.filter { it.cell.before!=it.after }
 }
 
 /** Only confirmed local values, never prescriptions or defaults. Ownership receipts
  * authorize updates only to the exact previously verified literal actual cell. */
 object AutoWritePlan {
+    /** Explicitly approved scalar only: raw literal must equal the preview, never a formula or rounded number. */
+    fun matchesSharedWeight(cell:SyncCell,snapshot:CellSnapshot):Boolean {
+        if(!cell.sharedWeightReplacement || cell.field!=AthleteField.ACTUAL || snapshot.field!=AthleteField.ACTUAL ||
+            snapshot.identity.row!=cell.cell.row || snapshot.identity.column!=cell.cell.column ||
+            preflight(snapshot,snapshot)!=WriteDecision.ALLOW) return false
+        val displayed=PlanParser.decimal(cell.cell.before) ?: return false
+        if(displayed.signum()<0) return false
+        val raw=snapshot.rawValue ?: return false
+        return when(snapshot.rawType) {
+            "string" -> raw==cell.cell.before
+            "number" -> raw.toBigDecimalOrNull()?.compareTo(displayed)==0
+            else -> false
+        }
+    }
     private fun canonical(a:Actual)=EntryCodec.encode(a,Prescription(null,null,null),Layout.GROUPED)
     private fun same(a:Actual?,b:Actual?)=a!=null && b!=null && canonical(a)==canonical(b)
     fun build(plan:PlannedDay,grid:Grid,actuals:Map<String,Actual>,checks:Set<String>,reopened:Set<String>,
-              notes:Map<String,Pair<String,NoteBaseline>>,owned:Map<Pair<Int,Int>,String>):SyncPlan {
+              notes:Map<String,Pair<String,NoteBaseline>>,owned:Map<Pair<Int,Int>,String>,approvedSharedWeights:Set<SyncCell> = emptySet()):SyncPlan {
         if(plan.week.legacy || plan.week.publication!=Publication.AVAILABLE) return SyncPlan(emptyList())
         val cells=mutableListOf<SyncCell>()
+        val sharedWeightConflicts=mutableListOf<SyncCell>()
         val reasons=linkedMapOf<String,Int>()
         var conflicts=0
         fun conflict(reason:String) { conflicts++;reasons[reason]=(reasons[reason] ?: 0)+1 }
         val col=plan.week.startColumn+2
         fun raw(r:Int,c:Int)=grid.rows.getOrNull(r)?.getOrNull(c).orEmpty()
-        fun add(r:Int,value:String,already:Boolean=false) {
+        fun add(r:Int,value:String,already:Boolean=false,sharedWeight:Boolean=false) {
             val p=r to col;val before=raw(r,col)
             if(before==value || already) return
             if(r !in grid.rows.indices || r in grid.hiddenRows || col in grid.hiddenColumns ||
-                p in grid.dateCells || grid.merges.any { it.contains(r,col) } ||
-                (before.isNotEmpty() && owned[p]!=before) || (before.isEmpty() && p in owned)) { conflict("destination");return }
+                p in grid.dateCells || grid.merges.any { it.contains(r,col) }) { conflict("destination");return }
+            if(sharedWeight && before.isNotEmpty() && p !in owned) {
+                val candidate=SyncCell(NoteCell(r,col,before),value,AthleteField.ACTUAL,sharedWeightReplacement=true)
+                if(candidate in approvedSharedWeights) cells.add(candidate)
+                else { sharedWeightConflicts.add(candidate);conflict("shared_weight") }
+                return
+            }
+            if((before.isNotEmpty() && owned[p]!=before) || (before.isEmpty() && p in owned)) { conflict("destination");return }
             cells.add(SyncCell(NoteCell(r,col,before),value,AthleteField.ACTUAL))
         }
         for(e in plan.exercises) {
@@ -72,7 +94,7 @@ object AutoWritePlan {
                     val a=actuals[keys[i]];val s=e.sets[i]
                     if(a!=null) same(s.actual,a) else if(keys[i] in checks) s.measurement?.completionMarker==true else s.measurement==null
                 } && raw(e.row,col).isNotBlank()
-                add(e.row,value,already)
+                add(e.row,value,already,sharedWeight=allNumeric && e.sharedWeight?.signum()?.let { it>=0 }==true)
             }
         }
         for((key,n) in notes) {
@@ -96,6 +118,6 @@ object AutoWritePlan {
             cells.addAll(candidate.baseline.cells.mapIndexed { i,c->SyncCell(c,candidate.values[i],AthleteField.NOTES) })
         }
         if(cells.map { it.cell.row to it.cell.column }.distinct().size!=cells.size) return SyncPlan(emptyList(),conflicts+1,reasons+("duplicate_destination" to 1))
-        return SyncPlan(cells,conflicts,reasons)
+        return SyncPlan(cells,conflicts,reasons,sharedWeightConflicts)
     }
 }

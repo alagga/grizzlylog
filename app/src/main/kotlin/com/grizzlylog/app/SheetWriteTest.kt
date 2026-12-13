@@ -218,6 +218,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
             if(targets.any { !WriteGuard.contains(windows,it.cell.row,it.cell.column) }) return conflict("outside_guard")
             val readback=WriteGuard.readbackWindows(targets.map { it.cell }) ?: return conflict("readback_windows")
             fun before(t:SyncCell,s:CellSnapshot)=if(t.field==AthleteField.NOTES) NoteWritePreview.matchesExpected(s,t.cell.before)
+                else if(t.sharedWeightReplacement) AutoWritePlan.matchesSharedWeight(t,s)
                 else if(t.cell.before.isEmpty()) SheetWritePreview.canFill(s,s)
                 else s.field==AthleteField.ACTUAL && s.rawType=="string" && s.rawValue==t.cell.before && preflight(s,s)==WriteDecision.ALLOW
             stage="baseline"
