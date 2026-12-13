@@ -27,9 +27,10 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
         private const val MAX_ARCHIVE=160_000_000L
         private const val V2="grizzlylog-full-v2"
         private const val V3="grizzlylog-full-v3"
+        private const val V4="grizzlylog-full-v4"
         private val hash=Regex("[0-9a-f]{64}")
         private val planKey=Regex("plan_[0-9a-f]{64}_(seen|unread|manual_block)")
-        private val workbookPath=Regex("workbooks/[0-9a-f]{64}/(original|edited)\\.xlsx")
+        private val workbookPath=Regex("workbooks/[0-9a-f]{64}/(original|edited|latest|legacy)\\.xlsx")
     }
     private fun array(a:JSONArray)= (0 until a.length()).map { a.getJSONObject(it) }
     private fun ids(a:JSONArray):Set<String> = (0 until a.length()).map { a.getString(it) }.toSet()
@@ -61,9 +62,9 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
         }
         config.put("coverage_suppressed",statsUi.getBoolean("coverage_suppressed",false))
         val training=local.export();require(training.length<=12_000_000)
-        return JSONObject().put("format",V3).put("training",JSONObject(training)).put("settings",config)
+        return JSONObject().put("format",V4).put("training",JSONObject(training)).put("settings",config)
             .put("active",active?.sheet ?: JSONObject.NULL).put("activeTab",active?.tab?.id ?: JSONObject.NULL)
-            .put("workbooks",JSONArray(fileIds)).put("localMetadata",localMetadata())
+            .put("workbooks",JSONArray(fileIds)).put("googleOriginals",JSONArray(fileIds.filter { workbooks.hasGoogle(it) })).put("localMetadata",localMetadata())
             .put("sources",JSONArray(records.values.map { p->JSONObject().put("id",p.id).put("title",p.title).put("total",p.total)
                 .put("enabled",!visibility.getBoolean(p.id,false)).put("snapshots",JSONArray(p.snapshots.map(cache::encode))) }))
     }
@@ -85,10 +86,11 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
                 val prefix="workbooks/"+PlanParser.digest(id)+"/"
                 add(prefix+"original.xlsx",files.original)
                 files.edited?.let { add(prefix+"edited.xlsx",it) }
+                files.latest?.let { add(prefix+"latest.xlsx",it) }
+                files.legacy?.let { add(prefix+"legacy.xlsx",it) }
             }
-            // The currently connected plan is also retained in the manifest;
-            // this convenience XLSX is a values-only export of available blocks.
-            if(active!=null) runCatching { workbooks.generated(records.getValue(active.sheet)) }.getOrNull()?.let { add("active-snapshot.xlsx",it) }
+            // Exact saved exports are already included above. Never manufacture
+            // an original for a connected plan that has not been exported yet.
         }
     }
     private fun readLimited(input:InputStream,max:Int):ByteArray {
@@ -110,7 +112,7 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
                 while(true) {
                     val entry=zip.nextEntry ?: break
                     val path=entry.name
-                    require(++count<=202 && !entry.isDirectory && path !in staged &&
+                    require(++count<=402 && !entry.isDirectory && path !in staged &&
                         (path=="manifest.json" || path=="active-snapshot.xlsx" || workbookPath.matches(path)))
                     val max=if(path=="manifest.json") MAX_BYTES else XlsxWorkbook.MAX_FILE
                     val file=File(temp,count.toString())
@@ -123,8 +125,10 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
                 }
             }
             val root=JSONObject(requireNotNull(staged["manifest.json"]).readText(Charsets.UTF_8))
-            require(root.getString("format")==V3)
+            val format=root.getString("format");require(format==V3 || format==V4)
             val fileIds=ids(root.getJSONArray("workbooks"));require(fileIds.size<=100)
+            val googleIds=if(format==V4) ids(root.getJSONArray("googleOriginals")) else emptySet()
+            require(googleIds.all { it in fileIds && !WorkbookStore.isNative(it) })
             val paths=mutableSetOf("manifest.json")
             if("active-snapshot.xlsx" in staged) { XlsxWorkbook.read(staged.getValue("active-snapshot.xlsx").readBytes());paths.add("active-snapshot.xlsx") }
             for(id in fileIds) {
@@ -135,11 +139,15 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
                 if(WorkbookStore.isNative(id)) require(WorkbookStore.nativeId(original)==id)
                 paths.add(prefix+"original.xlsx")
                 staged[prefix+"edited.xlsx"]?.let { XlsxWorkbook.read(it.readBytes());paths.add(prefix+"edited.xlsx") }
+                if(id in googleIds) for(name in listOf("latest.xlsx","legacy.xlsx")) {
+                    staged[prefix+name]?.let { XlsxWorkbook.read(it.readBytes());paths.add(prefix+name) }
+                }
             }
             require(staged.keys==paths)
             return restoreRoot(root,allowConnect,fileIds) { id->
                 val prefix="workbooks/"+PlanParser.digest(id)+"/"
-                WorkbookFiles(staged.getValue(prefix+"original.xlsx").readBytes(),staged[prefix+"edited.xlsx"]?.readBytes())
+                WorkbookFiles(staged.getValue(prefix+"original.xlsx").readBytes(),staged[prefix+"edited.xlsx"]?.readBytes(),
+                    id in googleIds,staged[prefix+"latest.xlsx"]?.readBytes(),staged[prefix+"legacy.xlsx"]?.readBytes())
             }
         } finally { temp.deleteRecursively() }
     }

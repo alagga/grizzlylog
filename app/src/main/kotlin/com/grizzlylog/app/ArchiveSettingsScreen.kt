@@ -17,7 +17,8 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                           reviewLoading:Boolean,canImport:Boolean,onImport:(String,String)->Unit,onReview:(StatisticsSource)->Unit,modifier:Modifier=Modifier,
                           currentTitle:String="",currentBlock:String?=null,link:String="",hidden:Set<String> = emptySet(),
                           onVisible:(String,Boolean)->Unit={_,_->},onConnect:(String)->Unit={},onCurrentReview:()->Unit={},
-                          onImportXlsx:()->Unit={},onExport:(StatisticsSource,Boolean)->Unit={_,_->},onExportCurrent:()->Unit={}) {
+                          onImportXlsx:()->Unit={},onExport:(StatisticsSource,Boolean)->Unit={_,_->},onExportCurrent:()->Unit={},
+                          onDownloadOriginal:(StatisticsSource)->Unit={}) {
     var open by rememberSaveable { mutableStateOf(false) }
     var url by rememberSaveable { mutableStateOf("") }
     var title by rememberSaveable { mutableStateOf("") }
@@ -72,14 +73,21 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                     OutlinedButton(onClick={onReview(source)},enabled=!loading&&!importing&&!reviewLoading,modifier=Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.review_title))
                     }
-                    Text(stringResource(if(WorkbookStore.isNative(source.id)) R.string.xlsx_native_copy else R.string.xlsx_cached_copy),style=MaterialTheme.typography.labelSmall)
+                    Text(stringResource(when {
+                        WorkbookStore.isNative(source.id)->R.string.xlsx_native_copy
+                        source.googleOriginal->R.string.xlsx_google_original
+                        else->R.string.xlsx_cached_copy
+                    }),style=MaterialTheme.typography.labelSmall)
+                    if(!WorkbookStore.isNative(source.id) && !source.googleOriginal)
+                        TextButton(onClick={onDownloadOriginal(source)},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.xlsx_download_google))
+                        }
+                    if(source.googleOriginal && source.editedWorkbook) Text(stringResource(R.string.xlsx_google_edits_kept),style=MaterialTheme.typography.labelSmall)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick={onExport(source,true)},enabled=enabled,modifier=Modifier.weight(1f)) { Text(stringResource(R.string.xlsx_export_original)) }
                         OutlinedButton(onClick={onExport(source,false)},enabled=enabled,modifier=Modifier.weight(1f)) { Text(stringResource(R.string.xlsx_export_edited)) }
                     }
-                    if(!source.localWorkbook && !WorkbookStore.isNative(source.id)) TextButton(onClick={onImport(source.id,source.title)},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.archives_refresh))
-                    }
+ 
                 }
             }
         }
@@ -95,7 +103,7 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
             Text(stringResource(R.string.stats_import_info))
             OutlinedTextField(title,{title=it.take(80)},label={Text(stringResource(R.string.stats_source_name))},singleLine=true)
             OutlinedTextField(url,{url=it.take(1000)},label={Text(stringResource(R.string.sheet_link))},singleLine=true)
-        }},confirmButton={TextButton(enabled=enabled&&title.isNotBlank()&&SpreadsheetLink.parse(url)!=null&&SpreadsheetLink.parse(url)!=currentSheet,
+        }},confirmButton={TextButton(enabled=enabled&&title.isNotBlank()&&SpreadsheetLink.parse(url)!=null,
             onClick={open=false;onImport(url,title);url="";title=""}) { Text(stringResource(R.string.stats_import)) }},
         dismissButton={TextButton(onClick={open=false}) { Text(stringResource(android.R.string.cancel)) }})
 }
