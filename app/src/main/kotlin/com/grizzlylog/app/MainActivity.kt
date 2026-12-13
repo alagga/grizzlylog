@@ -1434,7 +1434,12 @@ class MainActivity : ComponentActivity() {
         if(interactive) supersedeBackgroundRead()
         lastAttempt=now
         val freeze=id==sheetId && imported!=null && (workoutOpen || sessions.any { it.timing.running })
-        val read=RefreshRequest(url,id,interactive,target,freeze,driveExport=interactive && id!=sheetId)
+        val priorId=sheetId ?: SpreadsheetLink.parse(link)
+        // The connected source is already durable in Sheets. Export only
+        // when replacing it, never on first connection or ordinary refresh.
+        val replacing=priorId!=null && priorId!=id
+        if(replacing && !interactive) return
+        val read=RefreshRequest(url,id,interactive,target,freeze,driveExport=replacing)
         request=read
         diagnostics.event(if(interactive) "connect_requested" else "auto_refresh_requested")
         busy=true;status=null
@@ -1470,6 +1475,7 @@ class MainActivity : ComponentActivity() {
         val previousNames=historicalNames
         val previousLink=link
         val previousSnapshot=if(!same) activeSnapshot() else null
+        val previousId=(sheetId ?: SpreadsheetLink.parse(link))?.takeIf { it!=req.id }
         val previousTitle=connectedTitle.ifBlank { getString(R.string.plan_library_current)+" · "+(previousSnapshot?.tab?.name ?: "") }
         val hadDeferred=deferredRefresh
         val manual=if(same) manualBlockId else null
@@ -1522,20 +1528,20 @@ class MainActivity : ComponentActivity() {
                 val snapshot=CachedPlan(req.id,target,result,grid,names,fetchedAt)
                 if(Thread.currentThread().isInterrupted) return@submit
                 if(req.driveExport) {
-                    // The old active connection stays in place if a complete
-                    // official export cannot be downloaded and safely archived.
-                    val newBytes=DriveWorkbookExport.download(req.id,value)
-                    XlsxWorkbook.read(newBytes)
-                    if(previousSnapshot!=null) {
-                        val oldBytes=DriveWorkbookExport.download(previousSnapshot.sheet,value)
-                        val oldTabs=reader.tabs(previousSnapshot.sheet)
+                    // Only the outgoing workbook is exported. Validate the incoming
+                    // plan above, then retain the outgoing original before switching.
+                    val oldId=requireNotNull(previousId)
+                    val oldBytes=DriveWorkbookExport.download(oldId,value)
+                    val oldTabs=reader.tabs(oldId)
+                    if(Thread.currentThread().isInterrupted) return@submit
+                    if(previousSnapshot!=null && previousSnapshot.sheet==oldId) {
                         statisticsArchive.retainCloud(statisticsArchive.connectedSnapshot(previousSnapshot,archive,previousTitle),oldBytes,oldTabs)
-                        diagnostics.event("plan_library_archived")
+                    } else {
+                        statisticsArchive.upgradeCloud(oldId,reader.workbookTitle ?: previousTitle,oldBytes,oldTabs)
                     }
-                    WorkbookStore(this).saveGoogle(req.id,newBytes)
+                    diagnostics.event("plan_library_archived")
                     diagnostics.event("drive_xlsx_saved")
-                } else if(previousSnapshot!=null) {
-                    // Noninteractive refresh cannot switch an already connected plan.
+                } else if(previousId!=null) {
                     throw IllegalStateException("Plan switch requires explicit export")
                 }
                 if(Thread.currentThread().isInterrupted) return@submit
