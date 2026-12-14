@@ -1,5 +1,11 @@
 package com.grizzlylog.app
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -52,18 +58,31 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
     val colors=MaterialTheme.colorScheme
     val currentValue by rememberUpdatedState(value)
     val change by rememberUpdatedState(onChange)
+    var preferHalf by rememberSaveable { mutableStateOf(false) }
+    fun toggle(base:RepNotation,half:Boolean) {
+        preferHalf=half
+        change(base.swipe(half).text)
+    }
+    fun center(n:RepNotation?):Int=when {
+        n==null -> 1
+        n.half && n.rough -> if(preferHalf) 2 else 0
+        n.half -> 2
+        n.rough -> 0
+        else -> 1
+    }
+    fun slots(center:Int)=listOf((center+2)%3,center,(center+1)%3)
     val threshold=with(LocalDensity.current) { 28.dp.toPx() }
     val halfLabel=stringResource(R.string.half_rep)
     val roughLabel=stringResource(R.string.rough_rep)
     val gestures=if(repGestures && enabled) Modifier.pointerInput(threshold) {
         var dx=0f
         detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={
-            if(kotlin.math.abs(dx)>=threshold) RepNotation.parse(currentValue)?.let { change(it.swipe(dx>0f).text) }
+            if(kotlin.math.abs(dx)>=threshold) RepNotation.parse(currentValue)?.let { toggle(it,dx<0f) }
         }) { pointer,amount->pointer.consume();dx+=amount }
     }.semantics {
         customActions=listOf(
-            CustomAccessibilityAction(halfLabel) { RepNotation.parse(currentValue)?.let { change(it.swipe(true).text);true } ?: false },
-            CustomAccessibilityAction(roughLabel) { RepNotation.parse(currentValue)?.let { change(it.swipe(false).text);true } ?: false })
+            CustomAccessibilityAction(halfLabel) { RepNotation.parse(currentValue)?.let { toggle(it,true);true } ?: false },
+            CustomAccessibilityAction(roughLabel) { RepNotation.parse(currentValue)?.let { toggle(it,false);true } ?: false })
     } else Modifier
     Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
         if(!compact) Text(label,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
@@ -73,12 +92,26 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                 val notation=if(repGestures) RepNotation.parse(value) else null
                 if(repGestures && notation!=null) {
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
-                        Text("~",style=MaterialTheme.typography.labelMedium,fontWeight=if(notation.rough) FontWeight.Bold else FontWeight.Normal,
-                            color=if(notation.rough) (if(enabled) colors.primary else colors.onSurfaceVariant) else colors.onSurfaceVariant.copy(alpha=.38f))
-                        Text(notation.whole.toString(),style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f),textAlign=TextAlign.Center,maxLines=1,overflow=TextOverflow.Clip,color=if(enabled) colors.onSurface else colors.onSurfaceVariant)
-                        Text(",5",style=MaterialTheme.typography.labelMedium,fontWeight=if(notation.half) FontWeight.Bold else FontWeight.Normal,
-                            color=if(notation.half) (if(enabled) colors.primary else colors.onSurfaceVariant) else colors.onSurfaceVariant.copy(alpha=.38f))
+                    AnimatedContent(targetState=center(notation),transitionSpec={
+                        val direction=if(targetState<initialState) 1 else -1
+                        (slideInHorizontally { -direction*it }+fadeIn()) togetherWith
+                            (slideOutHorizontally { direction*it }+fadeOut())
+                    },label="repetition modifier") { focused->
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                            for(slot in slots(focused)) {
+                                val active=when(slot) { 0->notation.rough;2->notation.half;else->true }
+                                Text(when(slot) { 0->"~";2->",5";else->notation.whole.toString() },
+                                    modifier=Modifier.weight(1f),textAlign=TextAlign.Center,maxLines=1,overflow=TextOverflow.Clip,
+                                    style=if(slot==1) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium,
+                                    fontWeight=if(active && slot!=1) FontWeight.Bold else FontWeight.Normal,
+                                    color=when {
+                                        !active -> colors.onSurfaceVariant.copy(alpha=.45f)
+                                        enabled && slot!=1 -> colors.primary
+                                        enabled -> colors.onSurface
+                                        else -> colors.onSurfaceVariant
+                                    })
+                            }
+                        }
                     }
                 } else Text(value.ifBlank { "—" },style=MaterialTheme.typography.titleMedium,color=if(value.isBlank() || !enabled) colors.onSurfaceVariant else colors.onSurface)
                 FieldTarget(target)
@@ -117,7 +150,7 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
                             detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={
                                 if(kotlin.math.abs(dx)>=threshold) RepNotation.parse(choice)?.let {
                                     val base=RepNotation.parse(currentValue)?.takeIf { old->old.whole==it.whole } ?: it
-                                    change(base.swipe(dx>0f).text);open=false
+                                    toggle(base,dx<0f);open=false
                                 }
                             }) { pointer,amount->pointer.consume();dx+=amount }
                         } else Modifier
@@ -127,16 +160,18 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
                             Row(Modifier.fillMaxWidth().heightIn(min=48.dp).then(swipeChoice)
                                 .background(if(selected) colors.onSurface.copy(alpha=.07f) else Color.Transparent,RoundedCornerShape(8.dp)),
                                 verticalAlignment=Alignment.CenterVertically) {
-                                RepModifierOption("~",roughLabel,chosen?.rough==true,base!=null) {
-                                    base?.let { onChange((chosen ?: it).swipe(false).text);open=false }
-                                }
-                                Box(Modifier.weight(1f).heightIn(min=48.dp)
-                                    .selectable(selected=selected && chosen?.rough!=true && chosen?.half!=true,role=Role.RadioButton,onClick={onChange(choice);open=false}),contentAlignment=Alignment.Center) {
-                                    Text(choice,style=MaterialTheme.typography.bodyLarge,fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color=if(selected && chosen?.rough!=true && chosen?.half!=true) colors.primary else colors.onSurface)
-                                }
-                                RepModifierOption(",5",halfLabel,chosen?.half==true,base!=null && base.whole<1000) {
-                                    base?.let { onChange((chosen ?: it).swipe(true).text);open=false }
+                                for(slot in slots(center(chosen))) when(slot) {
+                                    0 -> RepModifierOption("~",roughLabel,chosen?.rough==true,base!=null) {
+                                        base?.let { toggle(chosen ?: it,false);open=false }
+                                    }
+                                    2 -> RepModifierOption(",5",halfLabel,chosen?.half==true,base!=null && base.whole<1000) {
+                                        base?.let { toggle(chosen ?: it,true);open=false }
+                                    }
+                                    else -> Box(Modifier.weight(1f).heightIn(min=48.dp)
+                                        .selectable(selected=selected && chosen?.rough!=true && chosen?.half!=true,role=Role.RadioButton,onClick={onChange(choice);open=false}),contentAlignment=Alignment.Center) {
+                                        Text(choice,style=MaterialTheme.typography.bodyLarge,fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Normal,
+                                            color=if(selected && chosen?.rough!=true && chosen?.half!=true) colors.primary else colors.onSurface)
+                                    }
                                 }
                             }
                         } else Row(Modifier.fillMaxWidth().heightIn(min=48.dp).then(swipeChoice)

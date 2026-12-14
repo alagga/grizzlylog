@@ -1905,7 +1905,7 @@ class MainActivity : ComponentActivity() {
                         }},
                         dismissButton={TextButton(onClick={autoRetry=false}){Text(stringResource(android.R.string.cancel))}})
                 }
-                if(help) GrizzlyHelpDialog(overview=when(screen){0->R.string.help_plan;1->R.string.help_training;2->R.string.help_feedback;3->R.string.help_statistics;4->R.string.help_calendar;else->R.string.help_plan},includeReview=screen==0,onClose={help=false})
+                if(help) GrizzlyHelpDialog(overview=when(screen){0->R.string.help_plan;1->R.string.help_training;2->R.string.help_feedback;3->R.string.help_statistics;4->R.string.help_calendar;else->R.string.help_plan},onClose={help=false})
                 abortTarget?.let { s->AlertDialog(onDismissRequest={abortTarget=null},title={Text(stringResource(R.string.abort_workout))},text={Text(stringResource(R.string.abort_workout_info))},confirmButton={TextButton(enabled=!saving,onClick={saveTimingSession(s.abort()) { ok->if(ok){abortTarget=null;workoutOpen=false;workoutId=null;detailContext=null;diagnostics.event("workout_aborted");refreshAfterWorkout()} }}){Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={abortTarget=null}){Text(stringResource(android.R.string.cancel))}}) }
                 val changed=context!=null && plan!=null && sessions.any { it.context==context && it.fingerprint!=plan.fingerprint }
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -2186,10 +2186,10 @@ class MainActivity : ComponentActivity() {
                         }},confirmButton={TextButton(enabled=text!=edit.before && !statisticsImporting,onClick={saveDetachedCell(edit,text)}) { Text(stringResource(R.string.xlsx_save_cell)) }},
                         dismissButton={TextButton(onClick={localCellEdit=null}){Text(stringResource(android.R.string.cancel))}})
                 }
-            } else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            } else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=GrizzlyLayout.pageInset,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 when(settingsSection) {
                     SettingsSection.TRAINING -> {
-                        item { SettingsToggle(stringResource(R.string.rest_timer),stringResource(R.string.help_settings_training),restEnabled,::setRestPreference) }
+                        item { SettingsToggle(stringResource(R.string.rest_timer),stringResource(R.string.rest_timer_setting_summary),restEnabled,::setRestPreference) }
                         item {
                             ListItem(headlineContent={Text(stringResource(R.string.auto_sync_setting))},
                                 supportingContent={Text(stringResource(R.string.auto_sync_setting_info))},
@@ -2206,16 +2206,38 @@ class MainActivity : ComponentActivity() {
                         } }
                     }
                     SettingsSection.DIAGNOSTICS -> {
-                        item { Text(stringResource(R.string.diagnostics_info)) }
-                        item { OutlinedButton(onClick={exportTrainingBackup.launch("GrizzlyLog-training-backup.json")},enabled=backupAllowed,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.backup_training_only))} }
-            item { Button(onClick={export(true)},enabled=!working,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.last_five))} }
-            item { Text(stringResource(if(recording) R.string.recording_active else if(diagnostics.hasRecording) R.string.recording_available else R.string.recording_idle),style=MaterialTheme.typography.bodyMedium); Button(onClick={if(recording){diagnostics.recording(false);recording=false}else if(diagnostics.hasRecording){confirm=3}else{diagnostics.recording(true);recording=true}},enabled=!working,modifier=Modifier.fillMaxWidth()) { Text(stringResource(if(recording) R.string.stop_recording else R.string.start_recording)) } }
-            item { OutlinedButton(onClick={export(false)},enabled=!working&&diagnostics.hasRecording,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.share_recording))} }
-            item { Text(stringResource(R.string.app_buffer)); Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){ for(m in listOf(1,8)) FilterChip(selected=capacity==m,onClick={diagnostics.size(m);capacity=m},label={Text("$m MiB")}) } }
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    Text(stringResource(R.string.help_diagnostics_record_title),style=MaterialTheme.typography.titleMedium)
+                                    Text(stringResource(if(recording) R.string.recording_active else if(diagnostics.hasRecording) R.string.recording_available else R.string.recording_idle),style=MaterialTheme.typography.bodyMedium)
+                                    Button(onClick={if(recording){diagnostics.recording(false);recording=false}else if(diagnostics.hasRecording){confirm=3}else{diagnostics.recording(true);recording=true}},enabled=!working,modifier=Modifier.fillMaxWidth()) {
+                                        Text(stringResource(if(recording) R.string.stop_recording else R.string.start_recording))
+                                    }
+                                    OutlinedButton(onClick={export(false)},enabled=!working&&diagnostics.hasRecording,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.share_recording))}
+                                    OutlinedButton(onClick={export(true)},enabled=!working,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.last_five))}
+                                }
+                            }
+                        }
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    Text(stringResource(R.string.app_buffer),style=MaterialTheme.typography.titleMedium)
+                                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                        for(m in listOf(1,8)) FilterChip(selected=capacity==m,onClick={diagnostics.size(m);capacity=m},label={Text("$m MiB")})
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            OutlinedButton(onClick={exportTrainingBackup.launch("GrizzlyLog-training-backup.json")},enabled=backupAllowed,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.backup_training_only))}
+                            if(working) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            if(result.isNotBlank()) Text(result,style=MaterialTheme.typography.bodySmall)
+                        }
                     }
                     SettingsSection.BACKUP -> {
                         item {
-                            Text(stringResource(R.string.backup_info),style=MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.backup_info),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         item {
                             Card(Modifier.fillMaxWidth()) {
@@ -2237,15 +2259,34 @@ class MainActivity : ComponentActivity() {
                     }
                     SettingsSection.DEVELOPER -> {
                         item {
-                            Text(stringResource(R.string.tour_reset_title),style=MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.tour_reset_info),style=MaterialTheme.typography.bodyMedium)
-                            val resetMessage=stringResource(R.string.tour_reset_done)
-                            OutlinedButton(onClick={TourPreferences.reset(this@MainActivity);Toast.makeText(this@MainActivity,resetMessage,Toast.LENGTH_SHORT).show()},modifier=Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.tour_reset_action))
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    Text(stringResource(R.string.tour_reset_title),style=MaterialTheme.typography.titleMedium)
+                                    val resetMessage=stringResource(R.string.tour_reset_done)
+                                    OutlinedButton(onClick={TourPreferences.reset(this@MainActivity);Toast.makeText(this@MainActivity,resetMessage,Toast.LENGTH_SHORT).show()},modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.tour_reset_action)) }
+                                }
                             }
                         }
-            item { HorizontalDivider(); Text(stringResource(R.string.system_buffer),style=MaterialTheme.typography.titleMedium); OutlinedButton(onClick={buffer(0)},enabled=!working){Text(stringResource(R.string.inspect_buffer))}; OutlinedButton(onClick={confirm=1},enabled=!working){Text(stringResource(R.string.increase_buffer))}; OutlinedButton(onClick={confirm=2},enabled=!working){Text(stringResource(R.string.restore_buffer))}; if(working) LinearProgressIndicator(); if(result.isNotBlank()) Text(result) }
-                        item { HorizontalDivider(); Text(stringResource(R.string.setup_info)); Text("SHA-1: ${fingerprint()}",style=MaterialTheme.typography.labelSmall) }
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    Text(stringResource(R.string.system_buffer),style=MaterialTheme.typography.titleMedium)
+                                    OutlinedButton(onClick={buffer(0)},enabled=!working,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.inspect_buffer))}
+                                    OutlinedButton(onClick={confirm=1},enabled=!working,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.increase_buffer))}
+                                    OutlinedButton(onClick={confirm=2},enabled=!working,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.restore_buffer))}
+                                    if(working) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                    if(result.isNotBlank()) Text(result,style=MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    Text(stringResource(R.string.setup_info),style=MaterialTheme.typography.titleMedium)
+                                    Text("SHA-1: ${fingerprint()}",style=MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
                     }
                     SettingsSection.ROOT,SettingsSection.ARCHIVES -> Unit
                 }

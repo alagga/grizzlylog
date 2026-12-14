@@ -60,8 +60,7 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
         }
         item {
             Text(stringResource(R.string.plan_library_archived),style=MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.stats_import_info),style=MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
             Button(onClick=onImportXlsx,enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.xlsx_import)) }
          }
         if(sources.isEmpty()&&!loading) item { Text(stringResource(R.string.archives_empty)) }
