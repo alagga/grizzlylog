@@ -22,6 +22,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -140,10 +143,17 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
         }
     }
     @Composable fun Camera() {
-        if(videoAction) IconButton(onClick={onVideo(session,k)},enabled=!saving,modifier=Modifier.size(48.dp)) {
-            Icon(painterResource(R.drawable.ic_workout_camera),
-                stringResource(if(video==null) R.string.pick_video else R.string.replace_video),
-                modifier=Modifier.size(20.dp),tint=if(video!=null) green else MaterialTheme.colorScheme.error)
+        if(videoAction) {
+            val label=stringResource(if(video==null) R.string.pick_video else R.string.replace_video)
+            val removeLabel=stringResource(R.string.remove_video)
+            val remove:(()->Unit)?=if(video!=null) ({ onSave(session.withVideo(k,null)) {} }) else null
+            Box(Modifier.size(48.dp).clip(CircleShape).combinedClickable(
+                enabled=!saving,role=Role.Button,onClickLabel=label,
+                onLongClickLabel=if(remove!=null) removeLabel else null,onLongClick=remove,
+                onClick={onVideo(session,k)}),contentAlignment=Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_workout_camera),label,
+                    modifier=Modifier.size(20.dp),tint=if(video!=null) green else MaterialTheme.colorScheme.error)
+            }
         }
     }
     if(!compact) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {

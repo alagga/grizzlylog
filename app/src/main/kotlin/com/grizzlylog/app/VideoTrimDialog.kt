@@ -10,6 +10,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -29,6 +32,8 @@ private fun videoTime(ms:Long):String {
 @Composable
 fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(VideoTrim?)->Unit,onLater:()->Unit) {
     val context=LocalContext.current
+    val previewHeight=(LocalConfiguration.current.screenHeightDp.dp*.48f).coerceIn(220.dp,440.dp)
+    var help by remember(original) { mutableStateOf(false) }
     var duration by remember(original) { mutableLongStateOf(0L) }
     var start by remember(original,prior) { mutableLongStateOf(prior?.startMs ?: 0L) }
     var end by remember(original,prior) { mutableLongStateOf(prior?.endMs ?: 0L) }
@@ -45,9 +50,16 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
             delay(100)
         }
     }
-    AlertDialog(onDismissRequest={if(!busy) onLater()},title={Text(stringResource(R.string.video_trim_title))},
+    AlertDialog(onDismissRequest={if(!busy) onLater()},
+        modifier=Modifier.widthIn(max=560.dp).fillMaxWidth(.96f),
+        properties=DialogProperties(usePlatformDefaultWidth=false),
+        title={Row(verticalAlignment=Alignment.CenterVertically) {
+            Text(stringResource(R.string.video_trim_title),modifier=Modifier.weight(1f))
+            IconButton(onClick={view?.pause();playing=false;help=true}) {
+                Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title))
+            }
+        }},
         text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.video_trim_help),style=MaterialTheme.typography.bodySmall)
             if(!failed) AndroidView(factory={
                 VideoView(context).also { v->
                     view=v
@@ -61,7 +73,7 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
                     v.setOnCompletionListener { playing=false;v.seekTo(start.toInt()) }
                     v.setVideoURI(Uri.parse(original))
                 }
-            },modifier=Modifier.fillMaxWidth().height(220.dp),onReset=null,onRelease={it.stopPlayback()})
+            },modifier=Modifier.fillMaxWidth().height(previewHeight),onReset=null,onRelease={it.stopPlayback()})
             if(failed) Text(stringResource(R.string.video_error),color=MaterialTheme.colorScheme.error)
             else if(duration==0L) LinearProgressIndicator(Modifier.fillMaxWidth())
             else {
@@ -96,6 +108,7 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
             onApply(if(start==0L&&end==duration) null else VideoTrim(original,start,end))
         }){Text(stringResource(R.string.video_trim_apply))}},
         dismissButton={TextButton(onClick=onLater,enabled=!busy){Text(stringResource(R.string.video_trim_later))}})
+    if(help) GrizzlyHelpDialog(overview=R.string.video_trim_help,onClose={help=false})
 }
 
 @Composable

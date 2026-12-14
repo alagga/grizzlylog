@@ -104,6 +104,29 @@ class VideoExports private constructor(private val context:Context) {
         }
         pump()
     }
+    /** Explicitly removed/replaced cuts no longer need encoder time or private
+     * storage. Preserve the existing 24h handoff protection even after unlink. */
+    fun discardUnreferenced(ids:Set<String>) {
+        if(ids.isEmpty()) return
+        require(ids.all { it.matches(Regex("[0-9a-f]{64}")) })
+        queued.removeAll { it.id in ids }
+        val active=running
+        if(active!=null && active.id in ids) {
+            running=null
+            runCatching { transformer?.cancel() }
+            transformer=null;partial(active.id).delete()
+        }
+        val now=System.currentTimeMillis()
+        val edit=prefs.edit()
+        for(id in ids) {
+            states.remove(id)
+            val shared=prefs.getLong(id,0).takeIf { it>0 }
+            if(shared!=null && (now<shared || now-shared<VideoRetention.DAY_MS)) continue
+            val file=finalFile(id)
+            if(!file.exists() || file.delete()) edit.remove(id)
+        }
+        edit.apply();revision++;pump()
+    }
     /** The chooser launch is not proof of delivery. Keep its file at least 24h. */
     fun handedOff(id:String) {
         check(prefs.edit().putLong(id,System.currentTimeMillis()).commit())
