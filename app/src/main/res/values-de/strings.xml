@@ -431,7 +431,6 @@
     <string name="bodyweight">Bodyweight (BW)</string>
     <string name="half_rep">Halbe Wiederholung umschalten</string>
     <string name="rough_rep">Unsaubere Wiederholung (~) umschalten</string>
-    <string name="rep_swipe_hint">Wischen: links ,5 · rechts ~</string>
     <string name="feedback_select_video">Video auswählen</string>
     <string name="feedback_edit_exercise">Übungsfeedback bearbeiten</string>
     <string name="feedback_edit_day">Tagesfeedback bearbeiten</string>
@@ -656,7 +655,7 @@
     <string name="help_train_values_title">Ist-Werte eintragen</string>
     <string name="help_train_values_body">• kg: tatsächliche Last; BW bedeutet ohne Zusatzgewicht.\n• Wdh.: ausgeführte Wiederholungen; RPE: Anstrengung (10 = maximal).\n• Klein steht der Sollwert, darunter der Vorwochenwert. Ein festes Coach-Gewicht ist eine Vorgabe, kein absolvierter Satz.</string>
     <string name="help_train_reps_title">Wiederholungen auswählen</string>
-    <string name="help_train_reps_body">Zahl oder Zusatz in der Liste antippen. Wische nach rechts, um ~ (unsauber) in die Mitte zu schieben, nach links für ,5 (halb). Erneut wischen schaltet zurück; beide sind kombinierbar. Die ganze Zahl wählt eine saubere Wiederholung. Die Liste startet am Soll- oder Ist-Wert. Keine Angabe leert das Feld.</string>
+    <string name="help_train_reps_body">Zahl antippen oder beim ausgewählten Wert nach rechts für ~ (unsauber) bzw. nach links für ,5 (halb) wischen. Die Zusätze sind auch antippbar. Erneut wählen schaltet sie aus; beide sind kombinierbar. Der gespeicherte Wert zeigt nur die gewählten Zusätze. Keine Angabe leert das Feld.</string>
     <string name="help_train_record_title">Sätze bestätigen</string>
     <string name="help_train_record_body">Haken zum Speichern oder Wiederöffnen antippen. Ein Haken ohne Messwerte erfasst nur den Abschluss. Beende das Training mit Session RPE. Abgeschlossene Tage zeigen den gespeicherten Wert.</string>
     <string name="help_train_history_title">Verlauf und Notizen</string>

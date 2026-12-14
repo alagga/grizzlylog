@@ -431,7 +431,6 @@
     <string name="bodyweight">Bodyweight (BW)</string>
     <string name="half_rep">Toggle half repetition</string>
     <string name="rough_rep">Toggle imperfect repetition (~)</string>
-    <string name="rep_swipe_hint">Swipe: left ,5 · right ~</string>
     <string name="feedback_select_video">Select video</string>
     <string name="feedback_edit_exercise">Edit exercise feedback</string>
     <string name="feedback_edit_day">Edit day feedback</string>
@@ -656,7 +655,7 @@
     <string name="help_train_values_title">Enter actual values</string>
     <string name="help_train_values_body">• kg: performed load; BW means no additional load.\n• Reps: performed count; RPE: effort (10 = maximal).\n• Small text is the target, previous values are below each set. A fixed coach weight is a target, not a completed set.</string>
     <string name="help_train_reps_title">Repetition selection</string>
-    <string name="help_train_reps_body">Tap the number or modifier in the picker. Swipe right to bring ~ into the centre (imperfect), left to bring ,5 into the centre (half). Repeat to toggle off; both can be combined. Tap the whole number for a clean integer. The list starts at the target, otherwise the current value. Not entered clears the field.</string>
+    <string name="help_train_reps_body">Tap a number, or swipe the selected value right for ~ (imperfect) or left for ,5 (half). You can also tap the modifiers. Select again to toggle off; both can be combined. The recorded value shows only selected modifiers. Not entered clears the field.</string>
     <string name="help_train_record_title">Confirm a set</string>
     <string name="help_train_record_body">Tap the check to save or reopen a set. A check without measurements records completion only. Finish with Session RPE. Completed days show the saved score.</string>
     <string name="help_train_history_title">History and notes</string>
