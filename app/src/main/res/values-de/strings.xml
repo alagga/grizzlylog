@@ -748,5 +748,9 @@
     <string name="video_prepare_wait">Video wird vorbereitet. Teile es, sobald es bereit ist.</string>
     <string name="video_trim_changed">Das Video wurde geändert. Bitte erneut öffnen.</string>
     <string name="help_video_settings_title">Videoschnitt und Speicher</string>
-    <string name="help_video_settings_body">Standard: Zuschnitt anbieten, vorab exportieren, drei Tage nach Teilen behalten. Frist ab Öffnen des Teilen-Dialogs. Beim App-Start und Einstellungswechsel bereinigen; Originale bleiben unverändert. Ohne Vorbereitung erst beim Teilen exportieren. Schere im Feedback öffnet das Original.</string>
+    <string name="help_video_settings_body">Beim ersten Video Optionen speichern oder Später erneut fragen. Standard: Zuschnitt anbieten, vorab exportieren, drei Tage nach Teilen behalten. Frist ab Öffnen des Teilen-Dialogs. Beim App-Start und Einstellungswechsel bereinigen; Originale bleiben unverändert. Ohne Vorbereitung erst beim Teilen exportieren. Schere im Feedback öffnet das Original.</string>
+    <string name="video_setup_title">Videoeinstellungen</string>
+    <string name="video_setup_save">Speichern</string>
+    <string name="video_setup_ask_later">Später erneut fragen</string>
+    <string name="video_setup_settings_hint">Du kannst diese Optionen jederzeit unter Einstellungen → Training → Videos ändern.</string>
 </resources>

@@ -622,11 +622,39 @@ class MainActivity : ComponentActivity() {
     private var offerVideoTrim by mutableStateOf(true)
     private var prepareVideos by mutableStateOf(true)
     private var videoRetentionDays by mutableIntStateOf(VideoRetention.DEFAULT_DAYS)
-    private fun editVideoTrim(s:LocalSession,key:String) {
+    private var videoSetupConfirmed by mutableStateOf(false)
+    private var videoSetupPending by mutableStateOf(false)
+    private var videoTrimExplicit by mutableStateOf(false)
+    private fun currentVideoOptions()=VideoOptions(offerVideoTrim,prepareVideos,videoRetentionDays)
+    private fun applyVideoOptions(value:VideoOptions,confirmSetup:Boolean=false) {
+        val old=currentVideoOptions()
+        val preparationChanged=old.prepare!=value.prepare
+        offerVideoTrim=value.offer;prepareVideos=value.prepare;videoRetentionDays=value.days
+        if(confirmSetup) videoSetupConfirmed=true
+        getPreferences(MODE_PRIVATE).edit().putBoolean("video_offer_trim",value.offer)
+            .putBoolean("video_prepare",value.prepare).putInt("video_retention_days",value.days)
+            .putBoolean("video_setup_confirmed",videoSetupConfirmed).apply()
+        if(preparationChanged && !value.prepare) videoExports.stopAutomatic()
+        if(cacheReady && (preparationChanged || old.days!=value.days))
+            maintainVideoCache(preload=preparationChanged && value.prepare)
+    }
+    private fun openVideoTrim(s:LocalSession,key:String,explicit:Boolean) {
         if(saving || pendingWrite!=null) return
         val current=sessions.singleOrNull { it.id==s.id } ?: return
         val original=current.videoFor(key) ?: return
+        val action=VideoFirstUse.action(videoSetupConfirmed,offerVideoTrim,explicit)
+        if(action==VideoOpenAction.NONE) return
         trimTarget=TrimTarget(current.id,key,original)
+        videoTrimExplicit=explicit
+        videoSetupPending=action==VideoOpenAction.SETUP
+    }
+    private fun editVideoTrim(s:LocalSession,key:String)=openVideoTrim(s,key,true)
+    private fun finishVideoSetup(options:VideoOptions?) {
+        if(!videoSetupPending || trimTarget==null) return
+        if(options!=null) applyVideoOptions(options,confirmSetup=true)
+        // Later/back leaves the stored settings and confirmation unchanged.
+        videoSetupPending=false
+        if(VideoFirstUse.afterSetup(offerVideoTrim,videoTrimExplicit)==VideoOpenAction.NONE) trimTarget=null
     }
     private fun maintainVideoCache(preload:Boolean=false,manual:Boolean=false) {
         val references=linkedMapOf<String,VideoTrim>()
@@ -741,7 +769,7 @@ class MainActivity : ComponentActivity() {
                         result.onSuccess { rows->
                             publishSessions(rows,schedule=false);diagnostics.event("video_selected")
                             maintainVideoCache()
-                            if(offerVideoTrim) rows.singleOrNull { it.id==target.first }?.let { editVideoTrim(it,target.second) }
+                            rows.singleOrNull { it.id==target.first }?.let { openVideoTrim(it,target.second,false) }
                         }.onFailure { diagnostics.event("video_reference_save_failed");toast(R.string.local_save_error) }
                     } }
                 }
@@ -1456,6 +1484,12 @@ class MainActivity : ComponentActivity() {
     }
     override fun onSaveInstanceState(outState:Bundle) {
         videoTarget?.let { outState.putString("video_session",it.first);outState.putString("video_key",it.second) }
+        trimTarget?.let {
+            outState.putString("trim_session",it.session);outState.putString("trim_key",it.key)
+            outState.putString("trim_original",it.original)
+            outState.putBoolean("trim_setup_pending",videoSetupPending)
+            outState.putBoolean("trim_explicit",videoTrimExplicit)
+        }
         workbookExportTarget?.let { (id,original)->outState.putString("workbook_export_id",id);outState.putBoolean("workbook_export_original",original) }
         super.onSaveInstanceState(outState)
     }
@@ -1465,6 +1499,14 @@ class MainActivity : ComponentActivity() {
         val videoSession=savedInstanceState?.getString("video_session")
         val videoKey=savedInstanceState?.getString("video_key")
         if(videoSession!=null && videoKey!=null) videoTarget=videoSession to videoKey
+        val trimSession=savedInstanceState?.getString("trim_session")
+        val trimKey=savedInstanceState?.getString("trim_key")
+        val trimOriginal=savedInstanceState?.getString("trim_original")
+        if(trimSession!=null && trimKey!=null && trimOriginal!=null) {
+            trimTarget=TrimTarget(trimSession,trimKey,trimOriginal)
+            videoSetupPending=savedInstanceState?.getBoolean("trim_setup_pending")==true
+            videoTrimExplicit=savedInstanceState?.getBoolean("trim_explicit")==true
+        }
         diagnostics.event("app_start")
         receiveWorkoutIntent(intent)
         local.observe(sessionObserver)
@@ -1477,6 +1519,8 @@ class MainActivity : ComponentActivity() {
         customTabs=getPreferences(MODE_PRIVATE).getBoolean("custom_tabs",false)
         offerVideoTrim=getPreferences(MODE_PRIVATE).getBoolean("video_offer_trim",true)
         prepareVideos=getPreferences(MODE_PRIVATE).getBoolean("video_prepare",true)
+        videoSetupConfirmed=getPreferences(MODE_PRIVATE).getBoolean("video_setup_confirmed",false)
+        if(videoSetupConfirmed) videoSetupPending=false
         videoRetentionDays=getPreferences(MODE_PRIVATE).getInt("video_retention_days",VideoRetention.DEFAULT_DAYS)
             .takeIf { it in VideoRetention.days } ?: VideoRetention.DEFAULT_DAYS
         executor.execute {
@@ -1816,8 +1860,11 @@ class MainActivity : ComponentActivity() {
             Surface(modifier=Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
                 trimTarget?.let { target->
                     val s=sessions.singleOrNull { it.id==target.session }
-                    if(s!=null && s.videoFor(target.key)==target.original) VideoTrimDialog(target.original,s.trimFor(target.key),saving,
-                        onApply={ saveVideoTrim(target,it) },onLater={ trimTarget=null })
+                    if(s!=null && s.videoFor(target.key)==target.original) {
+                        if(videoSetupPending) VideoSetupDialog(currentVideoOptions(),onSave={finishVideoSetup(it)},onLater={finishVideoSetup(null)})
+                        else VideoTrimDialog(target.original,s.trimFor(target.key),saving,
+                            onApply={ saveVideoTrim(target,it) },onLater={ trimTarget=null })
+                    }
                 }
                 val archiveSettings=settings && settingsSection==SettingsSection.ARCHIVES
                 LaunchedEffect(screen,settings,settingsSection) {
@@ -2294,14 +2341,9 @@ class MainActivity : ComponentActivity() {
                         item {
                             val bytes=remember(videoExports.revision) { videoExports.bytes() }
                             VideoSettings(offerVideoTrim,prepareVideos,videoRetentionDays,bytes,
-                                onOffer={ value->offerVideoTrim=value;getPreferences(MODE_PRIVATE).edit().putBoolean("video_offer_trim",value).apply() },
-                                onPrepare={ value->
-                                    prepareVideos=value;getPreferences(MODE_PRIVATE).edit().putBoolean("video_prepare",value).apply()
-                                    if(!value) videoExports.stopAutomatic()
-                                    if(cacheReady) maintainVideoCache(preload=value)
-                                },
-                                onDays={ value->videoRetentionDays=value;getPreferences(MODE_PRIVATE).edit().putInt("video_retention_days",value).apply()
-                                    if(cacheReady) maintainVideoCache() },
+                                onOffer={ value->applyVideoOptions(currentVideoOptions().copy(offer=value)) },
+                                onPrepare={ value->applyVideoOptions(currentVideoOptions().copy(prepare=value)) },
+                                onDays={ value->applyVideoOptions(currentVideoOptions().copy(days=value)) },
                                 onClear={if(cacheReady) maintainVideoCache(manual=true)})
                         }
                     }

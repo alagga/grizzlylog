@@ -748,5 +748,9 @@
     <string name="video_prepare_wait">Preparing video. Share when it is ready.</string>
     <string name="video_trim_changed">The video changed. Open it again.</string>
     <string name="help_video_settings_title">Video trimming and storage</string>
-    <string name="help_video_settings_body">Default: offer trimming, prepare in advance, keep three days after sharing. Time starts when the share dialog opens. Cleanup on app start and settings changes; originals stay intact. Without preparation, export when sharing. Scissors in Feedback opens the original.</string>
+    <string name="help_video_settings_body">On first video, save options or ask again later. Default: offer trimming, prepare in advance, keep three days after sharing. Time starts when the share dialog opens. Cleanup on app start and settings changes; originals stay intact. Without preparation, export when sharing. Scissors in Feedback opens the original.</string>
+    <string name="video_setup_title">Video settings</string>
+    <string name="video_setup_save">Save</string>
+    <string name="video_setup_ask_later">Ask again later</string>
+    <string name="video_setup_settings_hint">You can change these options anytime in Settings → Training → Videos.</string>
 </resources>
