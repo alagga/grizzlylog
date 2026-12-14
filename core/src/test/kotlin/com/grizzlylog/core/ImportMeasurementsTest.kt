@@ -131,6 +131,7 @@ class ImportMeasurementsTest {
         assertEquals(a,ImportMeasurements.individual("20x8",20)?.editableActual)
         assertEquals(a,ImportMeasurements.individual("20x8@?",20)?.editableActual)
         assertEquals(a,ImportMeasurements.grouped("20x8; 20x8","20",2)?.first()?.editableActual)
+        assertEquals(listOf(a,a),ImportMeasurements.grouped("20x8 20x8","20",2)?.map { it?.editableActual })
         assertEquals(a,ImportMeasurements.fixedWeightResults("20x8","8",1,false,20,true)?.single()?.editableActual)
         assertNull(ImportMeasurements.grouped("8","20",2))
         assertNull(ImportMeasurements.fixedWeightResults("8","50",1,false,20,false))

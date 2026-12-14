@@ -54,7 +54,7 @@ object EntryCodec {
     fun encodeSheet(actual:Actual,target:Prescription,layout:Layout):String =
         if(actual.rpe==null) actual.repsText+"x"+actual.kg.de() else encode(actual,target,layout)
     fun encodeSheetGroup(actuals:List<Actual>,target:Prescription):String =
-        actuals.joinToString("; ") { encodeSheet(it,target,Layout.GROUPED) }
+        actuals.joinToString(" ") { encodeSheet(it,target,Layout.GROUPED) }
     fun encodeGroup(actuals: List<Actual>, target: Prescription): String =
         actuals.joinToString("; ") { encode(it, target, Layout.GROUPED) }
     fun decodeGroup(raw: String): List<Actual>? {

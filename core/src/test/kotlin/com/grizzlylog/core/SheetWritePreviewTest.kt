@@ -27,7 +27,7 @@ class SheetWritePreviewTest {
         val one=mapOf("2:1" to a)
         val both=one+("2:2" to a)
         assertTrue(SheetWritePreview.candidates(p,one,grid).isEmpty())
-        assertEquals("10x20@8; 10x20@8",SheetWritePreview.candidates(p,both,grid).single().value)
+        assertEquals("10x20@8 10x20@8",SheetWritePreview.candidates(p,both,grid).single().value)
         assertTrue(SheetWritePreview.candidates(p,both,grid.copy(hiddenRows=setOf(2))).isEmpty())
         assertTrue(SheetWritePreview.candidates(p.copy(week=w.copy(legacy=true)),both,grid).isEmpty())
         assertTrue(SheetWritePreview.candidates(p,both,grid.copy(merges=listOf(MergeRegion(2,3,5,6)))).isEmpty())

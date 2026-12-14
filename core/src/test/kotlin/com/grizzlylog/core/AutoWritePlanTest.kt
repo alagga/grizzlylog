@@ -210,4 +210,25 @@ class AutoWritePlanTest {
         assertTrue(build(withHeader("Session RPE: unknown")).changes.isEmpty())
         assertTrue(build(base).changes.isEmpty())
     }
+
+    @Test fun allGroupedSheetResultsUseSpacesAndKeepLegacyReads() {
+        val (g,p)=fixture()
+        val actuals=mapOf("3:1" to a,"3:2" to a.copy(rpe=null),"3:3" to a.copy(reps=9,half=true))
+        val out=AutoWritePlan.build(p,g,actuals,emptySet(),emptySet(),emptyMap(),emptyMap())
+        assertEquals(0,out.conflicts)
+        val cell=out.changes.single()
+        assertEquals("10x50@8 10x50 9,5x50@8",cell.after)
+        for(raw in listOf(cell.after,"10x50@8; 10x50@?; 9,5x50@8")) {
+            assertEquals(actuals.values.toList(),ImportMeasurements.grouped(raw,"10",3)!!.map { it?.editableActual })
+        }
+        val after=VerifiedWritePatch.apply(g,listOf(VerifiedCellChange(3,5,"",cell.after)))!!
+        val day=GridDiscovery.discover(after).days.single()
+        val p2=PlanParser.day(after,day,day.weeks.single())
+        assertEquals(p.fingerprint,p2.fingerprint)
+        assertTrue(AutoWritePlan.build(p2,after,actuals,emptySet(),emptySet(),emptyMap(),emptyMap()).changes.isEmpty())
+        val old="10x50@8; 10x50@?; 9,5x50@8"
+        val historical=VerifiedWritePatch.apply(g,listOf(VerifiedCellChange(3,5,"",old)))!!
+        val d=GridDiscovery.discover(historical).days.single()
+        assertTrue(AutoWritePlan.build(PlanParser.day(historical,d,d.weeks.single()),historical,actuals,emptySet(),emptySet(),emptyMap(),emptyMap()).changes.isEmpty())
+    }
 }
