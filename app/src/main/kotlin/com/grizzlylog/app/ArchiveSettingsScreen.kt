@@ -19,7 +19,7 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                           currentTitle:String="",currentBlock:String?=null,link:String="",hidden:Set<String> = emptySet(),
                           onVisible:(String,Boolean)->Unit={_,_->},onConnect:(String)->Unit={},onCurrentReview:()->Unit={},
                           onImportXlsx:()->Unit={},onExportCurrent:()->Unit={},
-                          onDownloadOriginal:(StatisticsSource)->Unit={},onRemove:(StatisticsSource)->Unit={}) {
+                          onDownloadOriginal:(StatisticsSource)->Unit={},onRemove:(StatisticsSource)->Unit={},currentArchive:ArchiveState?=null) {
     var connectOpen by rememberSaveable { mutableStateOf(false) }
     var connectLink by rememberSaveable { mutableStateOf("") }
     var removeId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -49,6 +49,7 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                         }
                     }
                     if(currentSheet!=null) {
+                        currentArchive?.let { ArchiveSummary(it) }
                         OutlinedButton(onClick=onCurrentReview,enabled=!loading&&!importing&&!reviewLoading,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.review_title)) }
                     }
                     Button(onClick={connectLink=link;connectOpen=true},enabled=enabled,modifier=Modifier.fillMaxWidth()) {

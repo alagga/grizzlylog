@@ -144,6 +144,10 @@ class MainActivity : ComponentActivity() {
         pendingWrite==null && !workoutOpen && sessions.none { it.timing.running }
     private var statsCoverageRequest by mutableLongStateOf(0L)
     private var settingsSection by mutableStateOf(SettingsSection.ROOT)
+    private var plansOpenedFromPlan by mutableStateOf(false)
+    private fun openPlanLibraryFromPlan() {
+        plansOpenedFromPlan=true;settingsSection=SettingsSection.ARCHIVES;settings=true
+    }
     private var detailContext by mutableStateOf<String?>(null)
     private var blockPicker by mutableStateOf(false)
     private var manualBlockId:Int?=null
@@ -1737,7 +1741,12 @@ class MainActivity : ComponentActivity() {
                 var calendarWorkoutId by rememberSaveable { mutableStateOf<String?>(null) }
                 fun navigateUp() {
                     when {
-                        settings -> if(settingsSection==SettingsSection.ROOT) settings=false else settingsSection=SettingsSection.ROOT
+                        settings -> {
+                            if(settingsSection==SettingsSection.ARCHIVES && plansOpenedFromPlan) {
+                                plansOpenedFromPlan=false;settingsSection=SettingsSection.ROOT;settings=false
+                            } else if(settingsSection==SettingsSection.ROOT) settings=false
+                            else settingsSection=SettingsSection.ROOT
+                        }
                         screen==2 && feedbackDay!=null -> feedbackDay=null
                         screen==4 && calendarWorkoutId!=null -> calendarWorkoutId=null
                         detailContext!=null -> detailContext=null
@@ -1964,7 +1973,7 @@ class MainActivity : ComponentActivity() {
                                 if(isWorkout && active?.timing?.running==true) DropdownMenuItem(text={Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)},onClick={planMenu=false;abortTarget=active},enabled=!saving)
                                 if(screen==3) DropdownMenuItem(text={Text(stringResource(R.string.stats_data_info))},onClick={planMenu=false;statsCoverageRequest=SystemClock.elapsedRealtime().coerceAtLeast(1L)})
                                 DropdownMenuItem(text={Text(stringResource(R.string.help_title))},onClick={planMenu=false;help=true})
-                                DropdownMenuItem(text={Text(stringResource(R.string.settings))},onClick={planMenu=false;settingsSection=SettingsSection.ROOT;settings=true})
+                                DropdownMenuItem(text={Text(stringResource(R.string.settings))},onClick={planMenu=false;plansOpenedFromPlan=false;settingsSection=SettingsSection.ROOT;settings=true})
                             }
                         }
                     }
@@ -2005,7 +2014,7 @@ class MainActivity : ComponentActivity() {
                                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                                     Text(stringResource(R.string.no_plan),style=MaterialTheme.typography.titleLarge)
                                     Text(stringResource(R.string.add_plan_info))
-                                    Button(onClick={settingsSection=SettingsSection.ARCHIVES;settings=true},enabled=!autoWriting&&!actionsBlocked,modifier=Modifier.fillMaxWidth()) {Text("+  "+stringResource(R.string.add_plan))}
+                                    Button(onClick=::openPlanLibraryFromPlan,enabled=!autoWriting&&!actionsBlocked,modifier=Modifier.fillMaxWidth()) {Text("+  "+stringResource(R.string.add_plan))}
                                 }
                             }
                             if(tabs.isNotEmpty() && (blockPicker || chosen==null)) {
@@ -2035,11 +2044,16 @@ class MainActivity : ComponentActivity() {
                                 item {
                                     Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
                                         Text(chosen?.name.orEmpty(),style=MaterialTheme.typography.headlineSmall)
-                                        TextButton(onClick={settingsSection=SettingsSection.ARCHIVES;settings=true}) {
-                                            Text(connectedTitle.ifBlank { stringResource(R.string.plan_library_current) }+" ▾")
+                                        Card(onClick=::openPlanLibraryFromPlan,modifier=Modifier.fillMaxWidth()) {
+                                            Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
+                                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                                    Text(connectedTitle.ifBlank { stringResource(R.string.plan_library_current) },style=MaterialTheme.typography.titleMedium)
+                                                    if(archiveState.sheet==sheetId) ArchiveSummary(archiveState)
+                                                }
+                                                Icon(painterResource(R.drawable.ic_chevron_right),stringResource(R.string.settings_archives),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
                                         }
                                         if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
-                                        if(archiveState.sheet==sheetId) ArchiveSummary(archiveState,chosen?.id,reviewRecheck,::recheckReview,::reviewLinkOpened,!autoWriting && !actionsBlocked && !saving && running.isEmpty() && !workoutOpen,operationProgress=archiveProgress)
                                         Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.titleMedium)
                                     }
                                 }
@@ -2143,7 +2157,7 @@ class MainActivity : ComponentActivity() {
                 contentPadding=PaddingValues(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 item { SettingsDestination(stringResource(R.string.nav_training),stringResource(R.string.settings_training_summary),R.drawable.ic_nav_training) { settingsSection=SettingsSection.TRAINING } }
                 item { SettingsDestination(stringResource(R.string.settings_general),stringResource(R.string.settings_general_summary),R.drawable.ic_external_link) { settingsSection=SettingsSection.GENERAL } }
-                item { SettingsDestination(stringResource(R.string.settings_archives),stringResource(R.string.settings_archives_summary),R.drawable.ic_layers) { settingsSection=SettingsSection.ARCHIVES } }
+                item { SettingsDestination(stringResource(R.string.settings_archives),stringResource(R.string.settings_archives_summary),R.drawable.ic_layers) { plansOpenedFromPlan=false;settingsSection=SettingsSection.ARCHIVES } }
                 item { SettingsDestination(stringResource(R.string.diagnostics),stringResource(R.string.settings_diagnostics_summary),R.drawable.ic_nav_feedback) { settingsSection=SettingsSection.DIAGNOSTICS } }
                 item { SettingsDestination(stringResource(R.string.backup_title),stringResource(R.string.settings_backup_summary),R.drawable.ic_nav_plan) { settingsSection=SettingsSection.BACKUP } }
                 item { SettingsDestination(stringResource(R.string.developer_settings),stringResource(R.string.settings_developer_summary),R.drawable.ic_settings) { settingsSection=SettingsSection.DEVELOPER } }
@@ -2152,11 +2166,12 @@ class MainActivity : ComponentActivity() {
                 ArchiveSettingsScreen(statisticsSources.filter { it.id!=sheetId && it.id!=SpreadsheetLink.parse(link) },sheetId,statisticsLoading,statisticsImporting,detachedReviewLoading,canImport,
                     ::openDetachedReview,Modifier.fillMaxSize(),
                     currentTitle=connectedTitle,currentBlock=chosen?.name,link=link,hidden=hiddenPlans,onVisible=::setPlanVisible,
+                    currentArchive=archiveState.takeIf { it.sheet==sheetId },
                     onConnect={url->refresh(url,true)},onCurrentReview={activeReview=true},
                     onImportXlsx={importXlsx.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/octet-stream"))},
                      onExportCurrent={sheetId?.let { downloadGoogleOriginal(it,connectedTitle.ifBlank { getString(R.string.plan_library_current) },true) }},
                     onDownloadOriginal={source->downloadGoogleOriginal(source.id,source.title)},onRemove=::removeArchivedPlan)
-                if(activeReview && sheetId!=null) ImportReviewDialog(archiveState,reviewRecheck,::recheckReview,::reviewLinkOpened,false,operationProgress=archiveProgress,onClose={activeReview=false})
+                if(activeReview && sheetId!=null) ImportReviewDialog(archiveState,reviewRecheck,::recheckReview,::reviewLinkOpened,!autoWriting && !actionsBlocked && !saving && sessions.none { it.timing.running } && !workoutOpen,operationProgress=archiveProgress,onClose={activeReview=false})
                 detachedReview?.let { state->
                     ImportReviewDialog(state,detachedRecheck,::recheckDetached,{},false,historicalOnly=true,
                         onLocalEdit=::editDetachedCell,operationProgress=statisticsOperation,onClose=::closeDetachedReview)

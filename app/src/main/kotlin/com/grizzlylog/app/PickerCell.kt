@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
@@ -56,7 +57,7 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
     val gestures=if(repGestures && enabled) Modifier.pointerInput(threshold) {
         var dx=0f
         detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={
-            if(kotlin.math.abs(dx)>=threshold) RepNotation.parse(currentValue)?.let { change(it.swipe(dx<0f).text) }
+            if(kotlin.math.abs(dx)>=threshold) RepNotation.parse(currentValue)?.let { change(it.swipe(dx>0f).text) }
         }) { pointer,amount->pointer.consume();dx+=amount }
     }.semantics {
         customActions=listOf(
@@ -69,7 +70,14 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
             colors=CardDefaults.outlinedCardColors(containerColor=colors.surface,disabledContainerColor=colors.surfaceVariant,disabledContentColor=colors.onSurfaceVariant.copy(alpha=.65f))) {
             Column(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=3.dp,vertical=3.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                Text(value.ifBlank { "—" },style=MaterialTheme.typography.titleMedium,color=if(value.isBlank() || !enabled) colors.onSurfaceVariant else colors.onSurface)
+                val notation=if(repGestures) RepNotation.parse(value) else null
+                if(repGestures && notation!=null) {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
+                        Text("~",style=MaterialTheme.typography.labelMedium,color=if(notation.rough && enabled) colors.primary else colors.onSurfaceVariant.copy(alpha=.45f))
+                        Text(notation.whole.toString(),style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f),textAlign=TextAlign.Center,maxLines=1,overflow=TextOverflow.Clip,color=if(enabled) colors.onSurface else colors.onSurfaceVariant)
+                        Text(",5",style=MaterialTheme.typography.labelMedium,color=if(notation.half && enabled) colors.primary else colors.onSurfaceVariant.copy(alpha=.45f))
+                    }
+                } else Text(value.ifBlank { "—" },style=MaterialTheme.typography.titleMedium,color=if(value.isBlank() || !enabled) colors.onSurfaceVariant else colors.onSurface)
                 FieldTarget(target)
             }
         }
@@ -105,11 +113,30 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
                             var dx=0f
                             detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={
                                 if(kotlin.math.abs(dx)>=threshold) RepNotation.parse(choice)?.let {
-                                    change(it.swipe(dx<0f).text);open=false
+                                    val base=RepNotation.parse(currentValue)?.takeIf { old->old.whole==it.whole } ?: it
+                                    change(base.swipe(dx>0f).text);open=false
                                 }
                             }) { pointer,amount->pointer.consume();dx+=amount }
                         } else Modifier
-                        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).then(swipeChoice)
+                        if(repGestures) {
+                            val base=RepNotation.parse(choice)
+                            val chosen=RepNotation.parse(currentValue)?.takeIf { it.whole==base?.whole }
+                            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).then(swipeChoice)
+                                .background(if(selected) colors.onSurface.copy(alpha=.07f) else Color.Transparent,RoundedCornerShape(8.dp)),
+                                verticalAlignment=Alignment.CenterVertically) {
+                                RepModifierOption("~",roughLabel,chosen?.rough==true,base!=null) {
+                                    base?.let { onChange((chosen ?: it).swipe(false).text);open=false }
+                                }
+                                Box(Modifier.weight(1f).heightIn(min=48.dp)
+                                    .selectable(selected=selected && chosen?.rough!=true && chosen?.half!=true,role=Role.RadioButton,onClick={onChange(choice);open=false}),contentAlignment=Alignment.Center) {
+                                    Text(choice,style=MaterialTheme.typography.bodyLarge,fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color=if(selected && chosen?.rough!=true && chosen?.half!=true) colors.primary else colors.onSurface)
+                                }
+                                RepModifierOption(",5",halfLabel,chosen?.half==true,base!=null && base.whole<1000) {
+                                    base?.let { onChange((chosen ?: it).swipe(true).text);open=false }
+                                }
+                            }
+                        } else Row(Modifier.fillMaxWidth().heightIn(min=48.dp).then(swipeChoice)
                             .background(if(selected) colors.onSurface.copy(alpha=.07f) else Color.Transparent,RoundedCornerShape(8.dp))
                             .selectable(selected=selected,role=Role.RadioButton,onClick={onChange(choice);open=false})
                             .padding(horizontal=10.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -131,6 +158,19 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
         }
     }
 }
+@Composable
+private fun RepModifierOption(symbol:String,label:String,active:Boolean,enabled:Boolean,onClick:()->Unit) {
+    val colors=MaterialTheme.colorScheme
+    Box(Modifier.width(48.dp).heightIn(min=48.dp)
+        .semantics { contentDescription=label }
+        .selectable(selected=active,enabled=enabled,role=Role.Checkbox,onClick=onClick),
+        contentAlignment=Alignment.Center) {
+        Text(symbol,style=MaterialTheme.typography.bodyMedium,
+            fontWeight=if(active) FontWeight.Bold else FontWeight.Normal,
+            color=if(active) colors.primary else colors.onSurfaceVariant.copy(alpha=if(enabled) .7f else .38f))
+    }
+}
+
 /** Shared target label: only a real prescription is displayed, never a placeholder. */
 @Composable
 internal fun FieldTarget(target:String) {
