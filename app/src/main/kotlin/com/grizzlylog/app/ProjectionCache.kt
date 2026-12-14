@@ -12,7 +12,6 @@ import java.security.MessageDigest
 class ProjectionCache(context:Context) {
     private val app=context.applicationContext
     private val diagnostics=Diagnostics(app)
-    private val encoder=PlanCache(app)
     data class Result(val projection:PlanProjection,val statistics:StatsDataset?)
     companion object {
         private val lock=Any()
@@ -20,14 +19,8 @@ class ProjectionCache(context:Context) {
     }
     private fun directory(sheet:String)=File(app.filesDir,"derived-plans/"+PlanParser.digest(sheet))
     private fun digest(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes)
-    private fun key(p:CachedPlan):String {
-        // Canonical snapshot representation includes every parser input, red
-        // marks, date flags, names and merge/visibility metadata. Ignore the
-        // fetch time and catalog: neither changes this block's projection.
-        val encoded=encoder.encode(p)
-        encoded.remove("fetchedAt");encoded.remove("tabs")
-        return PlanParser.digest(encoded.toString())
-    }
+    private fun key(p:CachedPlan):String = ProjectionCodec.inputKey(p.sheet,p.tab.id,p.tab.name,
+        p.data.grid,p.data.redCells,p.data.links,p.names)
     fun get(p:CachedPlan,prebuilt:PlanProjection?=null,statistics:Boolean=false):Result {
         val key=runCatching { key(p) }.getOrNull()
         if(key==null) {

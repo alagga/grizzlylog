@@ -11,6 +11,34 @@ data class CachedProjection(val discovery:Discovery,val days:List<Pair<Int,Plann
 
 object ProjectionCodec {
     const val SCHEMA=1
+    /** Canonical grid semantics; ordering of unordered metadata is immaterial.
+     * Trailing empty columns are omitted by the existing snapshot format. */
+    fun inputKey(sheet:String,tab:Int,title:String,grid:Grid,red:Set<Pair<Int,Int>>,
+                 links:Map<Pair<Int,Int>,List<String>>,names:Map<Pair<Int,Int>,String>):String =
+        PlanParser.digest(buildString {
+            fun token(value:String) { append(value.length);append(':');append(value) }
+            fun number(value:Int)=token(value.toString())
+            fun coords(value:Pair<Int,Int>) { number(value.first);number(value.second) }
+            val order=compareBy<Pair<Int,Int>> { it.first }.thenBy { it.second }
+            fun pairs(values:Set<Pair<Int,Int>>) { number(values.size);values.sortedWith(order).forEach { coords(it) } }
+            fun ints(values:Set<Int>) { number(values.size);values.sorted().forEach { number(it) } }
+            token(sheet);number(tab);token(title);number(grid.rows.size)
+            for(row in grid.rows) {
+                val n=row.indexOfLast { it.isNotEmpty() }+1
+                number(n);for(i in 0 until n) token(row[i])
+            }
+            ints(grid.hiddenRows);ints(grid.hiddenColumns)
+            number(grid.merges.size)
+            for(m in grid.merges) { number(m.firstRow);number(m.lastRow);number(m.firstColumn);number(m.lastColumn) }
+            pairs(grid.dateCells);pairs(grid.confirmedNonDateCells);pairs(red)
+            number(links.size)
+            for(k in links.keys.sortedWith(order)) {
+                coords(k);val values=links.getValue(k);number(values.size);values.forEach { token(it) }
+            }
+            number(names.size)
+            for(k in names.keys.sortedWith(order)) { coords(k);token(names.getValue(k)) }
+        })
+
     const val MAX_BYTES=32*1024*1024
     private const val MAX_ITEMS=100_000
     private const val MAX_STRING=1_048_576

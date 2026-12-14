@@ -110,7 +110,11 @@ private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,select
     var detached by remember(detachedRaw,sessions) { mutableStateOf(detachedRaw) }
     LaunchedEffect(detachedRaw,sessions) {
         detached=withContext(Dispatchers.Default) { detachedRaw.map { source->
-            if(source.blocks.isEmpty()) source else source.copy(data=StatisticsProjection.build(sessions,source.id,source.blocks))
+            val scope=PlanParser.digest(source.id)
+            // A detached imported-only dataset already exists on disk. Only
+            // reconcile when there are local sessions that might affect it.
+            if(source.blocks.isEmpty() || sessions.none { it.sheetScope==scope || it.sheetScope.isBlank() }) source
+            else source.copy(data=StatisticsProjection.build(sessions,source.id,source.blocks))
         } }
     }
     val blocks=remember(sheet,selectedTab,selectedPlan,archive.blocks,archive.sheet) {
