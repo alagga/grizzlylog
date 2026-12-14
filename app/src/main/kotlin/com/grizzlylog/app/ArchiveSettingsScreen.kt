@@ -73,15 +73,9 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                             Text(stringResource(if(source.id in hidden) R.string.plan_library_hidden else R.string.plan_library_saved),style=MaterialTheme.typography.bodySmall)
                         }
                         Checkbox(checked=source.id !in hidden,onCheckedChange={onVisible(source.id,it)},enabled=enabled)
-                        var menu by remember { mutableStateOf(false) }
-                        Box {
-                            IconButton(enabled=enabled,onClick={menu=true}) {
-                                Icon(painterResource(R.drawable.ic_more),stringResource(R.string.more_options))
-                            }
-                            DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
-                                DropdownMenuItem(text={Text(stringResource(R.string.plan_remove),color=MaterialTheme.colorScheme.error)},
-                                    onClick={menu=false;removeId=source.id})
-                            }
+                        IconButton(enabled=enabled,onClick={removeId=source.id}) {
+                            Icon(painterResource(R.drawable.ic_plan_delete),stringResource(R.string.plan_remove),
+                                tint=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=if(enabled) 1f else .38f))
                         }
                     }
                     Text(stringResource(R.string.stats_blocks,source.tabs.size,source.total),style=MaterialTheme.typography.bodySmall)

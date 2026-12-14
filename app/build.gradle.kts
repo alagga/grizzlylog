@@ -1,8 +1,23 @@
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     kotlin("android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+// Hash only the parser, projection, identity and statistics inputs, not
+// versionCode, styling, or unrelated screens. Schema changes are included.
+val projectionCore=setOf("ProjectionCodec","PlanParser","GridDiscovery","LegacyPlanReader","ImportMeasurements",
+    "ImportReview","ImportPolicy","ExerciseIdentity","PlanSelection","Training","RepNotation","CompletionMarkers",
+    "NoteDistribution","TrainingStatistics","StatsBlockTimeline","WorkoutChecklist","ExerciseHistoryScope",
+    "TrainingCalendar","WorkoutTiming","ExerciseLinks","PreviousExercise")
+val projectionApp=setOf("ProjectionCache","PlanCache","PlanProjection","StatisticsProjection","LocalTraining")
+val projectionFiles=(rootProject.fileTree("core/src/main/kotlin") { include("**/*.kt") }.files.filter { it.nameWithoutExtension in projectionCore }+
+    fileTree("src/main/kotlin") { include("**/*.kt") }.files.filter { it.nameWithoutExtension in projectionApp }).sortedBy { it.name }
+val projectionRevision=MessageDigest.getInstance("SHA-256").apply {
+    projectionFiles.forEach { update(it.name.toByteArray());update(0.toByte());update(it.readBytes());update(0.toByte()) }
+}.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+
 android {
     namespace = "com.grizzlylog.app"
     compileSdk = 35
@@ -10,7 +25,8 @@ android {
         applicationId = "com.grizzlylog.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 66
+        versionCode = 67
+        buildConfigField("String","PROJECTION_REVISION","\"$projectionRevision\"")
         versionName = "0.2.2-workout-preview"
     }
     val stableStore = System.getenv("GRIZZLYLOG_KEYSTORE")
@@ -27,7 +43,7 @@ android {
             isDebuggable = false
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
