@@ -132,7 +132,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
             if(!checked && bodyweight) DropdownMenuItem(text={Text(stringResource(R.string.bodyweight))},enabled=!saving,
                 onClick={setMenu=false;kg="BW"})
             if(!checked && RepNotation.parse(reps)!=null) {
-                DropdownMenuItem(text={Text(stringResource(R.string.half_rep))},enabled=!saving,
+                DropdownMenuItem(text={Text(stringResource(R.string.half_rep))},enabled=!saving && (RepNotation.parse(reps)?.whole ?: 1000)<1000,
                     onClick={setMenu=false;reps=RepNotation.parse(reps)!!.swipe(true).text})
                 DropdownMenuItem(text={Text(stringResource(R.string.rough_rep))},enabled=!saving,
                     onClick={setMenu=false;reps=RepNotation.parse(reps)!!.swipe(false).text})
@@ -436,8 +436,12 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                         .thenByDescending { it.date ?: 0L }.thenBy { it.index })
                     .groupBy { it.occurrenceId }.entries.toList()
             }
+            var historyHelp by rememberSaveable(row) { mutableStateOf(false) }
             ModalBottomSheet(onDismissRequest={historyRow=null}) {
-                Text(stringResource(R.string.exercise_history)+" · "+exercise.label.title,style=MaterialTheme.typography.titleLarge,modifier=Modifier.padding(16.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset),verticalAlignment=Alignment.CenterVertically) {
+                    Text(stringResource(R.string.exercise_history)+" · "+exercise.label.title,style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
+                    IconButton(onClick={historyHelp=true}) { Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title)) }
+                }
                 Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     FilterChip(!entireHistory,{entireHistory=false},{Text(stringResource(R.string.history_current_block))})
                     FilterChip(entireHistory,{entireHistory=true},{Text(stringResource(R.string.history_entire))})
@@ -456,6 +460,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                     }
                 }
             }
+            if(historyHelp) GrizzlyHelpDialog(overview=R.string.help_history,onClose={historyHelp=false})
         }
     }
     noteHistoryName?.let { name ->
