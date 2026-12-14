@@ -661,7 +661,7 @@
     <string name="help_train_history_title">History and notes</string>
     <string name="help_train_history_body">The previous week shows the same exercise on the same day. Open further history when needed. Exercise notes are editable locally.</string>
     <string name="help_train_video_title">Videos and set options</string>
-    <string name="help_train_video_body">Red camera: requested video; green: selected. Tap to link or replace an original file; optionally trim now or choose Later. Tap or hold the set number for optional videos, moving a filming requirement or removing a link.</string>
+    <string name="help_train_video_body">Red: video required. Green: video selected. Tap to select or replace; hold the green camera to unlink. The original stays intact. Tap or hold the set number for more options.</string>
     <string name="help_train_timer_title">Timer and finish</string>
     <string name="help_train_timer_body">After consent, the rest timer starts when a set is confirmed. Swipe it away or disable it in Settings. Pause or stop the workout timer; saved sets remain. Finish with Session RPE.</string>
     <string name="help_train_sync_title">Synchronization and safety</string>
@@ -717,7 +717,7 @@
     <string name="help_stats_formula_title">How e1RM is calculated</string>
     <string name="help_stats_formula_body">RPE-adjusted Epley: weight × (1 + (reps + 10 − RPE) / 30). Only positive clean sets; a maximal single equals the load. Half or imperfect reps do not count for e1RM.</string>
     <string name="video_trim_title">Trim video</string>
-    <string name="video_trim_help">Drag the two handles to select the start and end of the original. Preview plays only the selected range. The original stays unchanged.</string>
+    <string name="video_trim_help">Drag the handles to set start and end in the original. Preview plays the selected range. Apply saves the trim; Later leaves it unchanged. Use original removes the trim. The original stays intact.</string>
     <string name="video_trim_pause">Pause</string>
     <string name="video_trim_play">Preview</string>
     <string name="video_trim_reset">Reset</string>

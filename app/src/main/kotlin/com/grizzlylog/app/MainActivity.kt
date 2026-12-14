@@ -682,7 +682,19 @@ class MainActivity : ComponentActivity() {
     }
     private fun publishSessions(rows:List<LocalSession>,schedule:Boolean=true):Boolean {
         val changed=sessions.associate { it.id to it.writeIntent }!=rows.associate { it.id to it.writeIntent }
-        if(sessions!=rows) sessions=rows
+        if(sessions!=rows) {
+            // Derivative keys are unique to session/slot/original/range. Only
+            // discard on a real removed reference; never scan files on timer edits.
+            fun trimIds(list:List<LocalSession>)=list.flatMap { s->
+                s.videoTrims.keys.mapNotNull { key->s.trimFor(key)?.cacheKey(s.id,key) }
+            }.toSet()
+            val oldTrims=trimIds(sessions)
+            sessions=rows
+            if(oldTrims.isNotEmpty()) {
+                val removed=oldTrims-trimIds(rows)
+                if(removed.isNotEmpty()) videoExports.discardUnreferenced(removed)
+            }
+        }
         if(changed) {
             writeRevision++;cleanGrid=null
             if(schedule && resumed) scheduleAutoSync()
