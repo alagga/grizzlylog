@@ -61,7 +61,7 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
                     v.setOnCompletionListener { playing=false;v.seekTo(start.toInt()) }
                     v.setVideoURI(Uri.parse(original))
                 }
-            },modifier=Modifier.fillMaxWidth().height(220.dp),onRelease={it.stopPlayback()})
+            },modifier=Modifier.fillMaxWidth().height(220.dp),onReset=null,onRelease={it.stopPlayback()})
             if(failed) Text(stringResource(R.string.video_error),color=MaterialTheme.colorScheme.error)
             else if(duration==0L) LinearProgressIndicator(Modifier.fillMaxWidth())
             else {

@@ -1804,7 +1804,7 @@ class MainActivity : ComponentActivity() {
             Surface(modifier=Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
                 trimTarget?.let { target->
                     val s=sessions.singleOrNull { it.id==target.session }
-                    if(s?.videoFor(target.key)==target.original) VideoTrimDialog(target.original,s.trimFor(target.key),saving,
+                    if(s!=null && s.videoFor(target.key)==target.original) VideoTrimDialog(target.original,s.trimFor(target.key),saving,
                         onApply={ saveVideoTrim(target,it) },onLater={ trimTarget=null })
                 }
                 val archiveSettings=settings && settingsSection==SettingsSection.ARCHIVES

@@ -106,7 +106,7 @@ class VideoExports private constructor(private val context:Context) {
     }
     /** The chooser launch is not proof of delivery. Keep its file at least 24h. */
     fun handedOff(id:String) {
-        prefs.edit().putLong(id,System.currentTimeMillis()).apply()
+        check(prefs.edit().putLong(id,System.currentTimeMillis()).commit())
         revision++
     }
     fun bytes():Long=dir.listFiles()?.filter { it.name.matches(Regex("[0-9a-f]{64}\\.mp4")) }?.sumOf { it.length() } ?: 0L
