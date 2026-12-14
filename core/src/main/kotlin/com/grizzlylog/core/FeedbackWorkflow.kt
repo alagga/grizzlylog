@@ -5,8 +5,8 @@ data class FeedbackSlot(val key:String,val exercise:String,val index:Int,val tot
                         val film:Boolean,val grouped:Boolean,val actual:Actual?=null)
 data class FeedbackEntry(val key:String,val exercise:String,val index:Int,val total:Int,val actual:Actual,
                          val note:String="",val video:String?=null)
-data class FeedbackPart(val id:String,val text:String,val video:String?=null,val missing:Boolean=false,val missingVideo:Boolean=false) {
-    val signature:String get()=PlanParser.digest(text.length.toString()+":"+text+"|"+video.orEmpty()+"|"+missing+(if(missingVideo) "|video-waived" else ""))
+data class FeedbackPart(val id:String,val text:String,val video:String?=null,val missing:Boolean=false,val missingVideo:Boolean=false,val mediaRevision:String="") {
+    val signature:String get()=PlanParser.digest(text.length.toString()+":"+text+"|"+video.orEmpty()+"|"+missing+(if(missingVideo) "|video-waived" else "")+(if(mediaRevision.isNotBlank()) "|trim:"+mediaRevision else ""))
 }
 data class FeedbackQueue(val parts:List<FeedbackPart>,val known:Boolean) {
     fun sent(part:FeedbackPart,receipts:Map<String,String>)=!part.missing && receipts[part.id]==part.signature

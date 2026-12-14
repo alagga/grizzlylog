@@ -32,3 +32,5 @@ GrizzlyLogs eigener Quellcode steht unter der **GNU General Public License, Vers
 Der Projektname und das Logo sind keine pauschale Markenlizenz. Unabhängige Forks dürfen keine offizielle Herkunft oder Unterstützung durch das GrizzlyLog-Projekt vortäuschen. Sachliche Bezugnahmen und Rechte aus der GPL bleiben unberührt; eine eingetragene Marke wird nicht behauptet.
 
 GrizzlyLog's original code is licensed under GPL-3.0-only. Third-party components retain their respective licenses. Independent forks must not imply official affiliation or endorsement. See [LICENSE](LICENSE).
+
+AndroidX Media3 video trimming dependency: [third-party notices](THIRD_PARTY_NOTICES.md). Video trimming is a device-test preview, not a production release.

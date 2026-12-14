@@ -1,1 +1,1 @@
-<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="diagnostics" path="diagnostics/"/></paths>
+<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="diagnostics" path="diagnostics/"/><files-path name="trimmed_videos" path="trimmed-videos/"/></paths>

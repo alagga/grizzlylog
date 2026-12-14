@@ -62,7 +62,8 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     val reopenedKeys:Set<String> = emptySet(),val restHiddenFor:Long?=null,
     val feedbackReviews:Map<String,String> = emptyMap(),val noteRevisions:Map<String,List<PersonalNote>> = emptyMap(),
     val feedbackArchived:Boolean=false,val videoDrafts:Map<String,String> = emptyMap(),
-    val filmMoves:Map<String,String> = emptyMap(),val restoredMediaReceipts:Set<String> = emptySet()) {
+    val filmMoves:Map<String,String> = emptyMap(),val restoredMediaReceipts:Set<String> = emptySet(),
+    val videoTrims:Map<String,VideoTrim> = emptyMap()) {
     // Only confirmed outbound data participates in sync scheduling; timer, media
     // and feedback changes must not restart the debounce or trigger a write scan.
     val writeIntent by lazy(LazyThreadSafetyMode.PUBLICATION) {
@@ -80,8 +81,9 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     fun videoFor(key:String):String?=sets[key]?.video ?: videoDrafts[key]
     fun withVideo(key:String,uri:String?):LocalSession {
         val old=sets[key]
-        return if(old!=null) copy(sets=sets+(key to old.copy(video=uri,sent=false)),videoDrafts=videoDrafts-key)
-        else copy(videoDrafts=if(uri==null) videoDrafts-key else videoDrafts+(key to uri))
+        val trims=if(uri==videoFor(key)) videoTrims else videoTrims-key
+        return if(old!=null) copy(sets=sets+(key to old.copy(video=uri,sent=false)),videoDrafts=videoDrafts-key,videoTrims=trims)
+        else copy(videoDrafts=if(uri==null) videoDrafts-key else videoDrafts+(key to uri),videoTrims=trims)
     }
     val effectiveFeedbackSlots:List<FeedbackSlot>? by lazy(LazyThreadSafetyMode.PUBLICATION) {
         feedbackSlots?.let { FeedbackWorkflow.effectiveSlots(it,filmMoves) }
@@ -109,11 +111,19 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     }+effectiveFeedbackSlots.orEmpty().filter { it.key !in sets && it.key in videoDrafts && it.key !in reopenedKeys && it.actual!=null }.map {
         FeedbackEntry(it.key,it.exercise,it.index,it.total,requireNotNull(it.actual),video=videoDrafts[it.key])
     },exerciseNotes,notes,exerciseFeedback=true,reopened=reopenedKeys) }
-    fun queue()=feedbackQueue
+    fun trimFor(key:String):VideoTrim?=videoTrims[key]?.takeIf { videoFor(key)==it.original }
+    private val trimmedQueue by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        feedbackQueue.copy(parts=feedbackQueue.parts.map { part->
+            val key=part.id.removePrefix("set:")
+            val trim=trimFor(key)?.takeIf { part.video==it.original }
+            if(trim==null) part else part.copy(mediaRevision=trim.revision)
+        })
+    }
+    fun queue()=trimmedQueue
     /** Video URI permissions are device-local. Preserve feedback content and
      * only carry forward a sent receipt when the portable text is identical. */
     fun portableSnapshot():LocalSession {
-        val portable=copy(sets=sets.mapValues { (_,v)->v.copy(video=null) },videoDrafts=emptyMap())
+        val portable=copy(sets=sets.mapValues { (_,v)->v.copy(video=null) },videoDrafts=emptyMap(),videoTrims=emptyMap())
         val status=FeedbackBackup.portable(queue(),portable.queue(),receipts,restoredMediaReceipts)
         return portable.copy(receipts=status.receipts,restoredMediaReceipts=status.missingMedia)
     }
@@ -135,6 +145,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
         .put("progressKeys",progressKeys?.let { JSONArray(it.toList()) } ?: JSONObject.NULL).put("importedKeys",JSONArray(importedKeys.toList()))
         .put("reopenedKeys",JSONArray(reopenedKeys.toList())).put("restHiddenFor",restHiddenFor ?: JSONObject.NULL)
         .put("noteRevisions",JSONObject(noteRevisions.mapValues { (_,v)->JSONArray(v.map { it.json() }) }))
+        .put("videoTrims",JSONObject(videoTrims.mapValues { (_,v)->JSONObject().put("original",v.original).put("start",v.startMs).put("end",v.endMs) }))
         .put("videoDrafts",JSONObject(videoDrafts)).put("filmMoves",JSONObject(filmMoves)).put("restoredMediaReceipts",JSONArray(restoredMediaReceipts.toList())).put("feedbackArchived",feedbackArchived).put("feedbackReviews",JSONObject(feedbackReviews)).put("feedbackSlots",feedbackSlots?.let { slots->JSONArray(slots.map { s->
             JSONObject().put("key",s.key).put("exercise",s.exercise).put("index",s.index).put("total",s.total)
                 .put("group",s.group).put("film",s.film).put("grouped",s.grouped)
@@ -180,6 +191,13 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
                 },o.optBoolean("feedbackArchived",false),readStringMap(o,"videoDrafts"),readStringMap(o,"filmMoves"),
                     o.optJSONArray("restoredMediaReceipts")?.let { a->
                         require(a.length()<=3000);(0 until a.length()).map { a.getString(it) }.toSet()
+                    }.orEmpty(),o.optJSONObject("videoTrims")?.let { trims->
+                        require(trims.length()<=1000)
+                        trims.keys().asSequence().associateWith { key->
+                            require(key.matches(Regex("[0-9]+:[0-9]+")))
+                            val v=trims.getJSONObject(key)
+                            VideoTrim(v.getString("original"),v.getLong("start"),v.getLong("end"))
+                        }
                     }.orEmpty()).also {
                     require(it.id.length in 1..100 && it.dayNumber in 1..100 && it.notes.length<=20000)
                     require(it.context.matches(Regex("[0-9a-f]{64}")) && it.fingerprint.matches(Regex("[0-9a-f]{64}")))
@@ -251,6 +269,16 @@ class LocalTraining(context:Context) {
         val current=decode(id,raw)
         if(key !in current.sets && current.feedbackSlots.orEmpty().none { it.key==key }) return@synchronized false
         save(current.withVideo(key,uri))
+        true
+    }
+    /** Persist only a trim belonging to the currently attached original. */
+    fun setVideoTrim(id:String,key:String,original:String,trim:VideoTrim?):Boolean=synchronized(lock) {
+        val raw=prefs.getString(id,null) ?: return@synchronized false
+        val current=decode(id,raw)
+        if(current.videoFor(key)!=original || (trim!=null && trim.original!=original)) return@synchronized false
+        val next=if(trim==null) current.videoTrims-key else current.videoTrims+(key to trim)
+        if(next!=current.videoTrims) save(current.copy(videoTrims=next,receipts=current.receipts-("set:"+key),
+            restoredMediaReceipts=current.restoredMediaReceipts-("set:"+key)))
         true
     }
     fun setFeedbackArchived(id:String,archived:Boolean):Boolean = synchronized(lock) {

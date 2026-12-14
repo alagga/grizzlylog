@@ -1,0 +1,33 @@
+package com.grizzlylog.core
+
+import kotlin.test.*
+
+class VideoTrimTest {
+    @Test fun cutsUseAbsoluteOriginalAndInvalidateOnlyChangedMedia() {
+        val a=VideoTrim("content://example/video",1000,9000)
+        val b=a.copy(startMs=2000,endMs=11000)
+        assertEquals(a.original,b.original)
+        assertNotEquals(a.revision,b.revision)
+        assertNotEquals(a.cacheKey("session","1:1"),b.cacheKey("session","1:1"))
+        assertNotEquals(a.cacheKey("session","1:1"),a.cacheKey("session","1:2"))
+        val part=FeedbackPart("set:1:1","caption",a.original)
+        assertNotEquals(part.signature,part.copy(mediaRevision=a.revision).signature)
+        assertNotEquals(part.copy(mediaRevision=a.revision).signature,part.copy(mediaRevision=b.revision).signature)
+        assertFailsWith<IllegalArgumentException>{VideoTrim("file:///wrong",0,100)}
+        assertFailsWith<IllegalArgumentException>{VideoTrim(a.original,100,100)}
+    }
+    @Test fun retentionProtectsPendingAndRecentHandoff() {
+        val day=VideoRetention.DAY_MS
+        fun expired(age:Long,shared:Long?=0,referenced:Boolean=true,pending:Boolean=false,prepare:Boolean=true,days:Int=3,manual:Boolean=false)=
+            VideoRetention.expired(age,0,shared,referenced,pending,prepare,days,manual)
+        assertFalse(expired(day-1,manual=true))
+        assertFalse(expired(2*day))
+        assertTrue(expired(3*day))
+        assertFalse(expired(100*day,days=-1))
+        assertFalse(expired(100*day,pending=true))
+        assertTrue(expired(day,referenced=false,days=-1))
+        assertTrue(expired(day,prepare=false))
+        assertFalse(expired(day,shared=null,pending=true))
+        assertTrue(expired(VideoRetention.ON_DEMAND_MS,shared=null,prepare=false))
+    }
+}
