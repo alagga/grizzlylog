@@ -113,7 +113,7 @@
     <string name="personal_notes">Personal notes</string>
     <string name="add_note">Add note</string>
     <string name="edit_note">Edit note</string>
-    <string name="personal_note_info">This exercise note stays editable locally, older versions remain in history. When automatic synchronization is enabled, eligible confirmed note changes are synced to the connected plan. Offline changes stay local until synchronization is possible.</string>
+    <string name="personal_note_info">Notes remain editable; older versions stay in history. Confirmed changes sync when enabled. Offline changes stay local.</string>
     <string name="current_feedback">Coach feedback: %1$s</string>
     <string name="backup_count">Imported %1$d new sessions. Competitions merged if present; existing records unchanged.</string>
     <string name="clear_local_confirm">Remove this locally saved set and its feedback/video link? The sheet remains unchanged.</string>
@@ -215,7 +215,7 @@
     <string name="refresh_deferred">Plan checked. Changes will be loaded after your workout.</string>
     <string name="offline_short">Offline</string>
     <string name="write_test_title">Sheet write test</string>
-    <string name="write_test_info">Actual-value test: fill one blank cell. Note test: change the displayed note cells of one exercise. The write test uses the connected plan. Confirm it is a test copy. The relevant ranges are checked before writing and only the destination cells are read back. Refresh the plan on conflict. A write test supersedes an ongoing background refresh.</string>
+    <string name="write_test_info">• Actual test: fill a blank result cell.\n• Note test: change the selected note cells.\nUse only a test copy. Refresh on conflict; the app checks before writing and verifies the result.</string>
     <string name="write_test_no_candidates">No eligible actual-value or note cells in this block. For notes, open the exercise and save the note again. Grouped actual values require all sets.</string>
     <string name="write_test_confirm_copy">I confirm this is a disposable test copy, not the original plan.</string>
     <string name="write_test_execute">Write test</string>
@@ -460,7 +460,7 @@
     <string name="stats_volume">Volume</string>
     <string name="stats_rpe">Mean set RPE</string>
     <string name="stats_e1rm">Estimated 1RM</string>
-    <string name="stats_e1rm_info">RPE-adjusted Epley estimate: weight × (1 + (reps + 10 − RPE) / 30). Only clean positive sets with RPE 6–10 and up to 10 effective reps; a maximal single equals the load.</string>
+    <string name="stats_e1rm_info">Estimated maximum from clean sets, not a measured PR. Calculation in Help.</string>
     <string name="stats_bw_info">Bodyweight exercises use additional load only, not body mass.</string>
     <string name="stats_import_info">Add previous plans as Excel files (.xlsx).</string>
     <string name="stats_source_name">Archive plan name</string>
@@ -539,7 +539,7 @@
     <string name="stats_undated_short">Undated: %1$d</string>
     <string name="stats_coverage_notice">Some training data may be missing from the charts. This does not mean all imported data is incorrect.</string>
     <string name="stats_coverage_ok">No known coverage exclusions in the currently selected source.</string>
-    <string name="stats_coverage_repair">Open Plan &gt; Import review to inspect affected entries. Correct them in the spreadsheet and recheck. For archived plans, use Settings &gt; Training plans and the corresponding import review. Overlapping sources can be selected individually. You can reopen Data coverage from the three-dot menu.</string>
+    <string name="stats_coverage_repair">Tap the plan name, then Import review for the affected plan. Correct and recheck connected data in Sheets, or edit the local archived copy. Data coverage is always available in the menu.</string>
     <string name="stats_coverage_suppress">Do not show this notice again</string>
     <string name="stats_understood">Understood</string>
     <string name="stats_all_blocks">All blocks</string>
@@ -593,7 +593,7 @@
     <string name="xlsx_drive_limit">Google’s automatic XLSX export exceeds its size limit.</string>
     <string name="xlsx_manual_mismatch">The selected XLSX does not match the current outgoing plan. Download a fresh copy of the old plan and select that file.</string>
     <string name="plan_switch_export_error">Could not archive outgoing plan</string>
-    <string name="plan_switch_manual_help">Your existing plan stays connected. You can retry the automatic export, or open the outgoing plan’s XLSX download in your browser and choose the downloaded file. The app checks it against the current old plan before switching.</string>
+    <string name="plan_switch_manual_help">Your old plan stays connected.\n• Retry the export, or\n• Download the old XLSX and select it here.</string>
     <string name="plan_switch_download_old">Download outgoing XLSX</string>
     <string name="plan_switch_choose_old">Select downloaded XLSX</string>
     <string name="plan_switch_retry">Retry automatic export</string>
@@ -713,4 +713,8 @@
     <string name="help_developer_buffer_body">Inspect, increase or restore the system buffer. Changes may require elevated privileges; confirm the warning before changing it.</string>
     <string name="help_developer_signing_title">App signature</string>
     <string name="help_developer_signing_body">SHA-1 identifies the app signing certificate for setup and troubleshooting.</string>
+    <string name="help_developer">Tools for setup and troubleshooting.</string>
+    <string name="diagnostics_share_summary">Review logs before sharing.</string>
+    <string name="help_stats_formula_title">How e1RM is calculated</string>
+    <string name="help_stats_formula_body">RPE-adjusted Epley: weight × (1 + (reps + 10 − RPE) / 30). Only positive clean sets; a maximal single equals the load. Half or imperfect reps do not count for e1RM.</string>
 </resources>

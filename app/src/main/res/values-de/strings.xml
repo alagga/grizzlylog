@@ -113,7 +113,7 @@
     <string name="personal_notes">Persönliche Notizen</string>
     <string name="add_note">Notiz hinzufügen</string>
     <string name="edit_note">Notiz bearbeiten</string>
-    <string name="personal_note_info">Diese Übungsnotiz bleibt lokal editierbar, alte Stände bleiben in der Historie. Bei aktivierter automatischer Synchronisierung werden geeignete bestätigte Notizänderungen mit dem verbundenen Plan synchronisiert. Offline bleiben Änderungen lokal, bis die Synchronisierung möglich ist.</string>
+    <string name="personal_note_info">Notizen bleiben bearbeitbar; alte Stände bleiben im Verlauf. Bestätigte Änderungen synchronisieren bei aktivem Sync. Offline bleiben sie lokal.</string>
     <string name="current_feedback">Coach-Feedback: %1$s</string>
     <string name="backup_count">%1$d neue Trainings importiert. Wettkämpfe falls vorhanden ergänzt; bestehende Einträge unverändert.</string>
     <string name="clear_local_confirm">Diesen lokalen Satz samt Feedback und Videolink entfernen? Die Tabelle bleibt unverändert.</string>
@@ -215,7 +215,7 @@
     <string name="refresh_deferred">Plan geprüft. Änderungen werden nach deinem Training geladen.</string>
     <string name="offline_short">Offline</string>
     <string name="write_test_title">Sheets-Schreibtest</string>
-    <string name="write_test_info">Istwert-Test: eine leere Zelle füllen. Notiztest: die angezeigten Notizzellen einer Übung ändern. Der Schreibtest verwendet den verbundenen Plan. Bestätige, dass er eine Testkopie ist. Die betroffenen Bereiche werden vorab geprüft und nur die Zielzellen rückgelesen. Bei einem Konflikt den Plan aktualisieren. Eine laufende Hintergrundaktualisierung wird bei einem Schreibtest beendet.</string>
+    <string name="write_test_info">• Istwert-Test: leere Ergebniszelle füllen.\n• Notiztest: ausgewählte Notizzellen ändern.\nNur in einer Testkopie durchführen. Bei Konflikten aktualisieren; die App prüft vor dem Schreiben und kontrolliert das Ergebnis.</string>
     <string name="write_test_no_candidates">Keine geeigneten Istwert- oder Notizzellen in diesem Block. Für Notizen öffne die Übung und speichere die Notiz erneut. Bei gruppierten Istwerten müssen alle Sätze erfasst sein.</string>
     <string name="write_test_confirm_copy">Ich bestätige, dass dies eine entbehrliche Testkopie und nicht der Originalplan ist.</string>
     <string name="write_test_execute">Schreibtest ausführen</string>
@@ -460,7 +460,7 @@
     <string name="stats_volume">Volumen</string>
     <string name="stats_rpe">Mittlere Satz-RPE</string>
     <string name="stats_e1rm">Geschätztes 1RM</string>
-    <string name="stats_e1rm_info">RPE-adjustierte Epley-Schätzung: Gewicht × (1 + (Wdh. + 10 − RPE) / 30). Nur saubere positive Sätze mit RPE 6–10 und maximal 10 effektiven Wiederholungen; ein maximaler Single entspricht dem Gewicht.</string>
+    <string name="stats_e1rm_info">Geschätztes Maximum aus sauberen Sätzen, kein gemessener Rekord. Berechnung in der Hilfe.</string>
     <string name="stats_bw_info">Bei BW-Übungen wird nur das Zusatzgewicht erfasst, nicht das Körpergewicht.</string>
     <string name="stats_import_info">Füge frühere Trainingspläne als Excel-Datei (.xlsx) hinzu.</string>
     <string name="stats_source_name">Name des Altplans</string>
@@ -539,7 +539,7 @@
     <string name="stats_undated_short">Undatiert: %1$d</string>
     <string name="stats_coverage_notice">Einige Trainingsdaten fehlen möglicherweise in den Diagrammen. Das bedeutet nicht, dass alle importierten Daten fehlerhaft sind.</string>
     <string name="stats_coverage_ok">Keine bekannten Ausschlüsse in der aktuell ausgewählten Datenquelle.</string>
-    <string name="stats_coverage_repair">Öffne Plan &gt; Import-Prüfung, um die betroffenen Einträge zu prüfen. Korrigiere sie in der Tabelle und prüfe sie erneut. Für Altpläne nutze Einstellungen &gt; Trainingspläne und die entsprechende Import-Prüfung. Überschneidende Quellen lassen sich einzeln auswählen. Die Datenabdeckung kannst du jederzeit im Drei-Punkte-Menü öffnen.</string>
+    <string name="stats_coverage_repair">Plannamen antippen, dann die Importprüfung des betroffenen Plans öffnen. Verbundene Daten in Sheets korrigieren und erneut prüfen; Altpläne lokal bearbeiten. Datenabdeckung bleibt im Menü verfügbar.</string>
     <string name="stats_coverage_suppress">Diesen Hinweis nicht mehr anzeigen</string>
     <string name="stats_understood">Verstanden</string>
     <string name="stats_all_blocks">Alle Blöcke</string>
@@ -593,7 +593,7 @@
     <string name="xlsx_drive_limit">Der automatische XLSX-Export überschreitet Googles Größenlimit.</string>
     <string name="xlsx_manual_mismatch">Die ausgewählte XLSX stimmt nicht mit dem bisher verbundenen Plan überein. Lade den alten Plan frisch herunter und wähle diese Datei aus.</string>
     <string name="plan_switch_export_error">Bisheriger Plan konnte nicht archiviert werden</string>
-    <string name="plan_switch_manual_help">Dein bisheriger Plan bleibt verbunden. Du kannst den automatischen Export wiederholen oder die XLSX des alten Plans im Browser herunterladen und anschließend auswählen. Vor dem Wechsel prüft die App die Datei gegen den bisherigen Plan.</string>
+    <string name="plan_switch_manual_help">Dein alter Plan bleibt verbunden.\n• Export erneut versuchen oder\n• Alte XLSX herunterladen und hier auswählen.</string>
     <string name="plan_switch_download_old">Bisherige XLSX herunterladen</string>
     <string name="plan_switch_choose_old">Heruntergeladene XLSX auswählen</string>
     <string name="plan_switch_retry">Automatischen Export wiederholen</string>
@@ -713,4 +713,8 @@
     <string name="help_developer_buffer_body">Systempuffer prüfen, vergrößern oder wiederherstellen. Änderungen benötigen ggf. erhöhte Rechte; bestätige den Warnhinweis vor Änderungen.</string>
     <string name="help_developer_signing_title">App-Signatur</string>
     <string name="help_developer_signing_body">SHA-1 identifiziert das Signaturzertifikat der App für Einrichtung und Fehlerbehebung.</string>
+    <string name="help_developer">Werkzeuge für Einrichtung und Fehlerbehebung.</string>
+    <string name="diagnostics_share_summary">Prüfe Logs vor dem Teilen.</string>
+    <string name="help_stats_formula_title">Wie wird e1RM berechnet?</string>
+    <string name="help_stats_formula_body">RPE-adjustierte Epley-Schätzung: Gewicht × (1 + (Wdh. + 10 − RPE) / 30). Nur saubere positive Sätze; ein maximaler Single entspricht dem Gewicht. Halbe oder unsaubere Wdh. zählen nicht zum e1RM.</string>
 </resources>

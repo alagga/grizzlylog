@@ -2141,7 +2141,7 @@ class MainActivity : ComponentActivity() {
         }
         if(confirm==3) AlertDialog(onDismissRequest={confirm=0},title={Text(stringResource(R.string.new_recording_title))},text={Text(stringResource(R.string.new_recording_warning))},confirmButton={TextButton(onClick={diagnostics.recording(true);recording=true;confirm=0}) {Text(stringResource(R.string.start_recording))}},dismissButton={TextButton(onClick={confirm=0}) {Text(stringResource(android.R.string.cancel))}})
         if(confirm==1||confirm==2) AlertDialog(onDismissRequest={confirm=0},title={Text(stringResource(R.string.root_warning_title))},text={Text(stringResource(R.string.root_warning))},confirmButton={TextButton(onClick={val a=confirm;confirm=0;buffer(a)}){Text(stringResource(android.R.string.ok))}},dismissButton={TextButton(onClick={confirm=0}){Text(stringResource(android.R.string.cancel))}})
-        if(settingsHelp) GrizzlyHelpDialog(overview=when(settingsSection) { SettingsSection.ROOT->R.string.help_settings;SettingsSection.TRAINING->R.string.help_settings_training;SettingsSection.GENERAL->R.string.help_settings_general;SettingsSection.ARCHIVES->R.string.help_archives;SettingsSection.DIAGNOSTICS->R.string.diagnostics_info;SettingsSection.BACKUP->R.string.help_backup;SettingsSection.DEVELOPER->R.string.tour_reset_info },onClose={settingsHelp=false})
+        if(settingsHelp) GrizzlyHelpDialog(overview=when(settingsSection) { SettingsSection.ROOT->R.string.help_settings;SettingsSection.TRAINING->R.string.help_settings_training;SettingsSection.GENERAL->R.string.help_settings_general;SettingsSection.ARCHIVES->R.string.help_archives;SettingsSection.DIAGNOSTICS->R.string.diagnostics_info;SettingsSection.BACKUP->R.string.help_backup;SettingsSection.DEVELOPER->R.string.help_developer },onClose={settingsHelp=false})
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             GrizzlyTopBar(stringResource(when(settingsSection) {
                 SettingsSection.ROOT -> R.string.settings
@@ -2154,7 +2154,7 @@ class MainActivity : ComponentActivity() {
             }),onUp=onUp) { IconButton(onClick={settingsHelp=true}) { Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title)) } }
             longOperation()?.let { OperationProgressBar(it) }
             if(settingsSection==SettingsSection.ROOT) LazyColumn(Modifier.fillMaxSize(),
-                contentPadding=PaddingValues(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                contentPadding=PaddingValues(horizontal=GrizzlyLayout.pageInset,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 item { SettingsDestination(stringResource(R.string.nav_training),stringResource(R.string.settings_training_summary),R.drawable.ic_nav_training) { settingsSection=SettingsSection.TRAINING } }
                 item { SettingsDestination(stringResource(R.string.settings_general),stringResource(R.string.settings_general_summary),R.drawable.ic_external_link) { settingsSection=SettingsSection.GENERAL } }
                 item { SettingsDestination(stringResource(R.string.settings_archives),stringResource(R.string.settings_archives_summary),R.drawable.ic_layers) { plansOpenedFromPlan=false;settingsSection=SettingsSection.ARCHIVES } }
@@ -2189,11 +2189,10 @@ class MainActivity : ComponentActivity() {
             } else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=GrizzlyLayout.pageInset,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 when(settingsSection) {
                     SettingsSection.TRAINING -> {
-                        item { SettingsToggle(stringResource(R.string.rest_timer),stringResource(R.string.rest_timer_setting_summary),restEnabled,::setRestPreference) }
+                        item { SettingsToggle(stringResource(R.string.rest_timer),stringResource(R.string.rest_timer_setting_summary),restEnabled,onChange=::setRestPreference) }
                         item {
-                            ListItem(headlineContent={Text(stringResource(R.string.auto_sync_setting))},
-                                supportingContent={Text(stringResource(R.string.auto_sync_setting_info))},
-                                trailingContent={Switch(checked=!autoPaused,onCheckedChange=::setAutoEnabled,enabled=!autoWriting && !actionsBlocked && !saving)})
+                            SettingsToggle(stringResource(R.string.auto_sync_setting),stringResource(R.string.auto_sync_setting_info),!autoPaused,
+                                enabled=!autoWriting && !actionsBlocked && !saving,onChange=::setAutoEnabled)
                         }
                         if(autoEnabled) item {
                             Text(stringResource(autoStatus ?: R.string.auto_sync_idle),style=MaterialTheme.typography.bodySmall,
@@ -2216,6 +2215,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     OutlinedButton(onClick={export(false)},enabled=!working&&diagnostics.hasRecording,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.share_recording))}
                                     OutlinedButton(onClick={export(true)},enabled=!working,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.last_five))}
+                                    Text(stringResource(R.string.diagnostics_share_summary),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }

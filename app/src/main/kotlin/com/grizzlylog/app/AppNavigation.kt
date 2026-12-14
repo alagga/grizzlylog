@@ -63,9 +63,9 @@ fun SettingsDestination(title:String,description:String,icon:Int,onOpen:()->Unit
 }
 
 @Composable
-fun SettingsToggle(title:String,description:String,checked:Boolean,onChange:(Boolean)->Unit) {
+fun SettingsToggle(title:String,description:String,checked:Boolean,enabled:Boolean=true,onChange:(Boolean)->Unit) {
     ListItem(headlineContent={Text(title)},supportingContent={Text(description)},
-        trailingContent={Switch(checked=checked,onCheckedChange=onChange,
+        trailingContent={Switch(checked=checked,onCheckedChange=onChange,enabled=enabled,
             modifier=Modifier.semantics { contentDescription=title })},
         modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
         colors=ListItemDefaults.colors(containerColor=MaterialTheme.colorScheme.surfaceContainer))
@@ -102,6 +102,7 @@ private fun helpSections(topic:Int):List<Pair<Int,Int>> = when(topic) {
         R.string.help_history -> listOf(R.string.help_history_data_title to R.string.help_history_data_body,
             R.string.help_history_scope_title to R.string.help_history_scope_body)
         R.string.help_statistics -> listOf(R.string.help_stats_metrics_title to R.string.help_stats_metrics_body,
+            R.string.help_stats_formula_title to R.string.help_stats_formula_body,
             R.string.help_stats_charts_title to R.string.help_stats_charts_body,
             R.string.help_stats_time_title to R.string.help_stats_time_body,
             R.string.help_stats_quality_title to R.string.help_stats_quality_body,
@@ -118,7 +119,7 @@ private fun helpSections(topic:Int):List<Pair<Int,Int>> = when(topic) {
         R.string.diagnostics_info -> listOf(R.string.help_diagnostics_record_title to R.string.help_diagnostics_record_body,
             R.string.help_diagnostics_share_title to R.string.help_diagnostics_share_body,
             R.string.help_diagnostics_buffer_title to R.string.help_diagnostics_buffer_body)
-        R.string.tour_reset_info -> listOf(R.string.help_developer_tour_title to R.string.help_developer_tour_body,
+        R.string.help_developer -> listOf(R.string.help_developer_tour_title to R.string.help_developer_tour_body,
             R.string.help_developer_buffer_title to R.string.help_developer_buffer_body,
             R.string.help_developer_signing_title to R.string.help_developer_signing_body)
         R.string.help_archives -> listOf(R.string.help_plan_connect_title to R.string.help_plan_connect_body,
