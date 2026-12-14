@@ -616,6 +616,55 @@ class MainActivity : ComponentActivity() {
     private var offline by mutableStateOf(false)
     private var saving by mutableStateOf(false)
     private var videoTarget:Pair<String,String>?=null
+    private data class TrimTarget(val session:String,val key:String,val original:String)
+    private var trimTarget by mutableStateOf<TrimTarget?>(null)
+    private val videoExports by lazy { VideoExports.get(this) }
+    private var offerVideoTrim by mutableStateOf(true)
+    private var prepareVideos by mutableStateOf(true)
+    private var videoRetentionDays by mutableIntStateOf(VideoRetention.DEFAULT_DAYS)
+    private fun editVideoTrim(s:LocalSession,key:String) {
+        if(saving || pendingWrite!=null) return
+        val current=sessions.singleOrNull { it.id==s.id } ?: return
+        val original=current.videoFor(key) ?: return
+        trimTarget=TrimTarget(current.id,key,original)
+    }
+    private fun maintainVideoCache(preload:Boolean=false,manual:Boolean=false) {
+        val references=linkedMapOf<String,VideoTrim>()
+        val pending=linkedSetOf<String>()
+        for(s in sessions) {
+            for((key,_) in s.videoTrims) {
+                val trim=s.trimFor(key) ?: continue
+                val id=trim.cacheKey(s.id,key)
+                references[id]=trim
+                val part=s.queue().parts.firstOrNull { it.id=="set:"+key }
+                if(part==null || !s.queue().sent(part,s.receipts)) pending.add(id)
+            }
+        }
+        videoExports.cleanup(references.keys,pending,prepareVideos,videoRetentionDays,manual)
+        if(preload && prepareVideos && !manual) for(id in pending) references[id]?.let { videoExports.prepare(id,it,true) }
+    }
+    private fun saveVideoTrim(target:TrimTarget,trim:VideoTrim?) {
+        if(saving || pendingWrite!=null || trimTarget!=target) return
+        saving=true
+        sessionExecutor.execute {
+            val result=runCatching { check(local.setVideoTrim(target.session,target.key,target.original,trim));local.all() }
+            runOnUiThread { if(!isDestroyed) {
+                saving=false
+                result.onSuccess {
+                    publishSessions(it,schedule=false)
+                    trimTarget=null
+                    maintainVideoCache()
+                    if(trim!=null && prepareVideos) videoExports.prepare(trim.cacheKey(target.session,target.key),trim,true)
+                    diagnostics.event("video_trim_saved")
+                }.onFailure { toast(R.string.local_save_error);diagnostics.event("video_trim_save_failed") }
+            } }
+        }
+    }
+    private fun videoStatus(s:LocalSession,part:FeedbackPart):VideoExportState? {
+        val key=part.id.removePrefix("set:")
+        val trim=s.trimFor(key)?.takeIf { it.original==part.video } ?: return null
+        return videoExports.status(trim.cacheKey(s.id,key))
+    }
     private var requestedWorkout by mutableStateOf<Pair<String,Long>?>(null)
     private var requestedEnd by mutableStateOf(false)
     private var finishTarget by mutableStateOf<String?>(null)
@@ -677,8 +726,11 @@ class MainActivity : ComponentActivity() {
                     val result=runCatching { check(local.attachVideo(target.first,target.second,uri.toString()));local.all() }
                     runOnUiThread { if(!isDestroyed) {
                         saving=false
-                        result.onSuccess { publishSessions(it,schedule=false);diagnostics.event("video_selected") }
-                            .onFailure { diagnostics.event("video_reference_save_failed");toast(R.string.local_save_error) }
+                        result.onSuccess { rows->
+                            publishSessions(rows,schedule=false);diagnostics.event("video_selected")
+                            maintainVideoCache()
+                            if(offerVideoTrim) rows.singleOrNull { it.id==target.first }?.let { editVideoTrim(it,target.second) }
+                        }.onFailure { diagnostics.event("video_reference_save_failed");toast(R.string.local_save_error) }
                     } }
                 }
             } catch(_:Exception) { saving=false;diagnostics.event("video_permission_failed");toast(R.string.video_error) }
@@ -775,13 +827,25 @@ class MainActivity : ComponentActivity() {
         runCatching { pickVideo.launch(arrayOf("video/*")) }.onFailure { videoTarget=null;toast(R.string.video_error) }
     }
     private fun selectVideo(s:LocalSession,v:LocalSet)=selectVideoKey(s,v.key)
-    private fun shareFeedback(part:FeedbackPart):Boolean {
+    private fun shareFeedback(s:LocalSession,part:FeedbackPart):Boolean {
         if(part.missing) return false
+        val key=part.id.removePrefix("set:")
+        val current=sessions.singleOrNull { it.id==s.id } ?: return false
+        val trim=current.trimFor(key)?.takeIf { it.original==part.video }
+        if(part.mediaRevision!=trim?.revision.orEmpty()) { toast(R.string.video_trim_changed);return false }
+        if(part.video!=null && current.videoFor(key)!=part.video) { toast(R.string.video_trim_changed);return false }
+        val cacheId=trim?.cacheKey(s.id,key)
+        val prepared=cacheId?.let(videoExports::uri)
+        if(trim!=null && prepared==null) {
+            videoExports.prepare(requireNotNull(cacheId),trim,false)
+            toast(R.string.video_prepare_wait)
+            return false
+        }
         return runCatching {
             val intent=Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT,part.text)
             val video=part.video
             if(video!=null) {
-                val uri=Uri.parse(video)
+                val uri=prepared ?: Uri.parse(video)
                 require(uri.scheme=="content")
                 contentResolver.openFileDescriptor(uri,"r")!!.close()
                 intent.type="video/*"
@@ -789,6 +853,8 @@ class MainActivity : ComponentActivity() {
                 intent.clipData=ClipData.newRawUri("video",uri)
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             } else intent.type="text/plain"
+            // Protect the derivative before granting access to the recipient.
+            if(cacheId!=null) videoExports.handedOff(cacheId)
             startActivity(Intent.createChooser(intent,null))
         }.onSuccess { diagnostics.event("feedback_share_opened") }
             .onFailure { diagnostics.event("feedback_share_failed");toast(if(part.video!=null) R.string.video_error else R.string.feedback_share_failed) }.isSuccess
@@ -1397,13 +1463,17 @@ class MainActivity : ComponentActivity() {
         restEnabled=getPreferences(MODE_PRIVATE).getBoolean("rest_enabled",true)
         restAsked=getPreferences(MODE_PRIVATE).getBoolean("rest_asked",false)
         customTabs=getPreferences(MODE_PRIVATE).getBoolean("custom_tabs",false)
+        offerVideoTrim=getPreferences(MODE_PRIVATE).getBoolean("video_offer_trim",true)
+        prepareVideos=getPreferences(MODE_PRIVATE).getBoolean("video_prepare",true)
+        videoRetentionDays=getPreferences(MODE_PRIVATE).getInt("video_retention_days",VideoRetention.DEFAULT_DAYS)
+            .takeIf { it in VideoRetention.days } ?: VideoRetention.DEFAULT_DAYS
         executor.execute {
             val saved=runCatching { local.all() }
             val cachedPair=runCatching { cache.read()?.let { it to projectionCache.get(it).projection } }.getOrNull()
             val cached=cachedPair?.first
             runOnUiThread {
                 if(isDestroyed) return@runOnUiThread
-                saved.onSuccess { publishSessions(it,schedule=false) }.onFailure { toast(R.string.local_save_error) }
+                saved.onSuccess { publishSessions(it,schedule=false);maintainVideoCache(preload=true) }.onFailure { toast(R.string.local_save_error) }
                 if(cached!=null && (link.isBlank() || SpreadsheetLink.parse(link)==cached.sheet)) {
                     sheetId=cached.sheet;chosen=cached.tab;tabs=cached.tabs;imported=cached.data;historicalNames=cached.names;projection=cachedPair?.second;selectedFetchedAt=cached.fetchedAt;offline=!online()
                     if(link.isBlank()) link="https://docs.google.com/spreadsheets/d/"+cached.sheet+"/edit"
@@ -1422,7 +1492,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         resumed=true
         refreshHandler.removeCallbacks(refreshTick)
-        if(cacheReady) sessionExecutor.execute { WorkoutNotification.sync(this) }
+        if(cacheReady) { sessionExecutor.execute { WorkoutNotification.sync(this) };maintainVideoCache() }
         val pending=pendingReviewLink
         pendingReviewLink=null
         if(pending!=null && pending.first==sheetId) recheckReview(pending.second) else refresh()
@@ -1732,6 +1802,11 @@ class MainActivity : ComponentActivity() {
             else lightColorScheme(primary=Color(0xFF765600),background=Color(0xFFF5F6F8),surface=Color(0xFFF5F6F8),surfaceVariant=Color(0xFFFFFFFF),outlineVariant=Color(0xFFDADCE2),surfaceContainer=Color(0xFFEBEDF1),surfaceContainerHigh=Color(0xFFE7E9EE),surfaceContainerHighest=Color(0xFFDFE2E8))
         MaterialTheme(colorScheme=scheme) {
             Surface(modifier=Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
+                trimTarget?.let { target->
+                    val s=sessions.singleOrNull { it.id==target.session }
+                    if(s?.videoFor(target.key)==target.original) VideoTrimDialog(target.original,s.trimFor(target.key),saving,
+                        onApply={ saveVideoTrim(target,it) },onLater={ trimTarget=null })
+                }
                 val archiveSettings=settings && settingsSection==SettingsSection.ARCHIVES
                 LaunchedEffect(screen,settings,settingsSection) {
                     if(!archiveSettings) closeDetachedReview()
@@ -2005,7 +2080,7 @@ class MainActivity : ComponentActivity() {
                             {screen=0},
                             {s,rpe->saveTimingSession(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis()))) { if(it) {diagnostics.event("session_finished");refreshAfterWorkout()} }},
                             {s->abortTarget=s},Modifier.fillMaxSize(),weekStatuses)
-                        screen==2 -> FeedbackScreen(feedbackSessions,saving||pendingWrite!=null,feedbackDay,{feedbackDay=it},::archiveFeedback,{ s,done->saveSession(s,done) },::selectVideo,::shareFeedback,::copyText,Modifier.fillMaxSize())
+                        screen==2 -> FeedbackScreen(feedbackSessions,saving||pendingWrite!=null,feedbackDay,{feedbackDay=it},::archiveFeedback,{ s,done->saveSession(s,done) },::selectVideo,::editVideoTrim,::videoStatus,::shareFeedback,::copyText,Modifier.fillMaxSize())
                          screen==4 && calendarWorkout!=null -> CalendarWorkoutDetail(calendarWorkout,Modifier.fillMaxSize())
                         screen==4 -> CalendarScreen(visibleSessions,calendarMeets,calendarBusy,calendarLoadFailed,::loadCompetitions,{calendarWorkoutId=it},
                             {meet,done->mutateCompetition({competitionStore.save(meet)},done)},
@@ -2203,6 +2278,19 @@ class MainActivity : ComponentActivity() {
                         if(autoEnabled) item {
                             Text(stringResource(autoStatus ?: R.string.auto_sync_idle),style=MaterialTheme.typography.bodySmall,
                                 color=if(autoStatus==R.string.auto_sync_conflict || autoStatus==R.string.auto_sync_auth) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        item {
+                            val bytes=remember(videoExports.revision) { videoExports.bytes() }
+                            VideoSettings(offerVideoTrim,prepareVideos,videoRetentionDays,bytes,
+                                onOffer={ value->offerVideoTrim=value;getPreferences(MODE_PRIVATE).edit().putBoolean("video_offer_trim",value).apply() },
+                                onPrepare={ value->
+                                    prepareVideos=value;getPreferences(MODE_PRIVATE).edit().putBoolean("video_prepare",value).apply()
+                                    if(!value) videoExports.stopAutomatic()
+                                    if(cacheReady) maintainVideoCache(preload=value)
+                                },
+                                onDays={ value->videoRetentionDays=value;getPreferences(MODE_PRIVATE).edit().putInt("video_retention_days",value).apply()
+                                    if(cacheReady) maintainVideoCache() },
+                                onClear={if(cacheReady) maintainVideoCache(manual=true)})
                         }
                     }
                     SettingsSection.GENERAL -> {

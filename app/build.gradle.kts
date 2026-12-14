@@ -25,7 +25,7 @@ android {
         applicationId = "com.grizzlylog.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 74
+        versionCode = 75
         buildConfigField("String","PROJECTION_REVISION","\"$projectionRevision\"")
         versionName = "0.2.2-workout-preview"
     }
@@ -54,6 +54,7 @@ dependencies {
     implementation(project(":core"))
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.browser:browser:1.8.0")
+    implementation("androidx.media3:media3-transformer:1.5.1")
     implementation("com.google.android.gms:play-services-auth:22.0.0")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")

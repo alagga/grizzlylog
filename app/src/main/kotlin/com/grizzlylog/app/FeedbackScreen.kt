@@ -41,7 +41,8 @@ private fun LocalSession.editableSlots():List<FeedbackSlot> {
 fun FeedbackScreen(sessions:List<LocalSession>,saving:Boolean,selectedId:String?,
                    onOpen:(String)->Unit,onArchive:(String,Boolean,(Boolean)->Unit)->Unit,
                    onSave:(LocalSession,(Boolean)->Unit)->Unit,onVideo:(LocalSession,LocalSet)->Unit,
-                   onShare:(FeedbackPart)->Boolean,onCopy:(String)->Unit,modifier:Modifier=Modifier) {
+                   onTrim:(LocalSession,String)->Unit,onVideoStatus:(LocalSession,FeedbackPart)->VideoExportState?,
+                   onShare:(LocalSession,FeedbackPart)->Boolean,onCopy:(String)->Unit,modifier:Modifier=Modifier) {
     var folder by rememberSaveable { mutableStateOf(FeedbackPresentation.Folder.OPEN.name) }
     val overviewState=rememberLazyListState()
     val snackbar=remember { SnackbarHostState() }
@@ -53,7 +54,7 @@ fun FeedbackScreen(sessions:List<LocalSession>,saving:Boolean,selectedId:String?
     val session=sessions.firstOrNull { it.id==selectedId }
     if(session!=null) {
         key(session.id) {
-            FeedbackDetail(session,saving,onSave,onVideo,onShare,onCopy,modifier)
+            FeedbackDetail(session,saving,onSave,onVideo,onTrim,onVideoStatus,onShare,onCopy,modifier)
         }
         return
     }
@@ -150,7 +151,8 @@ private fun FeedbackSwipeCard(enabled:Boolean,archived:Boolean,onSwipe:()->Unit,
 @Composable
 private fun FeedbackDetail(session:LocalSession,saving:Boolean,
                    onSave:(LocalSession,(Boolean)->Unit)->Unit,onVideo:(LocalSession,LocalSet)->Unit,
-                   onShare:(FeedbackPart)->Boolean,onCopy:(String)->Unit,modifier:Modifier=Modifier) {
+                   onTrim:(LocalSession,String)->Unit,onVideoStatus:(LocalSession,FeedbackPart)->VideoExportState?,
+                   onShare:(LocalSession,FeedbackPart)->Boolean,onCopy:(String)->Unit,modifier:Modifier=Modifier) {
     val w=session
     val q=w.queue()
     val queue=q
@@ -181,7 +183,7 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
     fun share(part:FeedbackPart) {
         // User-approved optimistic share progress: Android chooser launch is not delivery.
         // Persist the exact content signature; the same check icon can undo it.
-        if(onShare(part)) mark(part,true)
+        if(onShare(w,part)) mark(part,true)
     }
     val next=q.parts.firstOrNull { !q.sent(it,w.receipts) }?.id
     val names=w.exerciseNotes.keys+slots.map { it.exercise }
@@ -220,6 +222,7 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
         }
         itemsIndexed(q.parts,key={_,part->"message:"+part.id}) { index,part->
             val done=q.sent(part,w.receipts)
+            val exportState=onVideoStatus(w,part)
             val name=exerciseByPart[part.id]
             val repairSlots=remember(part,slots) { FeedbackPresentation.repairSlots(part,slots) }
             val editExerciseNote=name!=null && name !in pending && w.exerciseNotes[name].orEmpty().isNotBlank() && editAnchor[name]==part.id
@@ -235,6 +238,14 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
                                 Icon(painterResource(R.drawable.ic_workout_camera),
                                     stringResource(if(part.video!=null) R.string.replace_video else R.string.feedback_select_video),
                                     tint=if(part.missingVideo && !saving) MaterialTheme.colorScheme.error else LocalContentColor.current)
+                            }
+                        }
+                        if(!part.missing && part.video!=null && part.id.startsWith("set:")) {
+                            IconButton(onClick={onTrim(w,part.id.removePrefix("set:"))},enabled=!saving,modifier=Modifier.size(48.dp)) {
+                                Icon(painterResource(R.drawable.ic_video_trim),stringResource(R.string.video_trim_title),
+                                    tint=if(exportState==VideoExportState.READY) weekStatusColor(WeekStatus.COMPLETE)
+                                        else if(exportState==VideoExportState.FAILED) MaterialTheme.colorScheme.error
+                                        else LocalContentColor.current)
                             }
                         }
                         if(editExerciseNote || part.id=="day") {
@@ -259,6 +270,17 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
                         }
                     }
                     Text(part.text)
+                    if(exportState!=null) {
+                        val label=when(exportState) {
+                            VideoExportState.IDLE->R.string.video_trim_saved
+                            VideoExportState.PREPARING->R.string.video_preparing
+                            VideoExportState.READY->R.string.video_ready
+                            VideoExportState.FAILED->R.string.video_prepare_failed
+                        }
+                        Text(stringResource(label),style=MaterialTheme.typography.bodySmall,
+                            color=if(exportState==VideoExportState.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if(exportState==VideoExportState.PREPARING) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
                     if(part.missing) {
                         Text(stringResource(R.string.feedback_missing_item),color=MaterialTheme.colorScheme.error)
                         if(repairSlots.isEmpty()) Text(stringResource(R.string.feedback_repair_in_training),style=MaterialTheme.typography.bodySmall)
@@ -274,8 +296,12 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
                                 if(reviewRequired()) return@Button
                                 if(part.missingVideo) { warningPart=part.id;warningSignature=part.signature;warningMarkOnly=false }
                                 else share(part)
-                            },enabled=!saving && (part.id==next || done),modifier=Modifier.weight(1f)) {
-                                Text(stringResource(if(part.video!=null) R.string.share_video else R.string.feedback_share_text))
+                            },enabled=!saving && exportState!=VideoExportState.PREPARING && (part.id==next || done),modifier=Modifier.weight(1f)) {
+                                Text(stringResource(when(exportState) {
+                                    VideoExportState.PREPARING->R.string.video_preparing
+                                    VideoExportState.FAILED->R.string.video_prepare_retry
+                                    else->if(part.video!=null) R.string.share_video else R.string.feedback_share_text
+                                }))
                             }
                             TextButton(onClick={if(!reviewRequired()) onCopy(part.text)},enabled=!saving) {Text(stringResource(R.string.copy_caption))}
                         }

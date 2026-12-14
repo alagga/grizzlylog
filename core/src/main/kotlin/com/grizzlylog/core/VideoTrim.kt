@@ -1,0 +1,30 @@
+package com.grizzlylog.core
+
+/** Absolute offsets into the original, never into a prepared derivative. */
+data class VideoTrim(val original:String,val startMs:Long,val endMs:Long) {
+    init {
+        require(original.startsWith("content://") && original.length<=8192)
+        require(startMs>=0 && endMs>startMs && endMs<=Int.MAX_VALUE.toLong())
+    }
+    val revision:String get()=PlanParser.digest(original.length.toString()+":"+original+"|"+startMs+"|"+endMs)
+    fun cacheKey(session:String,slot:String):String=PlanParser.digest(session.length.toString()+":"+session+"|"+slot+"|"+revision)
+}
+
+object VideoRetention {
+    val days=listOf(1,2,3,7,30,-1)
+    const val DEFAULT_DAYS=3
+    const val DAY_MS=86_400_000L
+    const val ON_DEMAND_MS=3_600_000L
+    /** Recent share URI grants may still be read; never immediately delete their file. */
+    fun expired(now:Long,created:Long,shared:Long?,referenced:Boolean,pending:Boolean,
+                prepare:Boolean,retentionDays:Int,manual:Boolean=false):Boolean {
+        if(shared!=null && (now<shared || now-shared<DAY_MS)) return false
+        if(manual) return true
+        if(!referenced) return shared!=null || (now>=created && now-created>=ON_DEMAND_MS)
+        if(prepare && pending) return false
+        if(!prepare) return if(shared!=null) now-shared>=DAY_MS else now>=created && now-created>=ON_DEMAND_MS
+        if(shared==null) return false
+        if(retentionDays==-1) return false
+        return now-shared>=retentionDays.takeIf { it in days }!!.toLong()*DAY_MS
+    }
+}

@@ -114,6 +114,7 @@ private fun helpSections(topic:Int):List<Pair<Int,Int>> = when(topic) {
             R.string.help_settings_data_title to R.string.help_settings_data_body)
         R.string.help_settings_training -> listOf(R.string.help_train_timer_title to R.string.help_train_timer_body,
             R.string.help_settings_sync_title to R.string.help_settings_sync_body,
+            R.string.help_video_settings_title to R.string.help_video_settings_body,
             R.string.help_train_sync_title to R.string.help_train_sync_body)
         R.string.help_settings_general -> listOf(R.string.help_settings_browser_title to R.string.help_settings_browser_body)
         R.string.diagnostics_info -> listOf(R.string.help_diagnostics_record_title to R.string.help_diagnostics_record_body,

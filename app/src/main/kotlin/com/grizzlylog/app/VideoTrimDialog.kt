@@ -1,0 +1,132 @@
+package com.grizzlylog.app
+
+import android.net.Uri
+import android.widget.VideoView
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.grizzlylog.core.VideoTrim
+import com.grizzlylog.core.VideoRetention
+import kotlinx.coroutines.delay
+import java.util.Locale
+import kotlin.math.roundToLong
+
+private fun videoTime(ms:Long):String {
+    val safe=ms.coerceAtLeast(0)
+    return String.format(Locale.ROOT,"%d:%02d.%01d",safe/60000,(safe/1000)%60,(safe/100)%10)
+}
+
+/** The preview and handles are always in the original's timeline. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(VideoTrim?)->Unit,onLater:()->Unit) {
+    val context=LocalContext.current
+    var duration by remember(original) { mutableLongStateOf(0L) }
+    var start by remember(original,prior) { mutableLongStateOf(prior?.startMs ?: 0L) }
+    var end by remember(original,prior) { mutableLongStateOf(prior?.endMs ?: 0L) }
+    var failed by remember(original) { mutableStateOf(false) }
+    var playing by remember(original) { mutableStateOf(false) }
+    var view by remember(original) { mutableStateOf<VideoView?>(null) }
+    DisposableEffect(original) { onDispose { view?.stopPlayback() } }
+    LaunchedEffect(playing,view,start,end) {
+        while(playing) {
+            val video=view ?: break
+            if(video.currentPosition.toLong()>=end || !video.isPlaying) {
+                video.pause();video.seekTo(start.toInt());playing=false;break
+            }
+            delay(100)
+        }
+    }
+    AlertDialog(onDismissRequest={if(!busy) onLater()},title={Text(stringResource(R.string.video_trim_title))},
+        text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.video_trim_help),style=MaterialTheme.typography.bodySmall)
+            if(!failed) AndroidView(factory={
+                VideoView(context).also { v->
+                    view=v
+                    v.setOnPreparedListener { player->
+                        duration=player.duration.toLong().coerceAtLeast(0)
+                        start=start.coerceIn(0,(duration-1).coerceAtLeast(0))
+                        end=if(end<=start || end>duration) duration else end
+                        if(duration>0) v.seekTo(start.toInt()) else failed=true
+                    }
+                    v.setOnErrorListener { _,_,_->failed=true;playing=false;true }
+                    v.setOnCompletionListener { playing=false;v.seekTo(start.toInt()) }
+                    v.setVideoURI(Uri.parse(original))
+                }
+            },modifier=Modifier.fillMaxWidth().height(220.dp),onRelease={it.stopPlayback()})
+            if(failed) Text(stringResource(R.string.video_error),color=MaterialTheme.colorScheme.error)
+            else if(duration==0L) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                    Text(videoTime(start),style=MaterialTheme.typography.labelLarge)
+                    Text(videoTime(end-start),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelLarge)
+                    Text(videoTime(end),style=MaterialTheme.typography.labelLarge)
+                }
+                RangeSlider(value=start.toFloat()..end.toFloat(),valueRange=0f..duration.toFloat(),
+                    onValueChange={ range->
+                        val oldStart=start
+                        val newStart=range.start.roundToLong().coerceIn(0,duration-1)
+                        val newEnd=range.endInclusive.roundToLong().coerceIn(newStart+1,duration)
+                        view?.pause();playing=false;start=newStart;end=newEnd
+                        view?.seekTo((if(oldStart!=start) start else (end-1).coerceAtLeast(start)).toInt())
+                    },enabled=!busy)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    OutlinedButton(onClick={
+                        val v=view ?: return@OutlinedButton
+                        if(playing) {v.pause();playing=false} else {v.seekTo(start.toInt());v.start();playing=true}
+                    },enabled=!busy) {Text(stringResource(if(playing) R.string.video_trim_pause else R.string.video_trim_play))}
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick={view?.pause();playing=false;start=0;end=duration;view?.seekTo(0)},enabled=!busy) {
+                        Text(stringResource(R.string.video_trim_reset))
+                    }
+                }
+            }
+            TextButton(onClick={onApply(null)},enabled=!busy,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.video_use_original))}
+        }},
+        confirmButton={TextButton(enabled=!busy&&!failed&&duration>0&&end>start,onClick={
+            view?.pause();playing=false
+            onApply(if(start==0L&&end==duration) null else VideoTrim(original,start,end))
+        }){Text(stringResource(R.string.video_trim_apply))}},
+        dismissButton={TextButton(onClick=onLater,enabled=!busy){Text(stringResource(R.string.video_trim_later))}})
+}
+
+@Composable
+fun VideoSettings(offer:Boolean,prepare:Boolean,days:Int,bytes:Long,onOffer:(Boolean)->Unit,onPrepare:(Boolean)->Unit,
+                  onDays:(Int)->Unit,onClear:()->Unit) {
+    var menu by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    fun label(value:Int):Int=when(value) {
+        1->R.string.video_retention_day;2->R.string.video_retention_two;3->R.string.video_retention_three
+        7->R.string.video_retention_week;30->R.string.video_retention_month;else->R.string.video_retention_forever
+    }
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.video_settings),style=MaterialTheme.typography.titleMedium)
+        SettingsToggle(stringResource(R.string.video_offer_trim),stringResource(R.string.video_offer_trim_info),offer,onChange=onOffer)
+        SettingsToggle(stringResource(R.string.video_prepare),stringResource(R.string.video_prepare_info),prepare,onChange=onPrepare)
+        if(prepare) {
+            Text(stringResource(R.string.video_retention),style=MaterialTheme.typography.labelLarge)
+            Box {
+                OutlinedButton(onClick={menu=true},modifier=Modifier.fillMaxWidth()) {
+                    Text(stringResource(label(days)))
+                }
+                DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+                    VideoRetention.days.forEach { v->DropdownMenuItem(text={Text(stringResource(label(v)))},onClick={menu=false;onDays(v)}) }
+                }
+            }
+        } else Text(stringResource(R.string.video_prepare_off_info),style=MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.video_cache_size,bytes/1048576.0),style=MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick={confirm=true},enabled=bytes>0,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.video_cache_clear))}
+    }
+    if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text(stringResource(R.string.video_cache_clear))},
+        text={Text(stringResource(R.string.video_cache_clear_info))},
+        confirmButton={TextButton(onClick={confirm=false;onClear()}) {Text(stringResource(android.R.string.ok))}},
+        dismissButton={TextButton(onClick={confirm=false}){Text(stringResource(android.R.string.cancel))}})
+}
