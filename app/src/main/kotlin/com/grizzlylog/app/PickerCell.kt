@@ -1,11 +1,8 @@
 package com.grizzlylog.app
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -92,16 +89,18 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                 val notation=if(repGestures) RepNotation.parse(value) else null
                 if(repGestures && notation!=null) {
-                    AnimatedContent(targetState=center(notation),transitionSpec={
-                        val direction=if(targetState<initialState) 1 else -1
-                        (slideInHorizontally { -direction*it }+fadeIn()) togetherWith
-                            (slideOutHorizontally { direction*it }+fadeOut())
-                    },label="repetition modifier") { focused->
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                            for(slot in slots(focused)) {
-                                val active=when(slot) { 0->notation.rough;2->notation.half;else->true }
+                    // A continuous strip: moving right brings the left symbol
+                    // into the centre, moving left brings the right symbol.
+                    // Duplicated edge slots are clipped; only one whole number.
+                    BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds().clearAndSetSemantics {}) {
+                        val slotWidth=maxWidth/3
+                        val shift by animateDpAsState(-slotWidth*center(notation),label="rep strip")
+                        listOf(2,0,1,2,0).forEachIndexed { index,slot ->
+                            val active=when(slot) { 0->notation.rough;2->notation.half;else->true }
+                            Box(Modifier.offset(x=shift+slotWidth*index).width(slotWidth).heightIn(min=28.dp),
+                                contentAlignment=Alignment.Center) {
                                 Text(when(slot) { 0->"~";2->",5";else->notation.whole.toString() },
-                                    modifier=Modifier.weight(1f),textAlign=TextAlign.Center,maxLines=1,overflow=TextOverflow.Clip,
+                                    textAlign=TextAlign.Center,maxLines=1,overflow=TextOverflow.Clip,
                                     style=if(slot==1) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium,
                                     fontWeight=if(active && slot!=1) FontWeight.Bold else FontWeight.Normal,
                                     color=when {
@@ -161,10 +160,10 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
                                 .background(if(selected) colors.onSurface.copy(alpha=.07f) else Color.Transparent,RoundedCornerShape(8.dp)),
                                 verticalAlignment=Alignment.CenterVertically) {
                                 for(slot in slots(center(chosen))) when(slot) {
-                                    0 -> RepModifierOption("~",roughLabel,chosen?.rough==true,base!=null) {
+                                    0 -> RepModifierOption("~",roughLabel,chosen?.rough==true,base!=null,Modifier.weight(1f)) {
                                         base?.let { toggle(chosen ?: it,false);open=false }
                                     }
-                                    2 -> RepModifierOption(",5",halfLabel,chosen?.half==true,base!=null && base.whole<1000) {
+                                    2 -> RepModifierOption(",5",halfLabel,chosen?.half==true,base!=null && base.whole<1000,Modifier.weight(1f)) {
                                         base?.let { toggle(chosen ?: it,true);open=false }
                                     }
                                     else -> Box(Modifier.weight(1f).heightIn(min=48.dp)
@@ -197,9 +196,9 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
     }
 }
 @Composable
-private fun RepModifierOption(symbol:String,label:String,active:Boolean,enabled:Boolean,onClick:()->Unit) {
+private fun RepModifierOption(symbol:String,label:String,active:Boolean,enabled:Boolean,modifier:Modifier=Modifier,onClick:()->Unit) {
     val colors=MaterialTheme.colorScheme
-    Box(Modifier.width(48.dp).heightIn(min=48.dp)
+    Box(modifier.heightIn(min=48.dp)
         .semantics { contentDescription=label }
         .selectable(selected=active,enabled=enabled,role=Role.Checkbox,onClick=onClick),
         contentAlignment=Alignment.Center) {

@@ -431,7 +431,7 @@
     <string name="bodyweight">Bodyweight (BW)</string>
     <string name="half_rep">Halbe Wiederholung umschalten</string>
     <string name="rough_rep">Unsaubere Wiederholung (~) umschalten</string>
-    <string name="rep_swipe_hint">← ,5 · ~ →</string>
+    <string name="rep_swipe_hint">Wischen: links ,5 · rechts ~</string>
     <string name="feedback_select_video">Video auswählen</string>
     <string name="feedback_edit_exercise">Übungsfeedback bearbeiten</string>
     <string name="feedback_edit_day">Tagesfeedback bearbeiten</string>
