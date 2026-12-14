@@ -4,6 +4,7 @@ import com.grizzlylog.core.Grid
 import com.grizzlylog.core.MergeRegion
 import com.grizzlylog.core.ExerciseLinks
 import com.grizzlylog.core.PlanParser
+import com.grizzlylog.core.ImportMeasurements
 import com.grizzlylog.core.GridReadWindow
 import com.grizzlylog.core.ReadQuotaGate
 import android.os.SystemClock
