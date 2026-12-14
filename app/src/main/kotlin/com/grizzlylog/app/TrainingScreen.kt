@@ -132,7 +132,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
             if(!checked && bodyweight) DropdownMenuItem(text={Text(stringResource(R.string.bodyweight))},enabled=!saving,
                 onClick={setMenu=false;kg="BW"})
             if(!checked && RepNotation.parse(reps)!=null) {
-                DropdownMenuItem(text={Text(stringResource(R.string.half_rep))},enabled=!saving,
+                DropdownMenuItem(text={Text(stringResource(R.string.half_rep))},enabled=!saving && (RepNotation.parse(reps)?.whole ?: 1000)<1000,
                     onClick={setMenu=false;reps=RepNotation.parse(reps)!!.swipe(true).text})
                 DropdownMenuItem(text={Text(stringResource(R.string.rough_rep))},enabled=!saving,
                     onClick={setMenu=false;reps=RepNotation.parse(reps)!!.swipe(false).text})

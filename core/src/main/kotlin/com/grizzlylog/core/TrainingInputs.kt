@@ -17,6 +17,7 @@ object TrainingInputs {
     }
     fun actual(reps:String,kg:String,rpe:String):Actual? {
         val n=RepNotation.parse(reps) ?: return null
+        if(n.half && n.rough) return null // legacy evidence is readable, not a new input state
         val weight=if(kg.equals("BW",true)) BigDecimal.ZERO else numeric(kg)?.takeIf { it>=BigDecimal.ZERO && it<=BigDecimal("2000") } ?: return null
         val intensity=if(rpe.isBlank()) null else (numeric(rpe) ?: return null)
         return runCatching { Actual(n.whole,weight,intensity,n.half,n.rough) }.getOrNull()

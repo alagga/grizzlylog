@@ -5,7 +5,11 @@ package com.grizzlylog.core
 data class RepNotation(val whole:Int,val half:Boolean=false,val rough:Boolean=false) {
     init { require(whole in 0..1000 && (!half || whole<1000)) }
     val text:String get()=whole.toString()+(if(half) ",5" else "")+(if(rough) "~" else "")
-    fun swipe(left:Boolean)=if(left) copy(half=whole<1000 && !half) else copy(rough=!rough)
+    // New input has exactly three mutually exclusive states. Parsing remains
+    // backwards compatible with combined flags in previously recorded data.
+    fun swipe(left:Boolean):RepNotation = if(left) {
+        if(whole==1000) this else copy(half=!half || rough,rough=false)
+    } else copy(half=false,rough=!rough || half)
     companion object {
         private val pattern=Regex("^([0-9]{1,4})([.,]5)?(~)?$")
         fun parse(raw:String):RepNotation? {

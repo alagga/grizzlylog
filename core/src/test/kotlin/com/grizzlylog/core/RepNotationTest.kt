@@ -2,9 +2,32 @@ package com.grizzlylog.core
 import java.math.BigDecimal
 import kotlin.test.*
 class RepNotationTest {
+    @Test fun exclusiveInputTransitions() {
+        val clean=RepNotation(20)
+        val half=RepNotation(20,half=true)
+        val rough=RepNotation(20,rough=true)
+        assertEquals(half,clean.swipe(true))
+        assertEquals(rough,clean.swipe(false))
+        assertEquals(clean,half.swipe(true))
+        assertEquals(clean,rough.swipe(false))
+        assertEquals(rough,half.swipe(false))
+        assertEquals(half,rough.swipe(true))
+        val legacy=RepNotation(20,true,true)
+        assertEquals(half,legacy.swipe(true))
+        assertEquals(rough,legacy.swipe(false))
+        assertEquals(RepNotation(1000,rough=true),RepNotation(1000,rough=true).swipe(true))
+        for (n in listOf(clean,half,rough)) {
+            assertNotNull(TrainingInputs.actual(n.text,"100","8"))
+            for (direction in listOf(false,true)) {
+                val next=n.swipe(direction)
+                assertFalse(next.half && next.rough)
+            }
+        }
+    }
     @Test fun halfAndRoughRoundtrip() {
-        val a=TrainingInputs.actual("8,5~","BW","9")!!
-        assertEquals(Actual(8,BigDecimal.ZERO,BigDecimal("9"),true,true),a)
+        val a=Actual(8,BigDecimal.ZERO,BigDecimal("9"),true,true)
+        assertNull(TrainingInputs.actual("8,5~","BW","9"))
+        assertEquals("8,5~",RepNotation.parse("8,5~")!!.text)
         assertFalse(a.recordEligible)
         val raw=EntryCodec.encode(a,Prescription(8,null,null),Layout.INDIVIDUAL)
         assertEquals("8,5~x0@9",raw)

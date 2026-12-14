@@ -57,8 +57,10 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
     val colors=MaterialTheme.colorScheme
     val currentValue by rememberUpdatedState(value)
     val change by rememberUpdatedState(onChange)
-    fun toggle(base:RepNotation,half:Boolean) {
-        if(!half || base.whole<1000) change(base.swipe(half).text)
+    fun toggle(base:RepNotation,half:Boolean):Boolean {
+        if(half && base.whole>=1000) return false
+        change(base.swipe(half).text)
+        return true
     }
     val threshold=with(LocalDensity.current) { 28.dp.toPx() }
     val halfLabel=stringResource(R.string.half_rep)
@@ -70,8 +72,8 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
         }) { pointer,amount->pointer.consume();dx+=amount }
     }.semantics {
         customActions=listOf(
-            CustomAccessibilityAction(halfLabel) { RepNotation.parse(currentValue)?.let { toggle(it,true);true } ?: false },
-            CustomAccessibilityAction(roughLabel) { RepNotation.parse(currentValue)?.let { toggle(it,false);true } ?: false })
+            CustomAccessibilityAction(halfLabel) { RepNotation.parse(currentValue)?.let { toggle(it,true) } ?: false },
+            CustomAccessibilityAction(roughLabel) { RepNotation.parse(currentValue)?.let { toggle(it,false) } ?: false })
     } else Modifier
     Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
         if(!compact) Text(label,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
@@ -219,7 +221,7 @@ private fun RepModifierOption(symbol:String,label:String,active:Boolean,enabled:
     val colors=MaterialTheme.colorScheme
     Box(modifier.heightIn(min=48.dp)
         .semantics { contentDescription=label }
-        .selectable(selected=active,enabled=enabled,role=Role.Checkbox,onClick=onClick),
+        .selectable(selected=active,enabled=enabled,role=Role.RadioButton,onClick=onClick),
         contentAlignment=Alignment.Center) {
         Text(symbol,style=MaterialTheme.typography.bodyMedium,
             fontWeight=if(active) FontWeight.Bold else FontWeight.Normal,

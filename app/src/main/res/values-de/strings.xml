@@ -655,7 +655,7 @@
     <string name="help_train_values_title">Ist-Werte eintragen</string>
     <string name="help_train_values_body">• kg: tatsächliche Last; BW bedeutet ohne Zusatzgewicht.\n• Wdh.: ausgeführte Wiederholungen; RPE: Anstrengung (10 = maximal).\n• Klein steht der Sollwert, darunter der Vorwochenwert. Ein festes Coach-Gewicht ist eine Vorgabe, kein absolvierter Satz.</string>
     <string name="help_train_reps_title">Wiederholungen auswählen</string>
-    <string name="help_train_reps_body">Zahl antippen oder beim ausgewählten Wert nach rechts für ~ (unsauber) bzw. nach links für ,5 (halb) wischen. Die Zusätze sind auch antippbar. Erneut wählen schaltet sie aus; beide sind kombinierbar. Der gespeicherte Wert zeigt nur die gewählten Zusätze. Keine Angabe leert das Feld.</string>
+    <string name="help_train_reps_body">Zahl antippen oder beim ausgewählten Wert nach rechts für ~ (unsauber) bzw. nach links für ,5 (halb) wischen. Die Zusätze sind auch antippbar. Nur einer der beiden Zusätze ist möglich. Erneut wählen entfernt ihn. Bei älteren kombinierten Werten vor erneutem Abhaken einen Zusatz oder die ganze Zahl wählen. Keine Angabe leert das Feld.</string>
     <string name="help_train_record_title">Sätze bestätigen</string>
     <string name="help_train_record_body">Haken zum Speichern oder Wiederöffnen antippen. Ein Haken ohne Messwerte erfasst nur den Abschluss. Beende das Training mit Session RPE. Abgeschlossene Tage zeigen den gespeicherten Wert.</string>
     <string name="help_train_history_title">Verlauf und Notizen</string>

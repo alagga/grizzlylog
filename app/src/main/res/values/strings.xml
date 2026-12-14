@@ -655,7 +655,7 @@
     <string name="help_train_values_title">Enter actual values</string>
     <string name="help_train_values_body">• kg: performed load; BW means no additional load.\n• Reps: performed count; RPE: effort (10 = maximal).\n• Small text is the target, previous values are below each set. A fixed coach weight is a target, not a completed set.</string>
     <string name="help_train_reps_title">Repetition selection</string>
-    <string name="help_train_reps_body">Tap a number, or swipe the selected value right for ~ (imperfect) or left for ,5 (half). You can also tap the modifiers. Select again to toggle off; both can be combined. The recorded value shows only selected modifiers. Not entered clears the field.</string>
+    <string name="help_train_reps_body">Tap a number, or swipe the selected value right for ~ (imperfect) or left for ,5 (half). You can also tap the modifiers. Only one modifier is possible. Select it again to remove it. For older combined values, select one modifier or the whole number before confirming again. Not entered clears the field.</string>
     <string name="help_train_record_title">Confirm a set</string>
     <string name="help_train_record_body">Tap the check to save or reopen a set. A check without measurements records completion only. Finish with Session RPE. Completed days show the saved score.</string>
     <string name="help_train_history_title">History and notes</string>
