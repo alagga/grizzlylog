@@ -19,6 +19,7 @@ class StatisticsArchive(context:Context) {
     private val canonical=app.getSharedPreferences("statistics_canonical_v2",Context.MODE_PRIVATE)
     private val workbooks=WorkbookStore(app)
     private val connected=BlockArchive(app)
+    private val projectionCache=ProjectionCache(app)
     private val loaded=mutableMapOf<String,StatisticsSource>()
 
     private fun cache(id:String,tab:SheetTab)=PlanCache(app,"statistics-archive/"+PlanParser.digest(id)+"/"+tab.id+".json")
@@ -88,10 +89,11 @@ class StatisticsArchive(context:Context) {
         progress(0,count)
         for((index,p) in plan.snapshots.withIndex()) {
             if(Thread.currentThread().isInterrupted) throw InterruptedException()
-            val block=reuse[p.tab.id]?.takeIf { it.tab==p.tab && it.fetchedAt==p.fetchedAt }
-                ?: ArchivedBlock(p.tab,PlanProjection.build(p.data,p.names),p.fetchedAt)
-            val blockData=datasets[p.tab.id]?.takeIf { block===reuse[p.tab.id] }
-                ?: StatisticsProjection.build(emptyList(),plan.id,listOf(block))
+            val retained=reuse[p.tab.id]?.takeIf { it.tab==p.tab && it.fetchedAt==p.fetchedAt }
+            val retainedData=datasets[p.tab.id]?.takeIf { retained!=null }
+            val cached=if(retained!=null && retainedData!=null) null else projectionCache.get(p,retained?.projection,statistics=true)
+            val block=retained ?: ArchivedBlock(p.tab,requireNotNull(cached).projection,p.fetchedAt)
+            val blockData=retainedData ?: requireNotNull(cached?.statistics)
             blockDatasets[p.tab.id]=blockData
             dataset=dataset.plus(blockData)
             blocks.add(block)
@@ -146,7 +148,7 @@ class StatisticsArchive(context:Context) {
         val current=requireNotNull(stored(source.id,tab))
         val grid=ArchiveSnapshotPolicy.edit(current.data.grid,row,col,before,value)
         val next=current.copy(data=current.data.copy(grid=grid),fetchedAt=System.currentTimeMillis())
-        val parsed=ArchivedBlock(tab,PlanProjection.build(next.data,next.names),next.fetchedAt)
+        val parsed=ArchivedBlock(tab,projectionCache.get(next).projection,next.fetchedAt)
         // If a crash happens after the XLSX edit but before the snapshot commit,
         // next load reconciles that edited workbook once and recovers the edit.
         markCanonical(source.id,false)
@@ -204,7 +206,8 @@ class StatisticsArchive(context:Context) {
         val snapshots=java.io.File(app.filesDir,"statistics-archive/"+PlanParser.digest(id)).deleteRecursively()
         val files=workbooks.removeDetached(id)
         val cache=connected.removeDetached(id)
-        return marker && snapshots && files && cache
+        val derived=projectionCache.remove(id)
+        return marker && snapshots && files && cache && derived
     }
 
     /** Read the export once; use cached Google display data and projections

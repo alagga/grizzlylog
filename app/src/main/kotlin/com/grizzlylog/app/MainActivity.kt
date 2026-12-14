@@ -51,6 +51,7 @@ import java.security.MessageDigest
 class MainActivity : ComponentActivity() {
     private val local by lazy { LocalTraining(this) }
     private val cache by lazy { PlanCache(this) }
+    private val projectionCache by lazy { ProjectionCache(this) }
     private val competitionStore by lazy { CompetitionStore(this) }
     private var calendarMeets by mutableStateOf<List<Competition>?>(null)
     private var calendarBusy by mutableStateOf(false)
@@ -448,8 +449,8 @@ class MainActivity : ComponentActivity() {
             val patched=if(result==TestWriteResult.VERIFIED) test.verifiedGrid?.let { grid->
                 runCatching {
                     val names=history.capture(j.sheet,j.tab.id,grid)
-                    val parsed=PlanProjection.build(grid,names)
                     val snapshot=CachedPlan(j.sheet,j.tab,j.tabs,grid,names,j.stamp)
+                    val parsed=projectionCache.get(snapshot).projection
                     Triple(snapshot,parsed,grid)
                 }.onFailure { diagnostics.event("auto_sync_projection_failed") }.getOrNull()
             } else null
@@ -559,8 +560,8 @@ class MainActivity : ComponentActivity() {
             val patched=if(result==TestWriteResult.VERIFIED) test.verifiedGrid?.let { grid->
                 runCatching {
                     val names=history.capture(req.sheet,req.tab.id,grid)
-                    val parsed=PlanProjection.build(grid,names)
                     val snapshot=CachedPlan(req.sheet,req.tab,available,grid,names,stamp)
+                    val parsed=projectionCache.get(snapshot).projection
                     Triple(snapshot,parsed,grid)
                 }.getOrNull()
             } else null
@@ -1133,10 +1134,10 @@ class MainActivity : ComponentActivity() {
                     if(partial==null) diagnostics.event("review_range_fallback",when { finding==null->1;old==null->2;windows==null->3;else->4 })
                     val grid=partial ?: reader.grid(sheet,tab,compact=!selected)
                     val names=if(partial!=null && old!=null) old.names else history.capture(sheet,tab.id,grid)
-                    val parsed=PlanProjection.build(grid,names)
                     // A partial refresh cannot make other cached rows current.
                     val stamp=if(partial!=null && old!=null) old.fetchedAt else fetched
                     val cached=CachedPlan(sheet,tab,available,grid,names,stamp)
+                    val parsed=projectionCache.get(cached).projection
                     val corrected=finding?.let { ReviewRange.correctedValue(grid.grid,parsed.days.map { p->p.second },parsed.review,it) }
                     archive.save(cached)
                     if(selected) cache.save(cached)
@@ -1247,7 +1248,7 @@ class MainActivity : ComponentActivity() {
                     if(tab.id in results) continue
                     try {
                         val cached=archive.read(sheet,tab) ?: continue
-                        results[tab.id]=ArchivedBlock(tab,PlanProjection.build(cached.data,cached.names),cached.fetchedAt)
+                        results[tab.id]=ArchivedBlock(tab,projectionCache.get(cached).projection,cached.fetchedAt)
                     } catch(e:OutOfMemoryError) { failure(tab,index+1,e) }
                       catch(e:Exception) { if(cancelled()) return@submit;failure(tab,index+1,e) }
                 }
@@ -1278,10 +1279,11 @@ class MainActivity : ComponentActivity() {
                         diagnostics.event("archive_grid_ready",ordinal)
                         if(cancelled()) return@submit
                         val names=history.capture(sheet,tab.id,grid)
-                        val parsed=PlanProjection.build(grid,names)
+                        val snapshot=CachedPlan(sheet,tab,available,grid,names,started)
+                        val parsed=projectionCache.get(snapshot).projection
                         diagnostics.event("archive_projection_ready",ordinal)
                         if(cancelled()) return@submit
-                        archive.save(CachedPlan(sheet,tab,available,grid,names,started)) { !cancelled() }
+                        archive.save(snapshot) { !cancelled() }
                         if(cancelled()) return@submit
                         results[tab.id]=ArchivedBlock(tab,parsed,started)
                         failed.remove(tab.id)
@@ -1386,7 +1388,7 @@ class MainActivity : ComponentActivity() {
         customTabs=getPreferences(MODE_PRIVATE).getBoolean("custom_tabs",false)
         executor.execute {
             val saved=runCatching { local.all() }
-            val cachedPair=runCatching { cache.read()?.let { it to PlanProjection.build(it.data,it.names) } }.getOrNull()
+            val cachedPair=runCatching { cache.read()?.let { it to projectionCache.get(it).projection } }.getOrNull()
             val cached=cachedPair?.first
             runOnUiThread {
                 if(isDestroyed) return@runOnUiThread
@@ -1554,9 +1556,9 @@ class MainActivity : ComponentActivity() {
                     return@submit
                 }
                 val names=history.capture(req.id,target.id,grid)
-                val parsed=PlanProjection.build(grid,names)
-                parsed.log(diagnostics)
                 val snapshot=CachedPlan(req.id,target,result,grid,names,fetchedAt)
+                val parsed=projectionCache.get(snapshot).projection
+                parsed.log(diagnostics)
                 if(Thread.currentThread().isInterrupted) return@submit
                 var archivedSource:StatisticsSource?=null
                 if(req.driveExport) {
@@ -1675,7 +1677,7 @@ class MainActivity : ComponentActivity() {
         executor.execute {
             val result=runCatching {
                 val p=archive.read(sid,tab) ?: error("No cached block")
-                val parsed=PlanProjection.build(p.data,p.names)
+                val parsed=projectionCache.get(p).projection
                 cache.save(p)
                 p to parsed
             }
