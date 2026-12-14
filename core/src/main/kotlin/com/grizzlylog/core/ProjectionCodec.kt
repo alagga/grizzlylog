@@ -30,7 +30,7 @@ object ProjectionCodec {
             ints(grid.hiddenRows);ints(grid.hiddenColumns)
             number(grid.merges.size)
             for(m in grid.merges) { number(m.firstRow);number(m.lastRow);number(m.firstColumn);number(m.lastColumn) }
-            pairs(grid.dateCells);pairs(grid.confirmedNonDateCells);pairs(red)
+            pairs(grid.dateCells);pairs(grid.confirmedNonDateCells);pairs(grid.literalRpeTextCells);pairs(red)
             number(links.size)
             for(k in links.keys.sortedWith(order)) {
                 coords(k);val values=links.getValue(k);number(values.size);values.forEach { token(it) }

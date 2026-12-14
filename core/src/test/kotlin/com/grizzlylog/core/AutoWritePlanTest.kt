@@ -124,7 +124,7 @@ class AutoWritePlanTest {
         val result=AutoWritePlan.build(p,g,mapOf("3:2" to a2),setOf("3:1"),emptySet(),emptyMap(),emptyMap())
         assertEquals(0,result.conflicts)
         val c=result.changes.single()
-        assertEquals("✓ 9,5~@? –",c.after)
+        assertEquals("✓ 9,5~x45 –",c.after)
         val after=g.copy(rows=g.rows.mapIndexed { i,r->if(i==3) r.toMutableList().apply { set(4,c.after) } else r })
         val p2=parse(after)
         assertEquals(p.fingerprint,p2.fingerprint)
@@ -134,5 +134,101 @@ class AutoWritePlanTest {
         assertEquals("45",after.cell(3,5))
         assertEquals("8",after.cell(3,7))
         assertTrue(AutoWritePlan.build(p2,after,mapOf("3:2" to a2),setOf("3:1"),emptySet(),emptyMap(),emptyMap()).changes.isEmpty())
+    }
+
+    @Test fun matchingFixedRepsAndLoadUseOnlyRpeAndKeepIdentity() {
+        val (base,_)=fixture()
+        val g=base.copy(rows=base.rows.mapIndexed { i,r->r.toMutableList().apply {
+            if(i==3) { set(3,"2");set(4,"10");set(5,"50") }
+            if(i==4) { set(4,"10");set(5,"50") }
+        } },merges=listOf(MergeRegion(3,5,2,3),MergeRegion(3,5,3,4)))
+        fun parse(grid:Grid):PlannedDay { val d=GridDiscovery.discover(grid).days.single();return PlanParser.day(grid,d,d.weeks.single()) }
+        val p=parse(g)
+        fun build(grid:Grid=g,plan:PlannedDay=p,a1:Actual=a,owned:Map<Pair<Int,Int>,String> = emptyMap()) =
+            AutoWritePlan.build(plan,grid,mapOf("3:1" to a1),emptySet(),emptySet(),emptyMap(),owned)
+        val cell=build().changes.single()
+        assertEquals(AthleteField.SET_RPE,cell.field)
+        assertEquals("8",cell.after)
+        val after=VerifiedWritePatch.apply(g,listOf(VerifiedCellChange(3,7,"",cell.after)))!!
+        assertTrue((3 to 7) in after.literalRpeTextCells)
+        val p2=parse(after)
+        assertEquals(p.fingerprint,p2.fingerprint)
+        assertEquals(a,p2.exercises.last().sets.first().actual)
+        assertTrue(build(after,p2).changes.isEmpty())
+        assertTrue(build(after,p2,a.copy(rpe=BigDecimal("9"))).changes.isEmpty())
+        assertEquals("9",build(after,p2,a.copy(rpe=BigDecimal("9")),mapOf((3 to 7) to "8")).changes.single().after)
+        // Same displayed numeric coach value without literal text provenance is still a target.
+        val numeric=after.copy(literalRpeTextCells=emptySet())
+        assertFalse(parse(numeric).exercises.last().sets.first().completed)
+        assertTrue(build(numeric,parse(numeric)).changes.isEmpty())
+        assertEquals("9x50@8",build(a1=a.copy(reps=9)).changes.single().after)
+        assertEquals("10x55@8",build(a1=a.copy(kg=BigDecimal("55"))).changes.single().after)
+        assertEquals("10~x50@8",build(a1=a.copy(rough=true)).changes.single().after)
+        assertEquals("10x50",build(a1=a.copy(rpe=null)).changes.single().after)
+    }
+    @Test fun groupedRpeScoresAndMissingRpeArePositional() {
+        val (g,p)=fixture("50")
+        val actuals=mapOf("3:1" to a,"3:2" to a.copy(rpe=null),"3:3" to a.copy(reps=9))
+        val out=AutoWritePlan.build(p,g,actuals,emptySet(),emptySet(),emptyMap(),emptyMap())
+        assertEquals(0,out.conflicts)
+        val cell=out.changes.single()
+        assertEquals("8 10x50 9x50@8",cell.after)
+        val after=VerifiedWritePatch.apply(g,listOf(VerifiedCellChange(3,7,"",cell.after)))!!
+        val d=GridDiscovery.discover(after).days.single()
+        val p2=PlanParser.day(after,d,d.weeks.single())
+        assertEquals(p.fingerprint,p2.fingerprint)
+        assertEquals(actuals.values.toList(),p2.exercises.last().sets.map { it.actual })
+        val partial=AutoWritePlan.build(p,g,mapOf("3:1" to a),emptySet(),emptySet(),emptyMap(),emptyMap())
+        assertEquals("8 – –",partial.changes.single().after)
+        val (free,fp)=fixture()
+        assertEquals("10x50 – –",AutoWritePlan.build(fp,free,mapOf("3:1" to a.copy(rpe=null)),emptySet(),emptySet(),emptyMap(),emptyMap()).changes.single().after)
+    }
+    @Test fun sessionRpeWritesOnlyUniqueHeaderAndProtectsExternalScore() {
+        val (base,_)=fixture()
+        fun withHeader(text:String)=base.copy(rows=base.rows.mapIndexed { i,r->if(i==0) r.toMutableList().apply { set(8,text) } else r })
+        fun build(g:Grid,score:String="8.5",owned:Map<Pair<Int,Int>,String> = emptyMap()):SyncPlan {
+            val d=GridDiscovery.discover(g).days.single();val p=PlanParser.day(g,d,d.weeks.single())
+            return AutoWritePlan.build(p,g,emptyMap(),emptySet(),emptySet(),emptyMap(),owned,BigDecimal(score))
+        }
+        val g=withHeader("Session RPE: ")
+        val out=build(g)
+        val cell=out.changes.single()
+        assertEquals(AthleteField.SESSION_RPE,cell.field)
+        assertEquals(NoteCell(0,8,"Session RPE: "),cell.cell)
+        assertEquals("Session RPE: 8,5",cell.after)
+        val d=GridDiscovery.discover(g).days.single();val p=PlanParser.day(g,d,d.weeks.single())
+        assertTrue(WriteGuard.contains(WriteGuard.windows(g,p)!!,0,8))
+        val after=VerifiedWritePatch.apply(g,listOf(VerifiedCellChange(0,8,cell.cell.before,cell.after)))!!
+        val d2=GridDiscovery.discover(after).days.single()
+        assertEquals("8,5",d2.weeks.single().sessionRpeText)
+        assertEquals(p.fingerprint,PlanParser.day(after,d2,d2.weeks.single()).fingerprint)
+        assertTrue(build(after).changes.isEmpty())
+        assertEquals(1,build(after,"9").conflicts)
+        assertEquals("Session RPE: 9",build(after,"9",mapOf((0 to 8) to cell.after)).changes.single().after)
+        assertTrue(build(g.copy(merges=listOf(MergeRegion(0,1,7,9)))).changes.isEmpty())
+        assertTrue(build(g.copy(dateCells=setOf(0 to 8))).changes.isEmpty())
+        assertTrue(build(withHeader("Session RPE: unknown")).changes.isEmpty())
+        assertTrue(build(base).changes.isEmpty())
+    }
+
+    @Test fun allGroupedSheetResultsUseSpacesAndKeepLegacyReads() {
+        val (g,p)=fixture()
+        val actuals=mapOf("3:1" to a,"3:2" to a.copy(rpe=null),"3:3" to a.copy(reps=9,half=true))
+        val out=AutoWritePlan.build(p,g,actuals,emptySet(),emptySet(),emptyMap(),emptyMap())
+        assertEquals(0,out.conflicts)
+        val cell=out.changes.single()
+        assertEquals("10x50@8 10x50 9,5x50@8",cell.after)
+        for(raw in listOf(cell.after,"10x50@8; 10x50@?; 9,5x50@8")) {
+            assertEquals(actuals.values.toList(),ImportMeasurements.grouped(raw,"10",3)!!.map { it?.editableActual })
+        }
+        val after=VerifiedWritePatch.apply(g,listOf(VerifiedCellChange(3,5,"",cell.after)))!!
+        val day=GridDiscovery.discover(after).days.single()
+        val p2=PlanParser.day(after,day,day.weeks.single())
+        assertEquals(p.fingerprint,p2.fingerprint)
+        assertTrue(AutoWritePlan.build(p2,after,actuals,emptySet(),emptySet(),emptyMap(),emptyMap()).changes.isEmpty())
+        val old="10x50@8; 10x50@?; 9,5x50@8"
+        val historical=VerifiedWritePatch.apply(g,listOf(VerifiedCellChange(3,5,"",old)))!!
+        val d=GridDiscovery.discover(historical).days.single()
+        assertTrue(AutoWritePlan.build(PlanParser.day(historical,d,d.weeks.single()),historical,actuals,emptySet(),emptySet(),emptyMap(),emptyMap()).changes.isEmpty())
     }
 }

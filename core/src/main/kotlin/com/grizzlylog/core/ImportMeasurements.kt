@@ -29,8 +29,10 @@ data class ImportedMeasurement(
     val completionMarker:Boolean get()=(!repsDate && CompletionMarkers.isMarker(repsText)) || (!weightDate && CompletionMarkers.isMarker(weightText)) || (!rpeDate && CompletionMarkers.isMarker(rpeText)) || (!repsDate && !weightDate && !rpeDate && CompletionMarkers.isMarker(raw))
     val fractional:Boolean get()=reps?.stripTrailingZeros()?.scale()?.let { it>0 }==true
     val recognizedNotation:Boolean get()=completionMarker || hasKnownValues || listOf(repsText,weightText,rpeText).any { it.contains('?') } || raw.trim()=="?"
-    val isStrict:Boolean get()=actual!=null && annotation.isBlank() && rpeSides==null && (rpe!=null || rpeText=="?")
-    val isEditableStrict:Boolean get()=editableActual!=null && annotation.isBlank() && rpeSides==null && (rpe!=null || rpeText=="?")
+    private val explicitWithoutRpe:Boolean get()=rpeText.isBlank() && !repsFromPrescription &&
+        (raw.contains('x') || raw.contains('×')) && repsText.isNotBlank() && weightText.isNotBlank()
+    val isStrict:Boolean get()=actual!=null && annotation.isBlank() && rpeSides==null && (rpe!=null || rpeText=="?" || explicitWithoutRpe)
+    val isEditableStrict:Boolean get()=editableActual!=null && annotation.isBlank() && rpeSides==null && (rpe!=null || rpeText=="?" || explicitWithoutRpe)
     fun display():String {
         if(completionMarker && !hasKnownValues) return "✓"
         if(durationLoad) return weightText.ifBlank { "?" }+" kg"+(if(rpeText.isNotBlank()) " @ "+rpeText else "")
@@ -61,10 +63,15 @@ object ImportMeasurements {
     private val repToken="(?:[0-9]+(?:,5){2}|$n(?:\\s*[-–/]\\s*$n|\\([.,]5\\)|[~?])?|\\?)"
     private val weightToken="(?:[-+]?(?:[0-9]+[.,](?![0-9])|$n)\\?*|\\?)"
     private val rpeToken="(?:$n(?:\\s*[-–/]\\s*$n)?\\?*|\\?)"
-    private val explicit=Regex("^($repToken)?\\s*[x×]\\s*($weightToken)\\s*@\\s*($rpeToken)$")
+    private val explicit=Regex("^($repToken)?\\s*[x×]\\s*($weightToken)(?:\\s*@\\s*($rpeToken))?$")
     private val short=Regex("^($repToken)\\s*@\\s*($rpeToken)$")
     private val individual=Regex("^($weightToken)?\\s*@\\s*($rpeToken)$")
-    private val token=Regex("(?:(?:$repToken\\s*)?[x×]\\s*$weightToken\\s*@\\s*$rpeToken|$repToken\\s*@\\s*$rpeToken|@\\s*$rpeToken|\\?)(?=\\s|$|\\()")
+    private val token=Regex("(?:(?:$repToken\\s*)?[x×]\\s*$weightToken(?:\\s*@\\s*$rpeToken)?|$repToken\\s*@\\s*$rpeToken|@\\s*$rpeToken|\\?)(?=\\s|$|\\()")
+    private val bareRpe=Regex("^$n$")
+    private val bareRpeToken=Regex("$n(?=\\s|$|\\()")
+    /** Strict literal score only, never a range, question, formula or exponent. */
+    fun rpeScalar(raw:String):BigDecimal?=raw.takeIf { bareRpe.matches(it) }?.let(PlanParser::decimal)
+        ?.takeIf { it in BigDecimal.ZERO..BigDecimal.TEN }
     private val annotation=Regex("\\s*\\([^()]*\\)")
     private val unknownToken=Regex("\\S+")
     private val repeatedHalf=Regex("^([0-9]+),5,5$")
@@ -113,7 +120,8 @@ object ImportMeasurements {
         if(!meaningful(t)) return null
         if(CompletionMarkers.isMarker(t)) return measured(t,"",t,"")
         CompletionMarkers.compact(t)?.let { fields->return measured(t,fields.first,fields.second,fields.third) }
-        explicit.matchEntire(t)?.let { m->return measured(raw.trim(),m.groupValues[1],m.groupValues[2],m.groupValues[3]) }
+        explicit.matchEntire(t)?.takeIf { it.groupValues[1].isNotBlank() || it.groupValues[3].isNotBlank() }
+            ?.let { m->return measured(raw.trim(),m.groupValues[1],m.groupValues[2],m.groupValues[3]) }
         individual.matchEntire(t)?.let { m->
             return measured(raw.trim(),prescribed?.toString().orEmpty(),m.groupValues[1],m.groupValues[2],inferred=prescribed!=null)
         }
@@ -123,15 +131,15 @@ object ImportMeasurements {
     private data class Part(val raw:String,val body:String,val note:String="")
     /** Explicit empty slots keep positions; unknown slots reset shared load.
      * Each delimited segment may itself contain a whitespace-separated sequence. */
-    private fun tokens(input:String):List<Part>? {
+    private fun tokens(input:String,scalarRpe:Boolean=false):List<Part>? {
         if(input.contains(';') || input.contains('\n')) return input.split(';','\n').flatMap { raw->
             val t=raw.trim()
             if(t.isBlank()) listOf(Part("",""))
-            else whitespaceTokens(t) ?: listOf(Part(t,t))
+            else whitespaceTokens(t,scalarRpe) ?: listOf(Part(t,t))
         }
-        return whitespaceTokens(input)
+        return whitespaceTokens(input,scalarRpe)
     }
-    private fun whitespaceTokens(input:String):List<Part>? {
+    private fun whitespaceTokens(input:String,scalarRpe:Boolean=false):List<Part>? {
         val out=mutableListOf<Part>()
         var i=0
         while(i<input.length) {
@@ -140,7 +148,7 @@ object ImportMeasurements {
             val start=i
             val marker=CompletionMarkers.token.matchAt(input,i)
             if(marker!=null) { out.add(Part(marker.value,marker.value));i=marker.range.last+1;continue }
-            val m=token.matchAt(input,i)
+            val m=token.matchAt(input,i) ?: if(scalarRpe) bareRpeToken.matchAt(input,i) else null
             if(m==null) {
                 val u=unknownToken.matchAt(input,i) ?: return null
                 if('@' !in u.value) return null
@@ -184,10 +192,16 @@ object ImportMeasurements {
     }
     /** Result in a free Wdh/RPE cell alongside an immutable scalar coach load.
      * Each short reps@RPE token uses that load, never the preceding slot's deviation. */
-    fun fixedWeightResults(raw:String,weight:String,count:Int,allowShort:Boolean):List<ImportedMeasurement?>? {
+    fun fixedWeightResults(raw:String,weight:String,count:Int,allowShort:Boolean,
+                           prescribedReps:Int?=null,literalScalar:Boolean=false):List<ImportedMeasurement?>? {
         if(raw.isBlank() || PlanParser.decimal(weight)==null) return null
-        val parts=tokens(raw.trim()) ?: return null
+        val scalarAllowed=!allowShort && prescribedReps!=null
+        val parts=tokens(raw.trim(),scalarAllowed) ?: return null
         if(parts.size !in 1..count) return null
+        // A single numeric RPE may be a coach target. Only a verified literal
+        // text score in an individual slot or a full positional series qualifies.
+        val bare=parts.any { rpeScalar(it.body)!=null }
+        if(bare && (!scalarAllowed || (count==1 && !literalScalar) || (count>1 && parts.size!=count))) return null
         val out=parts.map { p->
             val e=explicit.matchEntire(p.body)
             val s=short.matchEntire(p.body)
@@ -196,6 +210,7 @@ object ImportMeasurements {
                 CompletionMarkers.isMarker(p.body) -> measured(p.raw,"",p.body,"")
                 e!=null && e.groupValues[1].isNotBlank() -> measured(p.raw,e.groupValues[1],e.groupValues[2],e.groupValues[3],note=p.note)
                 allowShort && s!=null -> measured(p.raw,s.groupValues[1],weight,s.groupValues[2],note=p.note)
+                scalarAllowed && rpeScalar(p.body)!=null -> measured(p.raw,prescribedReps.toString(),weight,p.body,note=p.note,inferred=true)
                 else -> return null
             }
         }
@@ -217,7 +232,7 @@ object ImportMeasurements {
                 CompletionMarkers.isMarker(p.body) -> { context="";measured(p.raw,"",p.body,"") }
                 CompletionMarkers.isGap(p.body) -> { context="";null }
                 CompletionMarkers.compact(p.body)!=null -> { context="";val (r,k,rpe)=requireNotNull(CompletionMarkers.compact(p.body));measured(p.raw,r,k,rpe,note=p.note) }
-                e!=null && scalar==null -> {
+                e!=null && scalar==null && (e.groupValues[1].isNotBlank() || e.groupValues[3].isNotBlank()) -> {
                     context=e.groupValues[2].takeIf { performedWeight(it)!=null }.orEmpty()
                     measured(p.raw,e.groupValues[1],e.groupValues[2],e.groupValues[3],note=p.note)
                 }

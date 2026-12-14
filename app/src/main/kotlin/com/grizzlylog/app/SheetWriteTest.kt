@@ -98,7 +98,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
         if(cached!=null) {
             val rows=MutableList(cached.rows.size) { mutableListOf<String>() }
             val hiddenRows=mutableSetOf<Int>();val hiddenCols=mutableSetOf<Int>()
-            val dates=mutableSetOf<Pair<Int,Int>>();val nonDates=mutableSetOf<Pair<Int,Int>>()
+            val dates=mutableSetOf<Pair<Int,Int>>();val nonDates=mutableSetOf<Pair<Int,Int>>();val literalRpe=mutableSetOf<Pair<Int,Int>>()
             for(b in blocks) {
                 val w=b.window
                 for(r in w.firstRow until w.lastRow) {
@@ -109,6 +109,8 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
                         if(b.hidden("columnMetadata",c)) hiddenCols.add(c)
                         val cell=b.cell(r,c)
                         row[c]=cell.optString("formattedValue")
+                        val literal=cell.optJSONObject("userEnteredValue")?.optString("stringValue","").orEmpty()
+                        if(literal==row[c] && ImportMeasurements.rpeScalar(literal)!=null) literalRpe.add(r to c)
                         if(date(cell)) {
                             dates.add(r to c)
                             if(confirmed(cell)) nonDates.add(r to c)
@@ -116,7 +118,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
                     }
                 }
             }
-            val mismatch=WriteGuard.mismatchReason(cached,Grid(rows,hiddenRows,hiddenCols,regions,dates,nonDates),windows)
+            val mismatch=WriteGuard.mismatchReason(cached,Grid(rows,hiddenRows,hiddenCols,regions,dates,nonDates,literalRpe),windows)
             if(mismatch!=null) return rejected("guard_"+mismatch)
         }
         return targets.map { t->
@@ -216,7 +218,8 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
                     AthleteField.VARIABLE_REPS -> 1
                     AthleteField.SET_RPE -> 4
                     AthleteField.NOTES -> return n.column==plan.week.startColumn+5
-                    else -> return false
+                    AthleteField.SESSION_RPE -> return SessionRpeWrite.destination(plan,cached.grid)==n &&
+                        SessionRpeWrite.score(t.after)?.let { SessionRpeWrite.format(n.before,it)==t.after }==true
                 }
                 return n.column==plan.week.startColumn+offset && n.merge==null &&
                     plan.exercises.any { e->

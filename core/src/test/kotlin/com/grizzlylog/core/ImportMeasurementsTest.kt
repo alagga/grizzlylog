@@ -125,4 +125,19 @@ class ImportMeasurementsTest {
         assertNull(ImportMeasurements.individual("140,5,5@8",5)?.actual)
         assertNull(ImportMeasurements.grouped("13,5 11,5 11","8-12",3))
     }
+
+    @Test fun omittedRpeIsExplicitMeasurementNotScalarCoachLoad() {
+        val a=Actual(20,java.math.BigDecimal("8"),null)
+        assertEquals(a,ImportMeasurements.individual("20x8",20)?.editableActual)
+        assertEquals(a,ImportMeasurements.individual("20x8@?",20)?.editableActual)
+        assertEquals(a,ImportMeasurements.grouped("20x8; 20x8","20",2)?.first()?.editableActual)
+        assertEquals(listOf(a,a),ImportMeasurements.grouped("20x8 20x8","20",2)?.map { it?.editableActual })
+        assertEquals(a,ImportMeasurements.fixedWeightResults("20x8","8",1,false,20,true)?.single()?.editableActual)
+        assertNull(ImportMeasurements.grouped("8","20",2))
+        assertNull(ImportMeasurements.fixedWeightResults("8","50",1,false,20,false))
+        assertNull(ImportMeasurements.fixedWeightResults("8","50",2,false,20,true))
+        val r=ImportMeasurements.fixedWeightResults("8 –","50",2,false,20,false)!!
+        assertEquals(Actual(20,java.math.BigDecimal("50"),java.math.BigDecimal("8")),r.first()?.editableActual)
+        assertNull(r.last())
+    }
 }

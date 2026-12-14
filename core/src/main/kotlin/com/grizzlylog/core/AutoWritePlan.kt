@@ -1,5 +1,7 @@
 package com.grizzlylog.core
 
+import java.math.BigDecimal
+
 data class SyncCell(val cell:NoteCell,val after:String,val field:AthleteField)
 data class SyncPlan(val cells:List<SyncCell>,val conflicts:Int=0,val reasons:Map<String,Int> = emptyMap()) {
     val changes get()=cells.filter { it.cell.before!=it.after }
@@ -11,7 +13,7 @@ object AutoWritePlan {
     private fun canonical(a:Actual)=EntryCodec.encode(a,Prescription(null,null,null),Layout.GROUPED)
     private fun same(a:Actual?,b:Actual?)=a!=null && b!=null && canonical(a)==canonical(b)
     fun build(plan:PlannedDay,grid:Grid,actuals:Map<String,Actual>,checks:Set<String>,reopened:Set<String>,
-              notes:Map<String,Pair<String,NoteBaseline>>,owned:Map<Pair<Int,Int>,String>):SyncPlan {
+              notes:Map<String,Pair<String,NoteBaseline>>,owned:Map<Pair<Int,Int>,String>,sessionRpe:BigDecimal?=null):SyncPlan {
         if(plan.week.legacy || plan.week.publication!=Publication.AVAILABLE) return SyncPlan(emptyList())
         val cells=mutableListOf<SyncCell>()
         val reasons=linkedMapOf<String,Int>()
@@ -34,10 +36,18 @@ object AutoWritePlan {
             cells.add(SyncCell(NoteCell(r,col,before),value,field))
         }
         fun alternative(a:Actual,s:PlanSet):String {
-            val full=canonical(a)
-            return if(s.resultOffset==1 && PlanParser.decimal(s.coachWeight)?.compareTo(a.kg)==0)
-                a.repsText+"@"+full.substringAfterLast('@') else full
+            val full=EntryCodec.encodeSheet(a,Prescription(null,null,null),Layout.GROUPED)
+            val sameWeight=PlanParser.decimal(s.coachWeight)?.compareTo(a.kg)==0
+            val sameReps=s.target.reps==a.reps && !a.half && !a.rough
+            val score=a.rpe?.stripTrailingZeros()?.toPlainString()?.replace('.',',')
+            return when {
+                s.resultOffset==4 && sameWeight && sameReps && score!=null && s.kg.isBlank() -> score
+                s.resultOffset==1 && sameWeight && score!=null -> a.repsText+"@"+score
+                else -> full
+            }
         }
+        fun alternateRead(value:String,s:PlanSet,count:Int)=ImportMeasurements.fixedWeightResults(value,s.coachWeight,count,s.resultOffset==1,
+            prescribedReps=s.target.reps,literalScalar=s.kg.isBlank())
         for(e in plan.exercises) {
             val keys=if(e.warmup) listOf(WorkoutChecklist.key(e)) else e.sets.map { WorkoutChecklist.key(e,it) }
             if(keys.none { it !in reopened && (it in actuals || it in checks) }) continue
@@ -55,8 +65,8 @@ object AutoWritePlan {
                     if(a!=null) {
                         if(same(s.actual,a)) continue
                         if(s.resultOffset==0) { conflict("prescription");continue }
-                        val value=if(s.resultOffset==2) EntryCodec.encode(a,s.target,if(s.ambiguousReps) Layout.GROUPED else Layout.INDIVIDUAL) else alternative(a,s)
-                        val decoded=if(s.resultOffset==2) ImportMeasurements.individual(value,s.target.reps) else ImportMeasurements.fixedWeightResults(value,s.coachWeight,1,s.resultOffset==1)?.singleOrNull()
+                        val value=if(s.resultOffset==2) EntryCodec.encodeSheet(a,s.target,if(s.ambiguousReps) Layout.GROUPED else Layout.INDIVIDUAL) else alternative(a,s)
+                        val decoded=if(s.resultOffset==2) ImportMeasurements.individual(value,s.target.reps) else alternateRead(value,s,1)?.singleOrNull()
                         if(!same(decoded?.editableActual,a)) { conflict("roundtrip");continue }
                         add(s.row,value,offset=s.resultOffset)
                     } else if(k in checks && s.measurement?.completionMarker!=true) add(s.row,CompletionMarkers.CHECK,offset=s.resultOffset)
@@ -67,7 +77,7 @@ object AutoWritePlan {
                 val offset=e.sets.map { it.resultOffset }.distinct().singleOrNull() ?: 0
                 val slots=e.sets.map { s->
                     val k=WorkoutChecklist.key(e,s)
-                    actuals[k]?.let { if(offset==2) canonical(it) else alternative(it,s) } ?: CompletionMarkers.CHECK.takeIf { k in checks }
+                    actuals[k]?.let { if(offset==2) EntryCodec.encodeSheet(it,Prescription(null,null,null),Layout.GROUPED) else alternative(it,s) } ?: CompletionMarkers.CHECK.takeIf { k in checks }
                 }
                 if(slots.all { it==null }) continue
                 val already=e.sets.indices.all { i->
@@ -80,15 +90,31 @@ object AutoWritePlan {
                 // Do not remove any measured/marked remote slot, even in a previously owned cell.
                 if(e.sets.withIndex().any { (i,s)->slots[i]==null && s.measurement!=null }) { conflict("remote_slot");continue }
                 val allNumeric=slots.all { it!=null && it!=CompletionMarkers.CHECK }
-                val value=if(allNumeric && offset==2) EntryCodec.encodeGroup(keys.map { actuals.getValue(it) },Prescription(null,null,null))
+                val value=if(allNumeric && offset==2) EntryCodec.encodeSheetGroup(keys.map { actuals.getValue(it) },Prescription(null,null,null))
                     else CompletionMarkers.encodeGroup(slots)
                 val decoded=if(offset==2) ImportMeasurements.grouped(value,e.sets.first().reps,e.count)
-                    else ImportMeasurements.fixedWeightResults(value,e.sets.first().coachWeight,e.count,offset==1)
+                    else alternateRead(value,e.sets.first(),e.count)
                 if(decoded==null || decoded.size!=e.count || decoded.indices.any { i->
                     val a=actuals[keys[i]];val m=decoded[i]
                     if(a!=null) !same(m?.editableActual,a) else if(keys[i] in checks) m?.completionMarker!=true else m!=null
                 }) { conflict("roundtrip");continue }
                 add(e.row,value,offset=offset)
+            }
+        }
+        // A finished session's score has its own exact header-cell role.
+        // Never create a header or overwrite an external nonempty score.
+        if(sessionRpe!=null) {
+            val target=SessionRpeWrite.destination(plan,grid)
+            val value=target?.let { SessionRpeWrite.format(it.before,sessionRpe) }
+            if(target==null || value==null) conflict("session_rpe_destination")
+            else {
+                val pos=target.row to target.column
+                val old=SessionRpeWrite.score(target.before)
+                if(old?.compareTo(sessionRpe)!=0) {
+                    if((old!=null && owned[pos]!=target.before) || (pos in owned && owned[pos]!=target.before))
+                        conflict("session_rpe_conflict")
+                    else cells.add(SyncCell(target,value,AthleteField.SESSION_RPE))
+                }
             }
         }
         for((key,n) in notes) {
@@ -113,5 +139,30 @@ object AutoWritePlan {
         }
         if(cells.map { it.cell.row to it.cell.column }.distinct().size!=cells.size) return SyncPlan(emptyList(),conflicts+1,reasons+("duplicate_destination" to 1))
         return SyncPlan(cells,conflicts,reasons)
+    }
+}
+
+/** Narrow, same-cell Session RPE header contract. Coordinates alone are not authorization. */
+object SessionRpeWrite {
+    private val label=Regex("^Session\\s+RPE\\s*(?::\\s*([0-9]+(?:[.,][0-9]+)?)?\\s*)?$",RegexOption.IGNORE_CASE)
+    fun score(text:String):BigDecimal?=label.matchEntire(text.trim())?.groupValues?.get(1)?.let(ImportMeasurements::rpeScalar)
+    fun format(before:String,score:BigDecimal):String? {
+        if(label.matchEntire(before.trim())==null || score !in BigDecimal.ZERO..BigDecimal.TEN) return null
+        return before.substringBefore(':').trim()+": "+score.stripTrailingZeros().toPlainString().replace('.',',')
+    }
+    fun destination(plan:PlannedDay,grid:Grid):NoteCell? {
+        if(plan.week.legacy || plan.week.publication!=Publication.AVAILABLE) return null
+        val r=plan.day.headerRow
+        if(r!=plan.week.headerRow || r !in grid.rows.indices || r in grid.hiddenRows) return null
+        val candidates=(plan.week.startColumn until plan.week.startColumn+6).filter { col->
+            grid.cell(r,col).startsWith("Session RPE",ignoreCase=true)
+        }
+        val c=candidates.singleOrNull()?.takeIf { it==plan.week.sessionRpeLabelColumn && it in 0 until grid.width } ?: return null
+        val pos=r to c
+        if(c in grid.hiddenColumns || pos in grid.dateCells || grid.merges.any { it.contains(r,c) }) return null
+        val before=grid.rows[r].getOrNull(c).orEmpty()
+        val match=label.matchEntire(before.trim()) ?: return null
+        if(match.groupValues[1].isNotEmpty() && score(before)==null) return null
+        return NoteCell(r,c,before)
     }
 }

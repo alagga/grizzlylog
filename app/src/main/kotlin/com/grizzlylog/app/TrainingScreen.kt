@@ -89,7 +89,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     val initial=local?.actual ?: s.actual
     val suggested=plan.suggestedWeight(e,s)
     val sourceMarker=s.measurement?.takeIf { it.completionMarker }
-    val initialReps=if(sourceMarker!=null && local==null) decimalText(sourceMarker.reps) else initial?.repsText ?: s.target.reps?.toString().orEmpty()
+    val initialReps=if(sourceMarker!=null && local==null) decimalText(sourceMarker.reps).ifBlank { s.target.reps?.toString().orEmpty() } else initial?.repsText ?: s.target.reps?.toString().orEmpty()
     val shared=WorkoutChecklist.suggestedSharedWeight(e,s)
     val bodyweight=ExerciseNames.bodyweightExercise(e.name)
     val weightText=if(sourceMarker!=null && local==null) decimalText(sourceMarker.kg) else decimalText(initial?.kg ?: s.target.kg ?: suggested).ifBlank { shared.orEmpty() }
@@ -169,7 +169,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
         val editable=!saving && !checked
         val emptyChecked=checked && initial==null && sourceMarker==null && session.checked(k)
         NumericCell(if(emptyChecked) "" else kg,{kg=it},"kg",s.targetKg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),compact,bodyweight=bodyweight)
-        PickerCell(if(emptyChecked) "" else reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(reps),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact,repGestures=true)
+        PickerCell(reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(reps),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact,repGestures=true)
         PickerCell(if(emptyChecked) "" else rpe,{rpe=it},"RPE",s.rpe,TrainingInputs.rpeChoices,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact)
         FilledIconButton(onClick={
             if(checked) {

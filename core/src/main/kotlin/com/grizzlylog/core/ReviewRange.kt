@@ -62,7 +62,8 @@ object ReviewRange {
             val pos=r to c
             if(pos!=target && (raw(old,r,c)!=raw(fresh,r,c) ||
                 (pos in old.dateCells)!=(pos in fresh.dateCells) ||
-                (pos in old.confirmedNonDateCells)!=(pos in fresh.confirmedNonDateCells))) return null
+                (pos in old.confirmedNonDateCells)!=(pos in fresh.confirmedNonDateCells) ||
+                (pos in old.literalRpeTextCells)!=(pos in fresh.literalRpeTextCells))) return null
         }
         val updated=old.rows.toMutableList()
         val line=updated[row].toMutableList()
@@ -72,7 +73,8 @@ object ReviewRange {
         fun replaceFlag(oldFlags:Set<Pair<Int,Int>>,newFlags:Set<Pair<Int,Int>>)=
             if(target in newFlags) oldFlags+target else oldFlags-target
         return old.copy(rows=updated,dateCells=replaceFlag(old.dateCells,fresh.dateCells),
-            confirmedNonDateCells=replaceFlag(old.confirmedNonDateCells,fresh.confirmedNonDateCells))
+            confirmedNonDateCells=replaceFlag(old.confirmedNonDateCells,fresh.confirmedNonDateCells),
+            literalRpeTextCells=replaceFlag(old.literalRpeTextCells,fresh.literalRpeTextCells))
     }
 
     /** Do not label a hidden, removed, shifted or still ambiguous observation "fixed".

@@ -23,15 +23,15 @@ object SheetWritePreview {
                 val marker=k in checked && a==null
                 if((a==null && !marker) || s.resultOffset!=2 || s.completed || s.rawActual.isNotBlank() || !empty(s.row)) return@mapNotNull null
                 ActualWriteCandidate(plan.fingerprint,plan.day.headerRow,plan.week.startColumn,e.row,s.row,c,e.name,listOf(s.index),
-                    if(marker) CompletionMarkers.CHECK else EntryCodec.encode(requireNotNull(a),s.target,if(s.ambiguousReps) Layout.GROUPED else Layout.INDIVIDUAL))
+                    if(marker) CompletionMarkers.CHECK else EntryCodec.encodeSheet(requireNotNull(a),s.target,if(s.ambiguousReps) Layout.GROUPED else Layout.INDIVIDUAL))
             } else {
                 val values=e.sets.map { local[WorkoutChecklist.key(e,it)] }
                 val markers=e.sets.map { WorkoutChecklist.key(e,it) in checked && local[WorkoutChecklist.key(e,it)]==null }
-                val slots=values.mapIndexed { i,a->if(markers[i]) CompletionMarkers.CHECK else a?.let { EntryCodec.encode(it,Prescription(null,null,null),Layout.GROUPED) } }
+                val slots=values.mapIndexed { i,a->if(markers[i]) CompletionMarkers.CHECK else a?.let { EntryCodec.encodeSheet(it,Prescription(null,null,null),Layout.GROUPED) } }
                 // Do not fill a partially completed grouped cell: empty-only sync cannot safely append later.
                 if(!empty(e.row) || slots.any { it==null } || e.sets.any { it.completed || it.rawActual.isNotBlank() } || e.sets.withIndex().any { (i,s)->!markers[i] && (s.durationSeconds!=null || (s.ambiguousReps && !PlanParser.isRange(s.reps))) }) emptyList()
                 else listOf(ActualWriteCandidate(plan.fingerprint,plan.day.headerRow,plan.week.startColumn,e.row,e.row,c,e.name,e.sets.map { it.index },
-                    if(markers.any { it }) CompletionMarkers.encodeGroup(slots) else EntryCodec.encodeGroup(values.filterNotNull(),Prescription(null,null,null))))
+                    if(markers.any { it }) CompletionMarkers.encodeGroup(slots) else EntryCodec.encodeSheetGroup(values.filterNotNull(),Prescription(null,null,null))))
             }
         }.groupBy { it.row to it.column }.values.filter { it.size==1 }.map { it.single() }
     }

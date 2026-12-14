@@ -51,7 +51,7 @@ class ProjectionCodecTest {
             linkedSetOf(1 to 1,0 to 1),links.entries.reversed().associate { it.toPair() },names.entries.reversed().associate { it.toPair() }))
         for(changed in listOf(key(grid.copy(rows=listOf(listOf("A","3"),listOf("B","8")))),
             key(grid.copy(hiddenRows=emptySet())),key(grid.copy(hiddenColumns=emptySet())),key(grid.copy(merges=emptyList())),
-            key(grid.copy(dateCells=emptySet())),key(grid.copy(confirmedNonDateCells=emptySet())),key(r=emptySet()),key(l=emptyMap()),
+            key(grid.copy(dateCells=emptySet())),key(grid.copy(confirmedNonDateCells=emptySet())),key(grid.copy(literalRpeTextCells=setOf(0 to 1))),key(r=emptySet()),key(l=emptyMap()),
             key(n=emptyMap()),key(sheet="other"),key(tab=2),key(title="Block 2"))) assertNotEquals(original,changed)
     }
 }

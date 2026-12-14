@@ -41,6 +41,7 @@ class WriteGuardTest {
         assertFalse(WriteGuard.matches(g,g.copy(hiddenRows=setOf(4)),w))
         assertFalse(WriteGuard.matches(g,g.copy(hiddenColumns=setOf(5)),w))
         assertFalse(WriteGuard.matches(g,g.copy(dateCells=setOf(4 to 4)),w))
+        assertFalse(WriteGuard.matches(g,g.copy(literalRpeTextCells=setOf(4 to 4)),w))
         assertFalse(WriteGuard.matches(g,g.copy(merges=g.merges+MergeRegion(3,5,5,6)),w))
     }
     @Test fun batchedReadbackIncludesOnlyDestinationRows() {

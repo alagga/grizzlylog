@@ -657,7 +657,7 @@
     <string name="help_train_reps_title">Repetition selection</string>
     <string name="help_train_reps_body">Tap a number, or swipe the selected value right for ~ (imperfect) or left for ,5 (half). You can also tap the modifiers. Only one modifier is possible. Select it again to remove it. For older combined values, select one modifier or the whole number before confirming again. Not entered clears the field.</string>
     <string name="help_train_record_title">Confirm a set</string>
-    <string name="help_train_record_body">Tap the check to save or reopen a set. A check without measurements records completion only. Finish with Session RPE. Completed days show the saved score.</string>
+    <string name="help_train_record_body">Tap the check to save or reopen a set. A check without measurements records completion only; prescribed repetitions stay visible. Finish with Session RPE. Completed days show the saved score.</string>
     <string name="help_train_history_title">History and notes</string>
     <string name="help_train_history_body">The previous week shows the same exercise on the same day. Open further history when needed. Exercise notes are editable locally.</string>
     <string name="help_train_video_title">Videos and set options</string>
@@ -665,7 +665,7 @@
     <string name="help_train_timer_title">Timer and finish</string>
     <string name="help_train_timer_body">After consent, the rest timer starts when a set is confirmed. Swipe it away or disable it in Settings. Pause or stop the workout timer; saved sets remain. Finish with Session RPE.</string>
     <string name="help_train_sync_title">Synchronization and safety</string>
-    <string name="help_train_sync_body">Confirmed sets and notes sync with the active plan when enabled. Coach targets are never overwritten. Offline or conflicting entries stay local. Tap the warning icon or Sync now; check Sheets and refresh before retrying. Feedback and Session RPE stay local.</string>
+    <string name="help_train_sync_body">Confirmed sets, notes and the Session RPE on workout completion sync when enabled. Coach targets are never overwritten. Offline or conflicting entries stay local. Tap the warning icon or Sync now; check Sheets and refresh before retrying. Feedback stays local.</string>
     <string name="help_feedback_edit_title">Edit feedback</string>
     <string name="help_feedback_edit_body">Open a workout for messages and outstanding required feedback. Add feedback or select No feedback. Video requirements remain separate. Camera: select/replace video. Pencil: edit the message, not set values.</string>
     <string name="help_feedback_send_title">Share with your coach</string>

@@ -48,6 +48,13 @@ object EntryCodec {
         val prefix = if (layout == Layout.GROUPED || actual.reps != target.reps || actual.half || actual.rough) "${actual.repsText}x" else ""
         return prefix + actual.kg.de() + "@" + (actual.rpe?.de() ?: "?")
     }
+    /** Sheet-only notation: no RPE is not a question mark or zero.
+     * Always retain explicit reps and load when no @RPE disambiguates a result.
+     * Keep the internal codec unchanged for old local backups and receipts. */
+    fun encodeSheet(actual:Actual,target:Prescription,layout:Layout):String =
+        if(actual.rpe==null) actual.repsText+"x"+actual.kg.de() else encode(actual,target,layout)
+    fun encodeSheetGroup(actuals:List<Actual>,target:Prescription):String =
+        actuals.joinToString(" ") { encodeSheet(it,target,Layout.GROUPED) }
     fun encodeGroup(actuals: List<Actual>, target: Prescription): String =
         actuals.joinToString("; ") { encode(it, target, Layout.GROUPED) }
     fun decodeGroup(raw: String): List<Actual>? {
