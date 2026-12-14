@@ -67,7 +67,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     // and feedback changes must not restart the debounce or trigger a write scan.
     val writeIntent by lazy(LazyThreadSafetyMode.PUBLICATION) {
         listOf(context,fingerprint,sheetScope,sets.mapValues { (_,v)->listOf(v.name,v.number,v.total,v.actual) },
-            checkedItems,reopenedKeys,personalNotes.mapValues { (_,v)->v.text to v.writeBaseline })
+            checkedItems,reopenedKeys,personalNotes.mapValues { (_,v)->v.text to v.writeBaseline },rpe.takeIf { finished })
     }
     fun saveNote(key:String,note:PersonalNote):LocalSession {
         val prior=personalNotes[key]

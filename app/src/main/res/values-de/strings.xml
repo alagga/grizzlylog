@@ -657,7 +657,7 @@
     <string name="help_train_reps_title">Wiederholungen auswählen</string>
     <string name="help_train_reps_body">Zahl antippen oder beim ausgewählten Wert nach rechts für ~ (unsauber) bzw. nach links für ,5 (halb) wischen. Die Zusätze sind auch antippbar. Nur einer der beiden Zusätze ist möglich. Erneut wählen entfernt ihn. Bei älteren kombinierten Werten vor erneutem Abhaken einen Zusatz oder die ganze Zahl wählen. Keine Angabe leert das Feld.</string>
     <string name="help_train_record_title">Sätze bestätigen</string>
-    <string name="help_train_record_body">Haken zum Speichern oder Wiederöffnen antippen. Ein Haken ohne Messwerte erfasst nur den Abschluss. Beende das Training mit Session RPE. Abgeschlossene Tage zeigen den gespeicherten Wert.</string>
+    <string name="help_train_record_body">Haken zum Speichern oder Wiederöffnen antippen. Ein Haken ohne Messwerte erfasst nur den Abschluss; die vorgegebenen Wiederholungen bleiben sichtbar. Beende das Training mit Session RPE. Abgeschlossene Tage zeigen den gespeicherten Wert.</string>
     <string name="help_train_history_title">Verlauf und Notizen</string>
     <string name="help_train_history_body">Die Vorwoche zeigt dieselbe Übung am selben Trainingstag. Bei Bedarf den weiteren Verlauf öffnen. Übungsnotizen kannst du lokal bearbeiten.</string>
     <string name="help_train_video_title">Videos und Satzoptionen</string>
@@ -665,7 +665,7 @@
     <string name="help_train_timer_title">Timer und Abschluss</string>
     <string name="help_train_timer_body">Nach Zustimmung startet der Pausentimer beim Bestätigen eines Satzes. Wegwischen oder in den Einstellungen ausschalten. Trainingszeit pausieren oder stoppen; gespeicherte Sätze bleiben. Beende mit Session RPE.</string>
     <string name="help_train_sync_title">Synchronisierung und Sicherheit</string>
-    <string name="help_train_sync_body">Bestätigte Sätze und Notizen synchronisieren bei aktivem Sync mit dem aktuellen Plan. Coach-Vorgaben werden nie überschrieben. Offline oder bei Konflikten bleiben Einträge lokal. Warnsymbol oder Jetzt synchronisieren nutzen; vor erneutem Versuch Sheets prüfen und aktualisieren. Feedback und Session RPE bleiben lokal.</string>
+    <string name="help_train_sync_body">Bestätigte Sätze, Notizen und die Session RPE beim Trainingsabschluss synchronisieren bei aktivem Sync. Coach-Vorgaben werden nie überschrieben. Offline oder bei Konflikten bleiben Einträge lokal. Warnsymbol oder Jetzt synchronisieren nutzen; vor erneutem Versuch Sheets prüfen und aktualisieren. Feedback bleibt lokal.</string>
     <string name="help_feedback_edit_title">Feedback bearbeiten</string>
     <string name="help_feedback_edit_body">Trainingstag für Nachrichten und offene Pflichtpunkte öffnen. Feedback ergänzen oder Kein Feedback wählen. Videoanforderungen bleiben separat. Kamera: Video auswählen/ersetzen. Stift: Nachricht bearbeiten, nicht Satzwerte.</string>
     <string name="help_feedback_send_title">Mit dem Coach teilen</string>

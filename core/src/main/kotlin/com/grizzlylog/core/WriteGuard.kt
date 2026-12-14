@@ -43,6 +43,7 @@ object WriteGuard {
                     val p=r to c
                     if((c in cached.hiddenColumns)!=(c in fresh.hiddenColumns)) return "column_visibility"
                     if(raw(cached,r,c)!=raw(fresh,r,c)) return "value_changed"
+                    if((p in cached.literalRpeTextCells)!=(p in fresh.literalRpeTextCells)) return "literal_type_changed"
                     if((p in cached.dateCells)!=(p in fresh.dateCells) ||
                         (p in cached.confirmedNonDateCells)!=(p in fresh.confirmedNonDateCells)) return "date_changed"
                 }

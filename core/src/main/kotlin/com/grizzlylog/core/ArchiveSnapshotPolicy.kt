@@ -20,6 +20,7 @@ object ArchiveSnapshotPolicy {
         var changed=false
         val dates=exported.dateCells.toMutableSet()
         val nonDates=exported.confirmedNonDateCells.toMutableSet()
+        val literal=exported.literalRpeTextCells.toMutableSet()
         val merged=List(rows) { r->
             List(maxOf(previous.rows.getOrNull(r)?.size ?: 0,exported.rows.getOrNull(r)?.size ?: 0)) { c->
                 val pos=r to c
@@ -29,6 +30,7 @@ object ArchiveSnapshotPolicy {
                 if(same) {
                     if(pos in previous.dateCells) dates.add(pos)
                     if(pos in previous.confirmedNonDateCells) nonDates.add(pos)
+                    if(pos in previous.literalRpeTextCells) literal.add(pos)
                     old
                 } else { changed=true;fresh }
             }.dropLastWhile { it.isEmpty() }
@@ -36,7 +38,7 @@ object ArchiveSnapshotPolicy {
         // Keep the entire previously reviewed snapshot for equivalent values:
         // visibility, formatting flags, merged ranges and identity are not
         // reinterpreted from Excel in this case.
-        return if(!changed) previous else exported.copy(rows=merged,dateCells=dates,confirmedNonDateCells=nonDates)
+        return if(!changed) previous else exported.copy(rows=merged,dateCells=dates,confirmedNonDateCells=nonDates,literalRpeTextCells=literal)
     }
     fun edit(grid:Grid,row:Int,col:Int,before:String,value:String):Grid {
         require(row in grid.rows.indices && col in 0 until 1000 && grid.cell(row,col)==before.trim())
@@ -46,6 +48,6 @@ object ArchiveSnapshotPolicy {
         val old=rows[row]
         rows[row]=List(maxOf(old.size,col+1)) { c->if(c==col) value.trim() else old.getOrNull(c).orEmpty() }.dropLastWhile { it.isEmpty() }
         val pos=row to col
-        return grid.copy(rows=rows,dateCells=grid.dateCells-pos,confirmedNonDateCells=grid.confirmedNonDateCells-pos)
+        return grid.copy(rows=rows,dateCells=grid.dateCells-pos,confirmedNonDateCells=grid.confirmedNonDateCells-pos,literalRpeTextCells=grid.literalRpeTextCells-pos)
     }
 }

@@ -120,10 +120,11 @@ class SheetsReader(private val token: String,private val timing:(String,Int)->Un
             check(reviewWindows.sumOf { (it.lastRow-it.firstRow).toLong()*(it.lastColumn-it.firstColumn) }<=GridReadWindow.MAX_CELLS)
             reviewWindows
         }
-        val fields="sheets(properties(sheetId),data(startRow,startColumn,rowData(values(formattedValue,effectiveValue(numberValue,stringValue),hyperlink,textFormatRuns(format(link)),effectiveFormat(numberFormat(type),textFormat(foregroundColor,foregroundColorStyle,link)),userEnteredFormat(textFormat(foregroundColor,foregroundColorStyle,link)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
+        val fields="sheets(properties(sheetId),data(startRow,startColumn,rowData(values(formattedValue,userEnteredValue(stringValue),effectiveValue(numberValue,stringValue),hyperlink,textFormatRuns(format(link)),effectiveFormat(numberFormat(type),textFormat(foregroundColor,foregroundColorStyle,link)),userEnteredFormat(textFormat(foregroundColor,foregroundColorStyle,link)))),rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser,hiddenByFilter)))"
         val rows=mutableListOf<MutableList<String>>()
         val dates=mutableSetOf<Pair<Int,Int>>()
         val confirmedNonDates=mutableSetOf<Pair<Int,Int>>()
+        val literalRpe=mutableSetOf<Pair<Int,Int>>()
         val red=mutableSetOf<Pair<Int,Int>>()
         val links=mutableMapOf<Pair<Int,Int>,List<String>>()
         val hiddenRows=mutableSetOf<Int>(); val hiddenCols=mutableSetOf<Int>()
@@ -149,6 +150,9 @@ class SheetsReader(private val token: String,private val timing:(String,Int)->Un
                         val cell=cells.optJSONObject(col) ?: continue
                         while(target.size<=sc+col) target.add("")
                         target[sc+col]=cell.optString("formattedValue","")
+                        val literal=cell.optJSONObject("userEnteredValue")?.optString("stringValue","").orEmpty()
+                        if(literal==target[sc+col] && ImportMeasurements.rpeScalar(literal)!=null)
+                            literalRpe.add((sr+r) to (sc+col))
                         if(cell.optJSONObject("effectiveFormat")?.optJSONObject("numberFormat")?.optString("type") in setOf("DATE","DATE_TIME","TIME")) {
                             val pos=(sr+r) to (sc+col)
                             dates.add(pos)
@@ -183,6 +187,6 @@ class SheetsReader(private val token: String,private val timing:(String,Int)->Un
         // Detect a growing occupied extent during the compact read; don't publish a
         // partial historical snapshot when new rows appeared beyond the read window.
         if(compact && reviewWindows==null && extent()>limit) throw IOException("Sheet extent changed during read")
-        return ImportedGrid(Grid(rows,hiddenRows,hiddenCols,merges,dates,confirmedNonDates),red,links)
+        return ImportedGrid(Grid(rows,hiddenRows,hiddenCols,merges,dates,confirmedNonDates,literalRpe),red,links)
     }
 }

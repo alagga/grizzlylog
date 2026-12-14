@@ -340,7 +340,7 @@ class MainActivity : ComponentActivity() {
         val data=imported ?: return emptyList()
         val plans=projection?.days.orEmpty().map { it.second }
         val scope=PlanParser.digest(sid)
-        val candidates=sessions.filter { it.sheetScope==scope && (it.sets.isNotEmpty() || it.checkedItems.isNotEmpty() || it.personalNotes.isNotEmpty()) }.groupBy { it.context }
+        val candidates=sessions.filter { it.sheetScope==scope && (it.sets.isNotEmpty() || it.checkedItems.isNotEmpty() || it.personalNotes.isNotEmpty() || (it.finished && it.rpe.isNotBlank())) }.groupBy { it.context }
         return plans.mapNotNull { p->
             if(p.week.legacy || p.week.publication!=Publication.AVAILABLE) return@mapNotNull null
             val ctx=LocalSession.context(sid,tab.id,p)
@@ -371,7 +371,7 @@ class MainActivity : ComponentActivity() {
         val contexts=projection?.days.orEmpty().map { LocalSession.context(sid,tab.id,it.second) }.toSet()
         val matchedIds=matched.map { it.first.id }.toSet()
         val identityConflicts=sessions.count { s->s.sheetScope==PlanParser.digest(sid) && s.context in contexts && s.id !in matchedIds &&
-            (s.sets.isNotEmpty() || s.checkedItems.isNotEmpty() || s.personalNotes.isNotEmpty()) }
+            (s.sets.isNotEmpty() || s.checkedItems.isNotEmpty() || s.personalNotes.isNotEmpty() || (s.finished && s.rpe.isNotBlank())) }
         var conflicts=identityConflicts>0
         if(conflicts) diagnostics.event("auto_sync_plan_session_identity",identityConflicts)
         var job:AutoJob?=null
@@ -386,7 +386,7 @@ class MainActivity : ComponentActivity() {
                 conflicts=true;diagnostics.event("auto_sync_plan_note_baseline")
             }
             val notes=s.personalNotes.mapNotNull { (k,n)->n.writeBaseline?.let { k to (n.text to it) } }.toMap()
-            val batch=AutoWritePlan.build(p,data.grid,actuals,s.checkedItems-s.sets.keys,s.reopenedKeys,notes,state.owned)
+            val batch=AutoWritePlan.build(p,data.grid,actuals,s.checkedItems-s.sets.keys,s.reopenedKeys,notes,state.owned,sessionRpe=s.rpe.takeIf { s.finished }?.let(PlanParser::decimal))
             if(batch.conflicts>0) {
                 conflicts=true
                 batch.reasons.forEach { (reason,count)->diagnostics.event("auto_sync_plan_"+reason,count) }

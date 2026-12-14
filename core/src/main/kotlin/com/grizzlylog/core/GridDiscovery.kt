@@ -16,7 +16,10 @@ data class Grid(
     val merges: List<MergeRegion> = emptyList(),
     val dateCells: Set<Pair<Int,Int>> = emptySet(),
     // Retain original format flags for identity/write guards; separately verify display values.
-    val confirmedNonDateCells: Set<Pair<Int,Int>> = emptySet()
+    val confirmedNonDateCells: Set<Pair<Int,Int>> = emptySet(),
+    // Literal decimal strings (0–10) verified from source userEnteredValue;
+    // a formatted numeric coach target or a formula is not this evidence.
+    val literalRpeTextCells:Set<Pair<Int,Int>> = emptySet()
 ) {
     val width: Int = rows.maxOfOrNull { it.size } ?: 0
     fun cell(row: Int, column: Int): String =

@@ -89,10 +89,11 @@ object PlanParser {
     private fun coachWeight(raw:String,date:Boolean):String = raw.trim().takeIf { !date && literalLoad.matches(it) && decimal(it)?.signum()?.let { n->n>=0 }==true }.orEmpty()
     // A numeric coach load can coexist with results in a free Wdh or RPE cell.
     private data class Routed(val reps:String,val rpe:String,val offset:Int,val measured:List<ImportedMeasurement?>?)
-    private fun route(coach:String,reps:String,rpe:String,count:Int,repDate:Boolean,rpeDate:Boolean):Routed {
+    private fun route(coach:String,reps:String,rpe:String,count:Int,repDate:Boolean,rpeDate:Boolean,literalRpe:Boolean=false):Routed {
         if(coach.isBlank()) return Routed(reps,rpe,2,null)
         val inReps=if(repDate) null else ImportMeasurements.fixedWeightResults(reps,coach,count,true)
-        val inRpe=if(rpeDate) null else ImportMeasurements.fixedWeightResults(rpe,coach,count,false)
+        val inRpe=if(rpeDate) null else ImportMeasurements.fixedWeightResults(rpe,coach,count,false,
+            prescribedReps=reps.takeUnless { repDate }?.let(::positiveInt),literalScalar=literalRpe)
         return when {
             inReps!=null && inRpe!=null -> Routed(reps,rpe,0,null)
             inReps!=null -> Routed("",rpe,1,inReps)
@@ -160,7 +161,8 @@ object PlanParser {
                     val weightDate=g.ambiguousDate(r,c+2)
                     val coach=coachWeight(raw,weightDate)
                     val rpeDate=g.ambiguousDate(r,c+4)
-                    val routed=route(coach,reps,g.cell(r,c+4),1,date,rpeDate)
+                    val routed=route(coach,reps,g.cell(r,c+4),1,date,rpeDate,
+                        (r to c+4) in g.literalRpeTextCells && g.cell(r,c+3).isBlank())
                     val measurement=if(weightDate) raw.takeIf { it.isNotBlank() }?.let { ImportedMeasurement(it,weightDate=true) } else if(coach.isNotBlank()) routed.measured?.firstOrNull() else ImportMeasurements.individual(raw,if(date) null else positiveInt(reps))
                     PlanSet(i+1,r,routed.reps,g.cell(r,c+3),routed.rpe,raw,
                         measurement?.editableActual,
@@ -173,7 +175,8 @@ object PlanParser {
                 val date=g.ambiguousDate(row,c+1)
                 val weightDate=g.ambiguousDate(row,c+2)
                 val coach=coachWeight(raw,weightDate)
-                val routed=route(coach,reps,g.cell(row,c+4),count,date,g.ambiguousDate(row,c+4))
+                val routed=route(coach,reps,g.cell(row,c+4),count,date,g.ambiguousDate(row,c+4),
+                    (row to c+4) in g.literalRpeTextCells && g.cell(row,c+3).isBlank())
                 val measured=if(weightDate) null else if(coach.isNotBlank()) routed.measured
                     else ImportMeasurements.grouped(raw,reps,count)
                 val strict=measured!=null && measured.all { it?.isEditableStrict==true || it?.completionMarker==true }
