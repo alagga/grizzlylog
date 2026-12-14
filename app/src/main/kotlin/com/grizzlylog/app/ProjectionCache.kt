@@ -29,7 +29,13 @@ class ProjectionCache(context:Context) {
         return PlanParser.digest(encoded.toString())
     }
     fun get(p:CachedPlan,prebuilt:PlanProjection?=null,statistics:Boolean=false):Result {
-        val key=key(p)
+        val key=runCatching { key(p) }.getOrNull()
+        if(key==null) {
+            diagnostics.event("projection_cache_key_failed")
+            val projection=prebuilt ?: PlanProjection.build(p.data,p.names)
+            return Result(projection,if(statistics) StatisticsProjection.build(emptyList(),p.sheet,
+                listOf(ArchivedBlock(p.tab,projection,p.fetchedAt))) else null)
+        }
         val file=AtomicFile(File(directory(p.sheet),p.tab.id.toString()+".bin"))
         val cached=synchronized(lock) {
             runCatching {

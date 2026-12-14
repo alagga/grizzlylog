@@ -24,6 +24,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.input.pointer.pointerInput
@@ -437,7 +439,7 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
                                 if(shown.none { it.value!=null }) Text(stringResource(if(axisMode==StatsAxisMode.TIME && shown.isEmpty()) R.string.stats_no_dates else R.string.stats_no_data))
                                 else {
                                     Text(unit,style=MaterialTheme.typography.labelMedium)
-                                    ChartPlot(shown,rpe,zeroBaseline,300.dp,selected,{selected=it},axisMode)
+                                    ChartPlot(shown,rpe,zeroBaseline,200.dp,selected,{selected=it},axisMode)
                                 }
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
                                     AxisPicker(axisMode,{axisName=it.name})
@@ -476,6 +478,7 @@ private fun ChartPlot(points:List<StatsPoint>,rpe:Boolean,zeroBaseline:Boolean,h
     if(xAxis.positions.size!=points.size) return
     val lineColor=MaterialTheme.colorScheme.primary
     val gridColor=MaterialTheme.colorScheme.outlineVariant
+    val selectionColor=if(MaterialTheme.colorScheme.surface.luminance()<.5f) Color(0xFF82BAF7) else Color(0xFF246BB3)
     val tickColor=MaterialTheme.colorScheme.onSurfaceVariant
     val a11y=stringResource(R.string.stats_chart_accessibility,points.size)
     val pad=7.dp
@@ -501,6 +504,7 @@ private fun ChartPlot(points:List<StatsPoint>,rpe:Boolean,zeroBaseline:Boolean,h
                 for(tick in axis.ticks) drawLine(gridColor,Offset(inset,y(tick)),Offset(inset+w,y(tick)),1.dp.toPx())
                 for(f in xAxis.minorGrid) drawLine(gridColor.copy(alpha=.45f),Offset(xx(f),inset),Offset(xx(f),inset+h),.5.dp.toPx())
                 for(f in xAxis.majorGrid) drawLine(gridColor,Offset(xx(f),inset),Offset(xx(f),inset+h),1.dp.toPx())
+                if(selected in points.indices) drawLine(selectionColor,Offset(x(selected),inset),Offset(x(selected),inset+h),1.5.dp.toPx())
                 var previous:Offset?=null
                 for((i,p) in points.withIndex()) {
                     val v=p.value
@@ -508,10 +512,9 @@ private fun ChartPlot(points:List<StatsPoint>,rpe:Boolean,zeroBaseline:Boolean,h
                     val at=Offset(x(i),y(v))
                     if(!p.breakBefore) previous?.let { drawLine(lineColor,it,at,2.dp.toPx()) }
                     if(points.size<=60 || i==selected || previous==null || p.breakBefore)
-                        drawCircle(lineColor,if(i==selected) 4.dp.toPx() else 2.dp.toPx(),at)
+                        drawCircle(if(i==selected) selectionColor else lineColor,if(i==selected) 4.dp.toPx() else 2.dp.toPx(),at)
                     previous=at
                 }
-                if(selected in points.indices) drawLine(gridColor,Offset(x(selected),inset),Offset(x(selected),inset+h),1.dp.toPx())
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(start=58.dp+pad,end=pad).height(24.dp)) {

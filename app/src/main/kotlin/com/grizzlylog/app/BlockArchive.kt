@@ -11,6 +11,7 @@ data class ArchiveState(val sheet:String="",val blocks:Map<Int,ArchivedBlock> = 
  * The active plan cache is deliberately separate; archive reads cannot replace it. */
 class BlockArchive(context:Context) {
     private val app=context.applicationContext
+    private val projectionCache=ProjectionCache(app)
     private fun cache(sheet:String,tab:Int)=PlanCache(app,"block-archive/"+PlanParser.digest(sheet)+"/"+tab+".json")
     @Synchronized fun read(sheet:String,tab:SheetTab):CachedPlan? =
         try { cache(sheet,tab.id).read()?.takeIf { it.sheet==sheet && it.tab==tab } }
@@ -35,7 +36,7 @@ class BlockArchive(context:Context) {
         for(tab in tabs) {
             if(cancelled()) break
             val p=read(sheet,tab) ?: continue
-            runCatching { ArchivedBlock(tab,PlanProjection.build(p.data,p.names),p.fetchedAt) }
+            runCatching { ArchivedBlock(tab,projectionCache.get(p).projection,p.fetchedAt) }
                 .onSuccess { result[tab.id]=it }
         }
         return result

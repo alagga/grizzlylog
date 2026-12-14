@@ -985,12 +985,14 @@ class MainActivity : ComponentActivity() {
     }
     private fun loadStatisticsSources() {
         if(backupBusy || statisticsLoaded || statisticsLoading || isDestroyed) return
-        statisticsLoading=true;statisticsOperation=OperationProgress(R.string.progress_projection)
+        statisticsLoading=true
         val generation=statisticsGeneration
         statisticsExecutor.execute {
+            val started=SystemClock.elapsedRealtime()
             val r=runCatching { statisticsArchive.load(
-                progress={ n,total->statsStep(generation,OperationProgress(R.string.progress_projection,n,total)) },
+                progress={ n,total->if(SystemClock.elapsedRealtime()-started>=400L) statsStep(generation,OperationProgress(R.string.progress_projection,n,total)) },
                 repairProgress={ n,total->statsStep(generation,OperationProgress(R.string.progress_xlsx_read,n,total)) }) }
+            diagnostics.event("statistics_cache_load_ms",(SystemClock.elapsedRealtime()-started).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
             runOnUiThread { if(!isDestroyed) {
                 statisticsLoading=false;statisticsOperation=null
                 r.onSuccess { statisticsSources=it;statisticsLoaded=true }
@@ -1188,12 +1190,14 @@ class MainActivity : ComponentActivity() {
         archiveJobNetwork=accessToken!=null;archiveJobTabs=blocks
         val forceAll=ArchiveRefresh.forceAll(force,blocks.size,retained.size,priorFailures.size)
         archiveState=ArchiveState(sheet,retained,priorFailures,blocks.size,true)
-        archiveProgress=OperationProgress(R.string.progress_cache_blocks,0,blocks.size)
+        archiveProgress=null
         archiveJob=archiveExecutor.submit {
+            val cacheStarted=SystemClock.elapsedRealtime()
             diagnostics.event("archive_sync_started",blocks.size)
             fun cancelled()=Thread.currentThread().isInterrupted || archiveGeneration!=generation
             fun step(stage:Int,done:Int) = runOnUiThread {
-                if(!isDestroyed && archiveGeneration==generation && sheetId==sheet)
+                if(!isDestroyed && archiveGeneration==generation && sheetId==sheet &&
+                    (stage!=R.string.progress_cache_blocks || SystemClock.elapsedRealtime()-cacheStarted>=400L))
                     archiveProgress=OperationProgress(stage,done,blocks.size)
             }
             val results=retained.toMutableMap()
@@ -1253,6 +1257,7 @@ class MainActivity : ComponentActivity() {
                       catch(e:Exception) { if(cancelled()) return@submit;failure(tab,index+1,e) }
                 }
                 step(R.string.progress_cache_blocks,blocks.size)
+                diagnostics.event("archive_cache_load_ms",(SystemClock.elapsedRealtime()-cacheStarted).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
                 publish(true)
                 if(accessToken==null) return@submit
                 val reader=SheetsReader(accessToken)
