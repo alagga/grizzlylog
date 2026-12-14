@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
@@ -66,16 +67,18 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
     } else Modifier
     Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
         if(!compact) Text(label,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
-        OutlinedCard(onClick={open=true},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).then(gestures).semantics { contentDescription=label },
+        OutlinedCard(onClick={open=true},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).then(gestures).semantics { contentDescription=label;stateDescription=value.ifBlank { "—" } },
             colors=CardDefaults.outlinedCardColors(containerColor=colors.surface,disabledContainerColor=colors.surfaceVariant,disabledContentColor=colors.onSurfaceVariant.copy(alpha=.65f))) {
             Column(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=3.dp,vertical=3.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                 val notation=if(repGestures) RepNotation.parse(value) else null
                 if(repGestures && notation!=null) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
-                        Text("~",style=MaterialTheme.typography.labelMedium,color=if(notation.rough && enabled) colors.primary else colors.onSurfaceVariant.copy(alpha=.45f))
+                        Text("~",style=MaterialTheme.typography.labelMedium,fontWeight=if(notation.rough) FontWeight.Bold else FontWeight.Normal,
+                            color=if(notation.rough) (if(enabled) colors.primary else colors.onSurfaceVariant) else colors.onSurfaceVariant.copy(alpha=.38f))
                         Text(notation.whole.toString(),style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f),textAlign=TextAlign.Center,maxLines=1,overflow=TextOverflow.Clip,color=if(enabled) colors.onSurface else colors.onSurfaceVariant)
-                        Text(",5",style=MaterialTheme.typography.labelMedium,color=if(notation.half && enabled) colors.primary else colors.onSurfaceVariant.copy(alpha=.45f))
+                        Text(",5",style=MaterialTheme.typography.labelMedium,fontWeight=if(notation.half) FontWeight.Bold else FontWeight.Normal,
+                            color=if(notation.half) (if(enabled) colors.primary else colors.onSurfaceVariant) else colors.onSurfaceVariant.copy(alpha=.38f))
                     }
                 } else Text(value.ifBlank { "—" },style=MaterialTheme.typography.titleMedium,color=if(value.isBlank() || !enabled) colors.onSurfaceVariant else colors.onSurface)
                 FieldTarget(target)
