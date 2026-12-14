@@ -2044,13 +2044,20 @@ class MainActivity : ComponentActivity() {
                                 item {
                                     Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
                                         Text(chosen?.name.orEmpty(),style=MaterialTheme.typography.headlineSmall)
-                                        Card(onClick=::openPlanLibraryFromPlan,modifier=Modifier.fillMaxWidth()) {
-                                            Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
-                                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                                                    Text(connectedTitle.ifBlank { stringResource(R.string.plan_library_current) },style=MaterialTheme.typography.titleMedium)
-                                                    if(archiveState.sheet==sheetId) ArchiveSummary(archiveState)
+                                        TextButton(onClick=::openPlanLibraryFromPlan,
+                                            modifier=Modifier.fillMaxWidth(),
+                                            contentPadding=PaddingValues(horizontal=0.dp,vertical=2.dp)) {
+                                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                                                horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(0.dp)) {
+                                                    Text(connectedTitle.ifBlank { stringResource(R.string.plan_library_current) },
+                                                        style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
+                                                    if(archiveState.sheet==sheetId) CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                                                        ArchiveSummary(archiveState)
+                                                    }
                                                 }
-                                                Icon(painterResource(R.drawable.ic_chevron_right),stringResource(R.string.settings_archives),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Icon(painterResource(R.drawable.ic_chevron_right),stringResource(R.string.settings_archives),
+                                                    modifier=Modifier.size(16.dp),tint=MaterialTheme.colorScheme.primary)
                                             }
                                         }
                                         if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
