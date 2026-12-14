@@ -16,6 +16,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import android.content.Intent
 import android.net.Uri
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
@@ -2044,21 +2046,18 @@ class MainActivity : ComponentActivity() {
                                 item {
                                     Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
                                         Text(chosen?.name.orEmpty(),style=MaterialTheme.typography.headlineSmall)
-                                        TextButton(onClick=::openPlanLibraryFromPlan,
-                                            modifier=Modifier.fillMaxWidth(),
-                                            contentPadding=PaddingValues(horizontal=0.dp,vertical=2.dp)) {
-                                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-                                                horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(0.dp)) {
-                                                    Text(connectedTitle.ifBlank { stringResource(R.string.plan_library_current) },
-                                                        style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
-                                                    if(archiveState.sheet==sheetId) CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
-                                                        ArchiveSummary(archiveState)
-                                                    }
-                                                }
-                                                Icon(painterResource(R.drawable.ic_chevron_right),stringResource(R.string.settings_archives),
-                                                    modifier=Modifier.size(16.dp),tint=MaterialTheme.colorScheme.primary)
-                                            }
+                                        // Plain single-line link; a long workbook name can be scrolled
+                                        // horizontally instead of wrapping or losing its ending.
+                                        Box(Modifier.fillMaxWidth()
+                                            .clickable(role=Role.Button,onClickLabel=stringResource(R.string.settings_archives),
+                                                onClick=::openPlanLibraryFromPlan)
+                                            .heightIn(min=32.dp),
+                                            contentAlignment=Alignment.CenterStart) {
+                                            Text(connectedTitle.ifBlank { stringResource(R.string.plan_library_current) },
+                                                modifier=Modifier.horizontalScroll(rememberScrollState()).padding(vertical=4.dp),
+                                                style=MaterialTheme.typography.bodyMedium,
+                                                color=MaterialTheme.colorScheme.primary,
+                                                maxLines=1,softWrap=false)
                                         }
                                         if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
                                         Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.titleMedium)
