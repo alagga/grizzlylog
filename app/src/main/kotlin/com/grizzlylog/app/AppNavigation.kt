@@ -84,47 +84,81 @@ fun GrizzlyChipStrip(state:LazyListState=rememberLazyListState(),modifier:Modifi
         horizontalArrangement=Arrangement.spacedBy(GrizzlyLayout.chipGap),content=content)
 }
 
+/** Topic registry shared by root, detail, settings and review destinations. */
+private fun helpSections(topic:Int):List<Pair<Int,Int>> = when(topic) {
+        R.string.help_plan -> listOf(R.string.help_plan_blocks_title to R.string.help_plan_blocks_body,
+            R.string.help_plan_refresh_title to R.string.help_plan_refresh_body,
+            R.string.help_plan_library_title to R.string.help_plan_library_body)
+        R.string.help_training -> listOf(R.string.help_train_values_title to R.string.help_train_values_body,
+            R.string.help_train_reps_title to R.string.help_train_reps_body,
+            R.string.help_train_record_title to R.string.help_train_record_body,
+            R.string.help_train_history_title to R.string.help_train_history_body,
+            R.string.help_train_video_title to R.string.help_train_video_body,
+            R.string.help_train_timer_title to R.string.help_train_timer_body,
+            R.string.help_train_sync_title to R.string.help_train_sync_body)
+        R.string.help_feedback -> listOf(R.string.help_feedback_edit_title to R.string.help_feedback_edit_body,
+            R.string.help_feedback_send_title to R.string.help_feedback_send_body,
+            R.string.help_feedback_archive_title to R.string.help_feedback_archive_body)
+        R.string.help_history -> listOf(R.string.help_history_data_title to R.string.help_history_data_body,
+            R.string.help_history_scope_title to R.string.help_history_scope_body)
+        R.string.help_statistics -> listOf(R.string.help_stats_metrics_title to R.string.help_stats_metrics_body,
+            R.string.help_stats_charts_title to R.string.help_stats_charts_body,
+            R.string.help_stats_time_title to R.string.help_stats_time_body,
+            R.string.help_stats_quality_title to R.string.help_stats_quality_body,
+            R.string.help_stats_sources_title to R.string.help_stats_sources_body)
+        R.string.help_calendar -> listOf(R.string.help_calendar_days_title to R.string.help_calendar_days_body,
+            R.string.help_calendar_meets_title to R.string.help_calendar_meets_body,
+            R.string.help_calendar_save_title to R.string.help_calendar_save_body)
+        R.string.help_settings -> listOf(R.string.help_settings_sections_title to R.string.help_settings_sections_body,
+            R.string.help_settings_data_title to R.string.help_settings_data_body)
+        R.string.help_settings_training -> listOf(R.string.help_train_timer_title to R.string.help_train_timer_body,
+            R.string.help_settings_sync_title to R.string.help_settings_sync_body,
+            R.string.help_train_sync_title to R.string.help_train_sync_body)
+        R.string.help_settings_general -> listOf(R.string.help_settings_browser_title to R.string.help_settings_browser_body)
+        R.string.diagnostics_info -> listOf(R.string.help_diagnostics_record_title to R.string.help_diagnostics_record_body,
+            R.string.help_diagnostics_share_title to R.string.help_diagnostics_share_body,
+            R.string.help_diagnostics_buffer_title to R.string.help_diagnostics_buffer_body)
+        R.string.tour_reset_info -> listOf(R.string.help_developer_tour_title to R.string.help_developer_tour_body,
+            R.string.help_developer_buffer_title to R.string.help_developer_buffer_body,
+            R.string.help_developer_signing_title to R.string.help_developer_signing_body)
+        R.string.help_archives -> listOf(R.string.help_plan_connect_title to R.string.help_plan_connect_body,
+            R.string.help_plan_import_title to R.string.help_plan_import_body,
+            R.string.help_plan_manage_title to R.string.help_plan_manage_body,
+            R.string.help_plan_sync_title to R.string.help_plan_sync_body)
+        R.string.help_xlsx_review -> listOf(R.string.help_review_colors_title to R.string.help_review_colors_body,
+            R.string.help_review_correct_title to R.string.help_review_correct_body,
+            R.string.help_review_gestures_title to R.string.help_review_gestures_body)
+        R.string.help_archive_review -> listOf(R.string.help_review_colors_title to R.string.help_review_colors_body,
+            R.string.help_review_gestures_title to R.string.help_review_gestures_body)
+        R.string.help_backup -> listOf(R.string.help_backup_contents_title to R.string.help_backup_contents_body,
+            R.string.help_backup_restore_title to R.string.help_backup_restore_body,
+            R.string.help_backup_limits_title to R.string.help_backup_limits_body)
+        else -> emptyList()
+    }
+
+@Composable
+private fun HelpSection(heading:Int,body:Int) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+        Text(stringResource(heading),style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurface)
+        Text(stringResource(body),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @Composable
 fun GrizzlyHelpDialog(@StringRes overview:Int?=null,includeReview:Boolean=false,onReplay:(()->Unit)?=null,replayEnabled:Boolean=true,onClose:()->Unit) {
     AlertDialog(onDismissRequest=onClose,title={Text(stringResource(R.string.help_title))},
         text={
-            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                 if(overview!=null) {
-                    Text(stringResource(overview))
-                    val sections=when(overview) {
-                        R.string.help_archives -> listOf(
-                            R.string.help_plan_connect_title to R.string.help_plan_connect_body,
-                            R.string.help_plan_import_title to R.string.help_plan_import_body,
-                            R.string.help_plan_manage_title to R.string.help_plan_manage_body,
-                            R.string.help_plan_sync_title to R.string.help_plan_sync_body)
-                        R.string.help_xlsx_review -> listOf(
-                            R.string.help_review_colors_title to R.string.help_review_colors_body,
-                            R.string.help_review_correct_title to R.string.help_review_correct_body,
-                            R.string.help_review_gestures_title to R.string.help_review_gestures_body)
-                        R.string.help_archive_review -> listOf(
-                            R.string.help_review_colors_title to R.string.help_review_colors_body,
-                            R.string.help_review_gestures_title to R.string.help_review_gestures_body)
-                        R.string.help_backup -> listOf(
-                            R.string.help_backup_contents_title to R.string.help_backup_contents_body,
-                            R.string.help_backup_restore_title to R.string.help_backup_restore_body,
-                            R.string.help_backup_limits_title to R.string.help_backup_limits_body)
-                        else -> emptyList()
-                    }
-                    sections.forEach { (heading,body)->
-                        HorizontalDivider()
-                        Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(heading),style=MaterialTheme.typography.titleSmall)
-                            Text(stringResource(body),style=MaterialTheme.typography.bodyMedium)
-                        }
-                    }
+                    Text(stringResource(overview),style=MaterialTheme.typography.bodyMedium)
+                    helpSections(overview).forEach { (heading,body)-> HelpSection(heading,body) }
                 }
                 if(includeReview) {
                     if(overview!=null) HorizontalDivider()
-                    Text(stringResource(R.string.review_title),style=MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.help_review_categories))
-                    Text(stringResource(R.string.help_review_actions))
-                    Text(stringResource(R.string.help_review_recheck))
-                    Text(stringResource(R.string.help_review_support),style=MaterialTheme.typography.bodyMedium)
+                    HelpSection(R.string.help_review_colors_title,R.string.help_review_categories)
+                    HelpSection(R.string.help_review_gestures_title,R.string.help_review_actions)
+                    HelpSection(R.string.help_review_recheck_title,R.string.help_review_recheck)
+                    HelpSection(R.string.help_review_support_title,R.string.help_review_support)
                 }
             }
         },
