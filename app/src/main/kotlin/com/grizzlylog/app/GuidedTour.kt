@@ -11,8 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -267,7 +265,9 @@ fun AppIntroOverlay(step:GuidedStep,index:Int,count:Int,root:Rect?,anchor:Rect?,
             .size(with(density){spot.width.toDp()},with(density){spot.height.toDp()})
             .clip(RoundedCornerShape(12.dp)).clickable(role=Role.Button,onClick=onAction)
             .semantics { contentDescription=actionLabel })
-        Surface(Modifier.align(alignment).padding(gutter).widthIn(max=440.dp).fillMaxWidth()
+        Box(Modifier.align(alignment).fillMaxWidth().height((available+gutter*2).coerceAtMost(maxHeight)),
+            contentAlignment=if(spot==null) Alignment.Center else if(panelAbove) Alignment.BottomCenter else Alignment.TopCenter) {
+        Surface(Modifier.padding(gutter).widthIn(max=440.dp).fillMaxWidth()
             .heightIn(max=available).semantics { paneTitle=demoLabel },
             shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surface,
             tonalElevation=8.dp,shadowElevation=12.dp) {
@@ -293,5 +293,6 @@ fun AppIntroOverlay(step:GuidedStep,index:Int,count:Int,root:Rect?,anchor:Rect?,
                 }
             }
         }
+    }
     }
 }

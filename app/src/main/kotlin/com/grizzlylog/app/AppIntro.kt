@@ -125,7 +125,8 @@ fun AppIntro(onClose:(connectRealPlan:Boolean)->Unit) {
         else->R.string.tour_finish
     })
     val tip=if(step==AppIntroStep.PLAN && planAdded) stringResource(R.string.intro_archive_body) else null
-    Box(Modifier.fillMaxSize().safeDrawingPadding().onGloballyPositioned { root=it.boundsInRoot() }) {
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { root=it.boundsInRoot() }) {
         // This column has exactly the normal screen's constraints. Overlay is a
         // sibling, not another layout row. The underlying sample is inert.
         Column(Modifier.fillMaxSize().clearAndSetSemantics {}) {
@@ -176,5 +177,6 @@ fun AppIntro(onClose:(connectRealPlan:Boolean)->Unit) {
         AppIntroOverlay(guide,step.ordinal,AppIntroStep.entries.size,root,anchors[guide.anchor],
             actionLabel,tip,::advance,::previous,{onClose(false)},
             onConnect=if(step==AppIntroStep.CALENDAR) ({onClose(true)}) else null)
+    }
     }
 }
