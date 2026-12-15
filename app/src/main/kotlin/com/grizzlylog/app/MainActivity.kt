@@ -2313,13 +2313,6 @@ class MainActivity : ComponentActivity() {
             if(settingsSection==SettingsSection.ROOT) LazyColumn(Modifier.fillMaxSize(),
                 contentPadding=PaddingValues(horizontal=GrizzlyLayout.pageInset,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 item { SettingsDestination(stringResource(R.string.nav_training),stringResource(R.string.settings_training_summary),R.drawable.ic_nav_training) { settingsSection=SettingsSection.TRAINING } }
-                item {
-                    OutlinedButton(onClick={openAppIntro()},enabled=canOpenAppIntro(),modifier=Modifier.fillMaxWidth()) {
-                        Icon(painterResource(R.drawable.ic_help),null,Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.intro_title))
-                    }
-                }
                 item { SettingsDestination(stringResource(R.string.settings_general),stringResource(R.string.settings_general_summary),R.drawable.ic_external_link) { settingsSection=SettingsSection.GENERAL } }
                 item { SettingsDestination(stringResource(R.string.settings_archives),stringResource(R.string.settings_archives_summary),R.drawable.ic_layers) { plansOpenedFromPlan=false;settingsSection=SettingsSection.ARCHIVES } }
                 item { SettingsDestination(stringResource(R.string.diagnostics),stringResource(R.string.settings_diagnostics_summary),R.drawable.ic_nav_feedback) { settingsSection=SettingsSection.DIAGNOSTICS } }
@@ -2375,6 +2368,8 @@ class MainActivity : ComponentActivity() {
                         item { SettingsToggle(stringResource(R.string.browser_internal),stringResource(R.string.browser_external_default),customTabs) {
                             customTabs=it;getPreferences(MODE_PRIVATE).edit().putBoolean("custom_tabs",it).apply()
                         } }
+                        item { SettingsDestination(stringResource(R.string.intro_title),stringResource(R.string.settings_intro_summary),
+                            R.drawable.ic_help,enabled=canOpenAppIntro()) { openAppIntro() } }
                     }
                     SettingsSection.DIAGNOSTICS -> {
                         item {

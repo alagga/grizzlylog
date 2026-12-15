@@ -419,9 +419,9 @@
     <string name="feedback_repair_in_training">Confirm this set in Training first.</string>
     <string name="settings_general">General</string>
     <string name="settings_training_summary">Rest timer and workout options</string>
-    <string name="settings_general_summary">Opening exercise links</string>
+    <string name="settings_general_summary">Exercise links and introduction</string>
     <string name="help_settings_training">Adjust the rest timer, synchronization and videos.</string>
-    <string name="help_settings_general">Choose how exercise links open.</string>
+    <string name="help_settings_general">Exercise links and interactive introduction.</string>
     <string name="feedback_mark_done">Mark message done</string>
     <string name="feedback_undo_mark">Undo done mark</string>
     <string name="set_options">Set options</string>
@@ -693,7 +693,7 @@
     <string name="help_calendar_save_title">Save and remove</string>
     <string name="help_calendar_save_body">Save stores the competition locally; Cancel discards unsaved edits. Delete requires confirmation. Backups can restore it. No changes to Sheets or training PRs; competitions are not included in charts yet.</string>
     <string name="help_settings_sections_title">Training and General</string>
-    <string name="help_settings_sections_body">Training: rest timer and sync. General: exercise links. Training plans: active and saved plans and import reviews.</string>
+    <string name="help_settings_sections_body">Training: rest timer and sync. General: exercise links and introduction. Training plans: active and saved plans and import reviews.</string>
     <string name="help_settings_data_title">Your data</string>
     <string name="help_settings_data_body">Backup saves workouts, plans and settings. Diagnostics records logs. Developer tools are intended for troubleshooting.</string>
     <string name="help_settings_sync_title">Automatic sync</string>
@@ -780,4 +780,6 @@
     <string name="feedback_set_label">Set %1$d/%2$d</string>
     <string name="video_zoom_selection">Zoom selection</string>
     <string name="video_zoom_full">Full video</string>
+    <string name="settings_intro_summary">Start with sample data</string>
+    <string name="help_settings_intro_body">Replay the introduction with sample data whenever no workout or operation is active. Your real data stays unchanged.</string>
 </resources>
