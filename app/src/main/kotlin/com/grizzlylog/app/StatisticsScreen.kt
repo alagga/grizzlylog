@@ -433,7 +433,7 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
                             Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                                     Text(display(point?.value,unit),style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary,modifier=Modifier.weight(1f))
-                                    IconButton(onClick=::openFullscreen,enabled=launchId==null && shown.any { it.value!=null }) {
+                                    if(!demo) IconButton(onClick=::openFullscreen,enabled=launchId==null && shown.any { it.value!=null }) {
                                         Icon(painterResource(R.drawable.ic_chart_fullscreen),stringResource(R.string.stats_fullscreen))
                                     }
                                 }

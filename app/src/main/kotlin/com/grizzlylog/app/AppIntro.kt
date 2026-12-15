@@ -153,7 +153,7 @@ fun AppIntro(onClose:(connectRealPlan:Boolean)->Unit) {
         GuidedStep(null,R.string.intro_done_title,R.string.intro_done_body))
     val statuses=items.associate { i->i.plan.week.startColumn to when {
         i.complete->WeekStatus.COMPLETE
-        i.evidence.started->WeekStatus.IN_PROGRESS
+        i.session?.let { it.timing.running || it.sets.isNotEmpty() || it.checkedItems.isNotEmpty() }==true->WeekStatus.IN_PROGRESS
         else->WeekStatus.UNKNOWN
     } }
     // The sample's nested screens keep the tutorial navigation visible; production

@@ -32,6 +32,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -216,9 +217,10 @@ fun TourGestureStage(gesture:TourGesture,modifier:Modifier=Modifier,
 fun GuidedTourInstruction(step:GuidedStep,index:Int,count:Int,ready:Boolean,
                           onBack:()->Unit,onNext:()->Unit,onSkip:()->Unit) {
     val progress=stringResource(R.string.tour_progress,index+1,count)
+    val maxGuideHeight=(LocalConfiguration.current.screenHeightDp.dp*.40f).coerceIn(144.dp,280.dp)
     Surface(color=MaterialTheme.colorScheme.surfaceContainer,shape=RoundedCornerShape(16.dp),
-        modifier=Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset,vertical=4.dp)) {
-        Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        modifier=Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset,vertical=4.dp).heightIn(max=maxGuideHeight)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(progress,modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
                 TextButton(onClick=onSkip,contentPadding=PaddingValues(horizontal=4.dp)) {Text(stringResource(R.string.tour_skip))}
