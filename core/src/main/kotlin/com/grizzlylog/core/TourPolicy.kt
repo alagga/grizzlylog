@@ -29,3 +29,9 @@ object AppIntroPolicy {
     fun shouldAutoStart(seen:Boolean,loaded:Boolean,existingData:Boolean,running:Boolean):Boolean =
         loaded && TourPolicy.shouldAutoStart(seen,!running && !existingData,false,false)
 }
+
+/** A notice acknowledged in a retained screen becomes eligible after the help reset. */
+object NoticePolicy {
+    fun shouldAutoShow(relevant:Boolean,busy:Boolean,suppressed:Boolean,revision:Long,acknowledgedRevision:Long):Boolean =
+        relevant && !busy && !suppressed && revision!=acknowledgedRevision
+}

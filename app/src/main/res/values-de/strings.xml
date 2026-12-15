@@ -188,7 +188,7 @@
     <string name="developer_settings">Erweiterte Einstellungen</string>
     <string name="settings_diagnostics_summary">App-Logs aufnehmen und teilen</string>
     <string name="settings_backup_summary">Pläne und Trainings sichern oder wiederherstellen</string>
-    <string name="settings_developer_summary">Einführungen und technische Werkzeuge</string>
+    <string name="settings_developer_summary">Technische Werkzeuge</string>
     <string name="abort_workout">Training abbrechen</string>
     <string name="abort_workout_info">Timer stoppen und Training wieder als Entwurf speichern? Gespeicherte Sätze, Haken und Notizen bleiben erhalten. Beim erneuten Start beginnt die Zeitmessung neu.</string>
     <string name="check_without_actual">Ohne gemessene Werte abhaken</string>
@@ -340,10 +340,6 @@
     <string name="tour_next">Weiter</string>
     <string name="tour_finish">Fertig</string>
     <string name="tour_replay">Einführung erneut starten</string>
-    <string name="tour_reset_title">Interaktive Einführungen</string>
-    <string name="tour_reset_info">Setzt nur den Einführungsstatus zurück. Beim nächsten geeigneten Öffnen erscheint die Tour erneut. Trainingsdaten und ignorierte Hinweise bleiben unverändert.</string>
-    <string name="tour_reset_action">Alle Einführungen zurücksetzen</string>
-    <string name="tour_reset_done">Einführungen zurückgesetzt</string>
     <string name="tour_filter_title">Das Wichtige finden</string>
     <string name="tour_filter_text">Hier findest du Fehler und Warnungen beim Import deines Trainingsplans aus Google Sheets. Rot kennzeichnet Fehler, Gelb Warnungen und Grau weniger wichtige Hinweise, etwa Erkennungsprobleme bei Assistenzübungen.</string>
     <string name="tour_open_title">Öffnen und beheben</string>
@@ -419,9 +415,9 @@
     <string name="feedback_repair_in_training">Bestätige diesen Satz zuerst im Training.</string>
     <string name="settings_general">Allgemein</string>
     <string name="settings_training_summary">Pausentimer und Trainingsoptionen</string>
-    <string name="settings_general_summary">Übungslinks und Einführung</string>
+    <string name="settings_general_summary">Übungslinks und Browser</string>
     <string name="help_settings_training">Passe Pausentimer, Synchronisierung und Videos an.</string>
-    <string name="help_settings_general">Übungslinks und interaktive Einführung.</string>
+    <string name="help_settings_general">Wähle, wie Übungslinks geöffnet werden.</string>
     <string name="feedback_mark_done">Nachricht als erledigt markieren</string>
     <string name="feedback_undo_mark">Erledigt-Markierung zurücknehmen</string>
     <string name="set_options">Satzoptionen</string>
@@ -665,7 +661,7 @@
     <string name="help_train_timer_title">Timer und Abschluss</string>
     <string name="help_train_timer_body">Nach Zustimmung startet der Pausentimer beim Bestätigen eines Satzes. Wegwischen oder in den Einstellungen ausschalten. Trainingszeit pausieren oder stoppen; gespeicherte Sätze bleiben. Beende mit Session RPE.</string>
     <string name="help_train_sync_title">Synchronisierung und Sicherheit</string>
-    <string name="help_train_sync_body">Bestätigte Sätze, Notizen und die Session RPE beim Trainingsabschluss synchronisieren bei aktivem Sync. Coach-Vorgaben werden nie überschrieben. Offline oder bei Konflikten bleiben Einträge lokal. Warnsymbol oder Jetzt synchronisieren nutzen; vor erneutem Versuch Sheets prüfen und aktualisieren. Feedback bleibt lokal.</string>
+    <string name="help_train_sync_body">Bestätigte Sätze, Notizen und die Session RPE beim Trainingsabschluss synchronisieren bei aktivem Sync. Satz-RPE steht im Ist-Gewicht (z. B. 145@8); bei abweichenden Wdh. auch die Wdh. davor. Die RPE-Spalte bleibt dem Coach vorbehalten. Offline oder bei Konflikten bleiben Einträge lokal. Warnsymbol oder Jetzt synchronisieren nutzen; vor erneutem Versuch Sheets prüfen und aktualisieren. Feedback bleibt lokal.</string>
     <string name="help_feedback_edit_title">Feedback bearbeiten</string>
     <string name="help_feedback_edit_body">Coach Feedback bietet je Pflicht- oder gefilmtem Satz ein Textfeld und allgemeines Übungsfeedback. Letzteres wird mit dem letzten Pflichtsatz verschickt, sonst mit dem letzten Video. Satzfeedback ist optional; Kein Feedback hebt die Videopflicht nicht auf. Kamera: auswählen/ersetzen. Schere: Original zuschneiden. Stift: Feedback bearbeiten.</string>
     <string name="help_feedback_send_title">Mit dem Coach teilen</string>
@@ -683,7 +679,7 @@
     <string name="help_stats_time_title">Blöcke oder Zeit</string>
     <string name="help_stats_time_body">Blöcke oder Zeit sowie letzte Blöcke, Jahr oder Alle wählen. B steht für Blocknummer; feine Linien markieren Wochen. Zeit nutzt echte oder markierte geschätzte Daten aus Blockdaten; undatierte Punkte werden ausgelassen und gezählt. Wochenwerte benötigen Datumsangaben aller enthaltenen Trainings.</string>
     <string name="help_stats_quality_title">Fehlende Daten</string>
-    <string name="help_stats_quality_body">Lücken sind keine Nullwerte. Geschätzte Daten gelten nur für Diagramme. Datenabdeckung im Menü erklärt fehlende Werte; automatische Hinweise sind abschaltbar. Korrigiere Hinweise über die Importprüfung in der Planübersicht.</string>
+    <string name="help_stats_quality_body">Lücken sind keine Nullwerte. Geschätzte Daten gelten nur für Diagramme. Datenabdeckung im Menü erklärt fehlende Werte. Abgeschaltete Infoboxen kannst du unter Einstellungen → Hilfe wieder aktivieren. Korrigiere Daten über die Importprüfung in der Planübersicht.</string>
     <string name="help_stats_sources_title">Übungen und Quellen</string>
     <string name="help_stats_sources_body">Mainlifts bleiben getrennt; die Übersicht zeigt e1RM aus den letzten 12 erfassten Trainings sowie den besten bekannten Wert der Quelle. Suche nach Varianten und Assistenzen. Wähle aktuelle oder alte Pläne; überschneidende oder nicht nummerierte Archive sind ggf. nur einzeln verfügbar. Verlauf zeigt Sätze und lokale Trainings.</string>
     <string name="help_calendar_days_title">Kalender</string>
@@ -692,12 +688,12 @@
     <string name="help_calendar_meets_body">Wettkampf am gewählten Datum erstellen. Bis zu drei Versuche je Lift in kg. Offen kann leer oder geplant sein; gültig/ungültig benötigt positives Gewicht. Nur der höchste gültige Versuch zählt; ein Total braucht alle drei Lifts. Days out zeigt den nächsten Termin.</string>
     <string name="help_calendar_save_title">Speichern und entfernen</string>
     <string name="help_calendar_save_body">Speichern legt den Wettkampf lokal ab; Abbrechen verwirft Änderungen. Löschen erfordert Bestätigung. Sicherungen können ihn wiederherstellen. Keine Änderung an Sheets oder Trainingsrekorden; Wettkämpfe sind noch nicht in Diagrammen enthalten.</string>
-    <string name="help_settings_sections_title">Training und Allgemein</string>
-    <string name="help_settings_sections_body">Training: Pausentimer und Sync. Allgemein: Übungslinks und Einführung. Trainingspläne: aktive und alte Pläne sowie Importprüfungen.</string>
+    <string name="help_settings_sections_title">Kategorien</string>
+    <string name="help_settings_sections_body">Training: Pausentimer, Sync und Videos. Allgemein: Übungslinks. Trainingspläne: aktive und alte Pläne sowie Importprüfungen. Hilfe: Einführung und ausgeblendete Hinweise.</string>
     <string name="help_settings_data_title">Deine Daten</string>
     <string name="help_settings_data_body">Vollsicherung sichert Trainings, Pläne und Einstellungen. Diagnose zeichnet Logs auf. Entwicklerwerkzeuge dienen der Fehlerbehebung.</string>
     <string name="help_settings_sync_title">Automatischer Sync</string>
-    <string name="help_settings_sync_body">Standardmäßig aktiv. Pausieren behält bestätigte Einträge lokal; Fortsetzen synchronisiert passende Einträge. Coach-Vorgaben bleiben geschützt; Ergebnisse kommen in freie Ergebnisfelder. Bei belegten Feldern oder Konflikten prüfe die Warnung.</string>
+    <string name="help_settings_sync_body">Standardmäßig aktiv. Pausieren behält bestätigte Einträge lokal; Fortsetzen synchronisiert passende Einträge. Bei vorgegebenen Wdh. wird die Satz-RPE hinter das Ist-Gewicht geschrieben. Coach-Zielwerte bleiben geschützt. Bei Konflikten prüfe die Warnung.</string>
     <string name="help_settings_browser_title">Übungslinks</string>
     <string name="help_settings_browser_body">Standardmäßig aus: externer Browser. Ein: Browser-Tab innerhalb GrizzlyLog.</string>
     <string name="help_diagnostics_record_title">Aufzeichnung</string>
@@ -706,8 +702,6 @@
     <string name="help_diagnostics_share_body">Aufzeichnung oder die letzten fünf Minuten teilen. Datei vor dem Teilen prüfen. Ein reines Trainingsbackup enthält persönliche Trainingsdaten.</string>
     <string name="help_diagnostics_buffer_title">Puffergröße</string>
     <string name="help_diagnostics_buffer_body">Wähle 1 oder 8 MiB für den App-Logpuffer. Das ist Diagnosespeicher, kein Trainingsspeicher.</string>
-    <string name="help_developer_tour_title">Einführungen</string>
-    <string name="help_developer_tour_body">Einführungsstatus zurücksetzen, um sie später erneut zu sehen. Trainingsdaten und ignorierte Hinweise bleiben unverändert.</string>
     <string name="help_developer_buffer_title">Android-Logpuffer</string>
     <string name="help_developer_buffer_body">Systempuffer prüfen, vergrößern oder wiederherstellen. Änderungen benötigen ggf. erhöhte Rechte; bestätige den Warnhinweis vor Änderungen.</string>
     <string name="help_developer_signing_title">App-Signatur</string>
@@ -782,4 +776,10 @@
     <string name="video_zoom_full">Gesamtes Video</string>
     <string name="settings_intro_summary">Mit Beispieldaten starten</string>
     <string name="help_settings_intro_body">Starte die Einführung jederzeit erneut mit Beispieldaten, wenn kein Training oder laufender Vorgang aktiv ist. Deine echten Daten bleiben unverändert.</string>
+    <string name="settings_help_summary">Einführung und Hinweise</string>
+    <string name="help_settings_help">Starte die Einführung oder aktiviere ausgeblendete Hinweise wieder.</string>
+    <string name="settings_notice_reset_title">Hinweise zurücksetzen</string>
+    <string name="settings_notice_reset_summary">Ausgeblendete Infoboxen und Einführungen wieder anzeigen</string>
+    <string name="settings_notice_reset_done">Hinweise zurückgesetzt</string>
+    <string name="help_settings_notice_reset_body">Setzt ausgeblendete Infoboxen und den Status der Einführungen zurück. Sie erscheinen beim nächsten passenden Aufruf. Trainingsdaten, Einstellungen und ignorierte Importmeldungen bleiben unverändert.</string>
 </resources>

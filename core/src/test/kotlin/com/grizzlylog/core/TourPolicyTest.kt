@@ -28,6 +28,16 @@ class TourPolicyTest {
             assertEquals(AppIntroStep.entries[(step.ordinal-1).coerceAtLeast(0)],AppIntroPolicy.previous(step))
         }
     }
+    @Test fun resetMakesAnAlreadyAcknowledgedNoticeEligibleAgain() {
+        assertTrue(NoticePolicy.shouldAutoShow(true,false,false,0L,-1L))
+        assertFalse(NoticePolicy.shouldAutoShow(true,false,false,0L,0L))
+        assertFalse(NoticePolicy.shouldAutoShow(true,false,true,0L,-1L))
+        assertTrue(NoticePolicy.shouldAutoShow(true,false,false,1L,0L))
+        assertFalse(NoticePolicy.shouldAutoShow(false,false,false,1L,0L))
+        assertFalse(NoticePolicy.shouldAutoShow(true,true,false,1L,0L))
+        assertFalse(NoticePolicy.shouldAutoShow(true,false,false,1L,1L))
+        assertTrue(NoticePolicy.shouldAutoShow(true,false,false,2L,1L))
+    }
     @Test fun finalStepEndsRatherThanLoops() {
         assertEquals(1,TourPolicy.next(0,5))
         assertEquals(-1,TourPolicy.next(4,5))

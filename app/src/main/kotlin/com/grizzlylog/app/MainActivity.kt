@@ -2298,7 +2298,7 @@ class MainActivity : ComponentActivity() {
         }
         if(confirm==3) AlertDialog(onDismissRequest={confirm=0},title={Text(stringResource(R.string.new_recording_title))},text={Text(stringResource(R.string.new_recording_warning))},confirmButton={TextButton(onClick={diagnostics.recording(true);recording=true;confirm=0}) {Text(stringResource(R.string.start_recording))}},dismissButton={TextButton(onClick={confirm=0}) {Text(stringResource(android.R.string.cancel))}})
         if(confirm==1||confirm==2) AlertDialog(onDismissRequest={confirm=0},title={Text(stringResource(R.string.root_warning_title))},text={Text(stringResource(R.string.root_warning))},confirmButton={TextButton(onClick={val a=confirm;confirm=0;buffer(a)}){Text(stringResource(android.R.string.ok))}},dismissButton={TextButton(onClick={confirm=0}){Text(stringResource(android.R.string.cancel))}})
-        if(settingsHelp) GrizzlyHelpDialog(overview=when(settingsSection) { SettingsSection.ROOT->R.string.help_settings;SettingsSection.TRAINING->R.string.help_settings_training;SettingsSection.GENERAL->R.string.help_settings_general;SettingsSection.ARCHIVES->R.string.help_archives;SettingsSection.DIAGNOSTICS->R.string.diagnostics_info;SettingsSection.BACKUP->R.string.help_backup;SettingsSection.DEVELOPER->R.string.help_developer },onClose={settingsHelp=false})
+        if(settingsHelp) GrizzlyHelpDialog(overview=when(settingsSection) { SettingsSection.ROOT->R.string.help_settings;SettingsSection.TRAINING->R.string.help_settings_training;SettingsSection.GENERAL->R.string.help_settings_general;SettingsSection.ARCHIVES->R.string.help_archives;SettingsSection.DIAGNOSTICS->R.string.diagnostics_info;SettingsSection.BACKUP->R.string.help_backup;SettingsSection.HELP->R.string.help_settings_help;SettingsSection.DEVELOPER->R.string.help_developer },onClose={settingsHelp=false})
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             GrizzlyTopBar(stringResource(when(settingsSection) {
                 SettingsSection.ROOT -> R.string.settings
@@ -2307,6 +2307,7 @@ class MainActivity : ComponentActivity() {
                 SettingsSection.ARCHIVES -> R.string.settings_archives
                 SettingsSection.DIAGNOSTICS -> R.string.diagnostics
                 SettingsSection.BACKUP -> R.string.backup_title
+                SettingsSection.HELP -> R.string.help_title
                 SettingsSection.DEVELOPER -> R.string.developer_settings
             }),onUp=onUp) { IconButton(onClick={settingsHelp=true}) { Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title)) } }
             longOperation()?.let { OperationProgressBar(it) }
@@ -2317,6 +2318,7 @@ class MainActivity : ComponentActivity() {
                 item { SettingsDestination(stringResource(R.string.settings_archives),stringResource(R.string.settings_archives_summary),R.drawable.ic_layers) { plansOpenedFromPlan=false;settingsSection=SettingsSection.ARCHIVES } }
                 item { SettingsDestination(stringResource(R.string.diagnostics),stringResource(R.string.settings_diagnostics_summary),R.drawable.ic_nav_feedback) { settingsSection=SettingsSection.DIAGNOSTICS } }
                 item { SettingsDestination(stringResource(R.string.backup_title),stringResource(R.string.settings_backup_summary),R.drawable.ic_nav_plan) { settingsSection=SettingsSection.BACKUP } }
+                item { SettingsDestination(stringResource(R.string.help_title),stringResource(R.string.settings_help_summary),R.drawable.ic_help) { settingsSection=SettingsSection.HELP } }
                 item { SettingsDestination(stringResource(R.string.developer_settings),stringResource(R.string.settings_developer_summary),R.drawable.ic_settings) { settingsSection=SettingsSection.DEVELOPER } }
             } else if(settingsSection==SettingsSection.ARCHIVES) {
                 val canImport=backupAllowed
@@ -2368,8 +2370,15 @@ class MainActivity : ComponentActivity() {
                         item { SettingsToggle(stringResource(R.string.browser_internal),stringResource(R.string.browser_external_default),customTabs) {
                             customTabs=it;getPreferences(MODE_PRIVATE).edit().putBoolean("custom_tabs",it).apply()
                         } }
+                    }
+                    SettingsSection.HELP -> {
                         item { SettingsDestination(stringResource(R.string.intro_title),stringResource(R.string.settings_intro_summary),
                             R.drawable.ic_help,enabled=canOpenAppIntro()) { openAppIntro() } }
+                        item { SettingsDestination(stringResource(R.string.settings_notice_reset_title),stringResource(R.string.settings_notice_reset_summary),
+                            R.drawable.ic_review_sync,navigates=false) {
+                            HelpNoticePreferences.reset(this@MainActivity)
+                            toast(R.string.settings_notice_reset_done)
+                        } }
                     }
                     SettingsSection.DIAGNOSTICS -> {
                         item {
@@ -2425,15 +2434,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     SettingsSection.DEVELOPER -> {
-                        item {
-                            Card(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                                    Text(stringResource(R.string.tour_reset_title),style=MaterialTheme.typography.titleMedium)
-                                    val resetMessage=stringResource(R.string.tour_reset_done)
-                                    OutlinedButton(onClick={TourPreferences.reset(this@MainActivity);Toast.makeText(this@MainActivity,resetMessage,Toast.LENGTH_SHORT).show()},modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.tour_reset_action)) }
-                                }
-                            }
-                        }
                         item {
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {

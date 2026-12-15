@@ -87,7 +87,7 @@ object PlanParser {
     private val n="[0-9]+(?:[.,][0-9]+)?"
     private val literalLoad=Regex("^$n$")
     private fun coachWeight(raw:String,date:Boolean):String = raw.trim().takeIf { !date && literalLoad.matches(it) && decimal(it)?.signum()?.let { n->n>=0 }==true }.orEmpty()
-    // A numeric coach load can coexist with results in a free Wdh or RPE cell.
+    // Keep old split results readable. A prescribed-rep set uses Ist-Kg, not the RPE column, for new results.
     private data class Routed(val reps:String,val rpe:String,val offset:Int,val measured:List<ImportedMeasurement?>?)
     private fun route(coach:String,reps:String,rpe:String,count:Int,repDate:Boolean,rpeDate:Boolean,literalRpe:Boolean=false):Routed {
         if(coach.isBlank()) return Routed(reps,rpe,2,null)
@@ -101,7 +101,7 @@ object PlanParser {
             // Preserve uncertain historical split records as read-only evidence, never guess a writable slot.
             !repDate && reps.contains('@') -> Routed("",rpe,0,ImportMeasurements.grouped(coach,reps,count))
             reps.isBlank() && !repDate -> Routed(reps,rpe,1,null)
-            rpe.isBlank() && !rpeDate && !repDate && (positiveInt(reps)!=null || isRange(reps)) -> Routed(reps,rpe,4,null)
+            !repDate && (positiveInt(reps)!=null || isRange(reps)) -> Routed(reps,rpe,2,null)
             else -> Routed(reps,rpe,0,null)
         }
     }

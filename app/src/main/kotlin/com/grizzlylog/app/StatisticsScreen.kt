@@ -1,7 +1,6 @@
 package com.grizzlylog.app
 
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -98,10 +97,11 @@ private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,select
     var menu by remember { mutableStateOf(false) }
     var info by rememberSaveable { mutableStateOf(false) }
     val context=LocalContext.current
-    val noticePrefs=remember(context,demo) { if(demo) null else context.getSharedPreferences("statistics_ui",Context.MODE_PRIVATE) }
-    var suppressed by remember { mutableStateOf(demo || noticePrefs?.getBoolean("coverage_suppressed",false)==true) }
+    val noticePrefs=remember(context,demo) { if(demo) null else HelpNoticePreferences.statistics(context) }
+    val noticeRevision=remember(noticePrefs) { noticePrefs?.getLong(HelpNoticePreferences.REVISION,0L) ?: 0L }
+    var suppressed by remember(noticePrefs) { mutableStateOf(demo || noticePrefs?.getBoolean(HelpNoticePreferences.COVERAGE_SUPPRESSED,false)==true) }
     var dontShow by rememberSaveable { mutableStateOf(false) }
-    var acknowledged by rememberSaveable { mutableStateOf(false) }
+    var acknowledgedRevision by rememberSaveable { mutableLongStateOf(-1L) }
     var handledCoverageRequest by rememberSaveable { mutableLongStateOf(0L) }
     var detailKey by rememberSaveable { mutableStateOf<String?>(null) }
     var sessionDetail by rememberSaveable { mutableStateOf(false) }
@@ -157,10 +157,10 @@ private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,select
         else->selectedSource?.let { it.tabs.size<it.total }==true
     }
     val incomplete=currentIncomplete || archiveIncomplete || overlap>0 || (data?.excluded ?: 0)>0
-    LaunchedEffect(data!=null,incomplete,loading,archive.syncing,coverageRequest,detailKey,sessionDetail,suppressed,acknowledged) {
+    LaunchedEffect(data!=null,incomplete,loading,archive.syncing,coverageRequest,detailKey,sessionDetail,suppressed,noticeRevision,acknowledgedRevision) {
         if(data==null || detailKey!=null || sessionDetail) return@LaunchedEffect
         val manual=coverageRequest!=0L && coverageRequest!=handledCoverageRequest
-        if(manual || (incomplete && !loading && !archive.syncing && !acknowledged && !suppressed)) {
+        if(manual || NoticePolicy.shouldAutoShow(incomplete,loading || archive.syncing,suppressed,noticeRevision,acknowledgedRevision)) {
             if(manual) handledCoverageRequest=coverageRequest
             dontShow=suppressed
             info=true
@@ -169,9 +169,9 @@ private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,select
     fun closeCoverage(save:Boolean) {
         if(save) {
             suppressed=dontShow
-            noticePrefs?.edit()?.putBoolean("coverage_suppressed",dontShow)?.apply()
+            noticePrefs?.edit()?.putBoolean(HelpNoticePreferences.COVERAGE_SUPPRESSED,dontShow)?.apply()
         }
-        acknowledged=true
+        acknowledgedRevision=noticeRevision
         info=false
     }
     val sourceLabel=when(source) {
