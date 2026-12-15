@@ -225,7 +225,7 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
             val exportState=onVideoStatus(w,part)
             val name=exerciseByPart[part.id]
             val repairSlots=remember(part,slots) { FeedbackPresentation.repairSlots(part,slots) }
-            val editExerciseNote=name!=null && name !in pending && w.exerciseNotes[name].orEmpty().isNotBlank() && editAnchor[name]==part.id
+            val editExerciseNote=name!=null && name !in pending && editAnchor[name]==part.id && !part.missing
             fun openRepair() {
                 if(repairSlots.size>1) choosePart=part.id else repairSlots.singleOrNull()?.let { repair(it,!part.missing) }
             }
@@ -347,26 +347,9 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
                 dismissButton={TextButton(onClick={setEditor=null;pickAfterRepair=false}){Text(stringResource(android.R.string.cancel))}})
         }
         if(exerciseEditor!=null || dayEditor) {
-            val name=exerciseEditor
-            val existing=if(name==null) session.notes else session.exerciseNotes[name].orEmpty()
-            val legacy=name!=null && session.sets.values.any { it.name==name && it.note.isNotBlank() }
-            var note by rememberSaveable(session.id,name,dayEditor) { mutableStateOf(existing) }
             fun close() { exerciseEditor=null;dayEditor=false;reviewBeforeShare=false }
-            fun persist(status:String?) {
-                val updated=if(name==null) session.copy(notes=note) else session.copy(exerciseNotes=session.exerciseNotes+(name to note),
-                    feedbackReviews=if(status!=null) session.feedbackReviews+(name to status)
-                        else if(note.isNotBlank() && session.feedbackReviews[name]=="confirmed") session.feedbackReviews
-                        else session.feedbackReviews-name)
-                onSave(updated) { if(it) close() }
-            }
-            AlertDialog(onDismissRequest={close()},title={Text(name ?: stringResource(R.string.day_feedback))},
-                text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    if(reviewBeforeShare) Text(stringResource(R.string.feedback_review_prompt))
-                    OutlinedTextField(note,{note=it.take(10000)},minLines=4)
-                    if(reviewBeforeShare && existing.isBlank() && note.isBlank() && !legacy) TextButton(onClick={persist("declined")},enabled=!saving) { Text(stringResource(R.string.feedback_decline)) }
-                }},
-                confirmButton={TextButton(enabled=!saving && (!reviewBeforeShare || note.isNotBlank() || legacy),onClick={persist(if(reviewBeforeShare) "confirmed" else null)}) {Text(stringResource(R.string.save_local))}},
-                dismissButton={TextButton(onClick={close()}){Text(stringResource(android.R.string.cancel))}})
+            CoachFeedbackDialog(session,exerciseEditor,reviewBeforeShare,allowLater=false,saving=saving,
+                onClose=::close,onSave={updated->onSave(updated) { if(it) close() }})
         }
         val warning=queue.parts.firstOrNull { it.id==warningPart && it.signature==warningSignature && it.missingVideo && !it.missing }
         if(warning!=null) AlertDialog(onDismissRequest={warningPart=null;warningSignature=null},

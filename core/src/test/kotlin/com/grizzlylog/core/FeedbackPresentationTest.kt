@@ -15,7 +15,7 @@ class FeedbackPresentationTest {
         assertEquals("Squat",FeedbackPresentation.exercise(q.parts.last(),slots,emptySet()))
         assertTrue(FeedbackPresentation.repairSlots(q.parts.first(),slots).isEmpty())
         val optionalPart=FeedbackPart("set:4:1","Row",missing=true)
-        assertTrue(FeedbackPresentation.repairSlots(optionalPart,slots).isEmpty())
+        assertEquals(listOf(optional),FeedbackPresentation.repairSlots(optionalPart,slots))
         val withNote=FeedbackWorkflow.queue("Tag 1",1,slots,emptyList(),mapOf("Row" to "Good"),"",exerciseFeedback=true)
         assertTrue(withNote.parts.any { FeedbackPresentation.exercise(it,slots,setOf("Row"))=="Row" })
     }

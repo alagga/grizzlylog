@@ -653,13 +653,13 @@
     <string name="help_plan_library_title">All training plans</string>
     <string name="help_plan_library_body">Tap the plan name for active and saved plans and their import reviews. The same view is in Settings. Replay the interactive introduction from the menu.</string>
     <string name="help_train_values_title">Enter actual values</string>
-    <string name="help_train_values_body">• kg: performed load; BW means no additional load.\n• Reps: performed count; RPE: effort (10 = maximal).\n• Small text is the target, previous values are below each set. A fixed coach weight is a target, not a completed set.</string>
+    <string name="help_train_values_body">• Reps: performed repetitions; kg: actual load (BW means no added weight); RPE: effort (10 = maximum).\n• The small target and previous week value remain visible. A fixed coach weight is a target, not a completed set.</string>
     <string name="help_train_reps_title">Repetition selection</string>
-    <string name="help_train_reps_body">Tap a number, or swipe the selected value right for ~ (imperfect) or left for ,5 (half). You can also tap the modifiers. Only one modifier is possible. Select it again to remove it. For older combined values, select one modifier or the whole number before confirming again. Not entered clears the field.</string>
+    <string name="help_train_reps_body">Scroll numbers through the highlighted centre row. Tap a number to select it; tap ~ (imperfect) or ,5 (half) beside the centre, or swipe the centre right for ~ or left for ,5. Only one modifier is possible. Selecting it again removes it. Not entered clears the field.</string>
     <string name="help_train_record_title">Confirm a set</string>
     <string name="help_train_record_body">Tap the check to save or reopen a set. A check without measurements records completion only; prescribed repetitions stay visible. Finish with Session RPE. Completed days show the saved score.</string>
     <string name="help_train_history_title">History and notes</string>
-    <string name="help_train_history_body">The previous week shows the same exercise on the same day. Open further history when needed. Exercise notes are editable locally.</string>
+    <string name="help_train_history_body">The previous week shows the same exercise on the same training day. Open further history when needed. Personal notes stay editable; older versions remain in history. Coach feedback is separate: add optional notes for required or filmed sets and the exercise overall.</string>
     <string name="help_train_video_title">Videos and set options</string>
     <string name="help_train_video_body">Red: video required. Green: video selected. Tap to select or replace; hold the green camera to unlink. The original stays intact. Tap or hold the set number for more options.</string>
     <string name="help_train_timer_title">Timer and finish</string>
@@ -667,7 +667,7 @@
     <string name="help_train_sync_title">Synchronization and safety</string>
     <string name="help_train_sync_body">Confirmed sets, notes and the Session RPE on workout completion sync when enabled. Coach targets are never overwritten. Offline or conflicting entries stay local. Tap the warning icon or Sync now; check Sheets and refresh before retrying. Feedback stays local.</string>
     <string name="help_feedback_edit_title">Edit feedback</string>
-    <string name="help_feedback_edit_body">Open a workout for messages and outstanding required feedback. Add feedback or select No feedback. Video requirements remain separate. Camera: select/replace video. Scissors: change trim using the original. Pencil: edit the message, not set values.</string>
+    <string name="help_feedback_edit_body">Coach feedback has separate fields for required or attached sets and an overall exercise note. The overall note goes with the last required set, or last video if no set is required. Set notes are optional; No feedback does not waive videos. Camera: select/replace. Scissors: trim the original. Pencil: edit feedback.</string>
     <string name="help_feedback_send_title">Share with your coach</string>
     <string name="help_feedback_send_body">Share messages in order. Prepare trims if needed and share when ready. The check is set when the share dialog opens, not when delivery is confirmed. Tap again if you did not send. Missing required videos may need confirmation.</string>
     <string name="help_feedback_archive_title">Archive days</string>
@@ -717,7 +717,7 @@
     <string name="help_stats_formula_title">How e1RM is calculated</string>
     <string name="help_stats_formula_body">RPE-adjusted Epley: weight × (1 + (reps + 10 − RPE) / 30). Only positive clean sets; a maximal single equals the load. Half or imperfect reps do not count for e1RM.</string>
     <string name="video_trim_title">Trim video</string>
-    <string name="video_trim_help">Drag the handles to set start and end in the original. Preview plays the selected range. Apply saves the trim; Later leaves it unchanged. Use original removes the trim. The original stays intact.</string>
+    <string name="video_trim_help">Drag the handles to set start and end in the original. After release, short selections automatically zoom for precision. Full video returns to the entire timeline without resetting the cut. Preview plays the selected range. Apply saves it; Later leaves it unchanged. Use original removes the trim.</string>
     <string name="video_trim_pause">Pause</string>
     <string name="video_trim_play">Preview</string>
     <string name="video_trim_reset">Reset</string>
@@ -776,4 +776,8 @@
     <string name="intro_connect_real">Connect your own plan</string>
     <string name="intro_plan_ready">Select your training block using the icon in the top right.</string>
     <string name="intro_accessory">Cable row</string>
+    <string name="coach_feedback">Coach feedback</string>
+    <string name="feedback_set_label">Set %1$d/%2$d</string>
+    <string name="video_zoom_selection">Zoom selection</string>
+    <string name="video_zoom_full">Full video</string>
 </resources>

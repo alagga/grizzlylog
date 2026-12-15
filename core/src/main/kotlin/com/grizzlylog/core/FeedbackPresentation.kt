@@ -23,7 +23,7 @@ object FeedbackPresentation {
         return when {
             part.missingVideo && slot.film && slot.grouped ->
                 slots.filter { it.group==slot.group && it.grouped && it.film }
-            part.missing && slot.film -> listOf(slot)
+            part.missing -> listOf(slot)
             part.missingVideo && slot.film -> listOf(slot)
             part.video!=null -> listOf(slot)
             else -> emptyList()

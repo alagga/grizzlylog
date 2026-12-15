@@ -653,13 +653,13 @@
     <string name="help_plan_library_title">Alle Trainingspläne</string>
     <string name="help_plan_library_body">Tippe auf den Plannamen für aktuelle und alte Pläne sowie deren Importprüfung. Dieselbe Übersicht gibt es in den Einstellungen. Interaktive Einführung im Menü erneut starten.</string>
     <string name="help_train_values_title">Ist-Werte eintragen</string>
-    <string name="help_train_values_body">• kg: tatsächliche Last; BW bedeutet ohne Zusatzgewicht.\n• Wdh.: ausgeführte Wiederholungen; RPE: Anstrengung (10 = maximal).\n• Klein steht der Sollwert, darunter der Vorwochenwert. Ein festes Coach-Gewicht ist eine Vorgabe, kein absolvierter Satz.</string>
+    <string name="help_train_values_body">• Wdh.: ausgeführte Wiederholungen; kg: tatsächliche Last (BW = ohne Zusatzgewicht); RPE: Anstrengung (10 = maximal).\n• Klein steht der Sollwert, darunter der Vorwochenwert. Ein festes Coach-Gewicht ist eine Vorgabe, kein absolvierter Satz.</string>
     <string name="help_train_reps_title">Wiederholungen auswählen</string>
-    <string name="help_train_reps_body">Zahl antippen oder beim ausgewählten Wert nach rechts für ~ (unsauber) bzw. nach links für ,5 (halb) wischen. Die Zusätze sind auch antippbar. Nur einer der beiden Zusätze ist möglich. Erneut wählen entfernt ihn. Bei älteren kombinierten Werten vor erneutem Abhaken einen Zusatz oder die ganze Zahl wählen. Keine Angabe leert das Feld.</string>
+    <string name="help_train_reps_body">Zahlen durch die markierte mittlere Zeile scrollen. Zahl antippen oder daneben ~ (unsauber) bzw. ,5 (halb) wählen. Nach rechts für ~ oder links für ,5 wischen. Nur ein Zusatz ist möglich; erneut wählen entfernt ihn. Keine Angabe leert das Feld.</string>
     <string name="help_train_record_title">Sätze bestätigen</string>
     <string name="help_train_record_body">Haken zum Speichern oder Wiederöffnen antippen. Ein Haken ohne Messwerte erfasst nur den Abschluss; die vorgegebenen Wiederholungen bleiben sichtbar. Beende das Training mit Session RPE. Abgeschlossene Tage zeigen den gespeicherten Wert.</string>
     <string name="help_train_history_title">Verlauf und Notizen</string>
-    <string name="help_train_history_body">Die Vorwoche zeigt dieselbe Übung am selben Trainingstag. Bei Bedarf den weiteren Verlauf öffnen. Übungsnotizen kannst du lokal bearbeiten.</string>
+    <string name="help_train_history_body">Die Vorwoche zeigt dieselbe Übung am selben Trainingstag. Bei Bedarf weiteren Verlauf öffnen. Persönliche Notizen bleiben bearbeitbar; alte Stände stehen im Verlauf. Coach Feedback ist separat: optionale Texte für Pflicht- oder gefilmte Sätze und die gesamte Übung.</string>
     <string name="help_train_video_title">Videos und Satzoptionen</string>
     <string name="help_train_video_body">Rot: Video verlangt. Grün: Video ausgewählt. Antippen zum Auswählen oder Ersetzen, grüne Kamera halten zum Entfernen der Verknüpfung. Das Original bleibt erhalten. Satznummer antippen oder halten für weitere Optionen.</string>
     <string name="help_train_timer_title">Timer und Abschluss</string>
@@ -667,7 +667,7 @@
     <string name="help_train_sync_title">Synchronisierung und Sicherheit</string>
     <string name="help_train_sync_body">Bestätigte Sätze, Notizen und die Session RPE beim Trainingsabschluss synchronisieren bei aktivem Sync. Coach-Vorgaben werden nie überschrieben. Offline oder bei Konflikten bleiben Einträge lokal. Warnsymbol oder Jetzt synchronisieren nutzen; vor erneutem Versuch Sheets prüfen und aktualisieren. Feedback bleibt lokal.</string>
     <string name="help_feedback_edit_title">Feedback bearbeiten</string>
-    <string name="help_feedback_edit_body">Trainingstag für Nachrichten und offene Pflichtpunkte öffnen. Feedback ergänzen oder Kein Feedback wählen. Videoanforderungen bleiben separat. Kamera: Video auswählen/ersetzen. Schere: Zuschnitt am Original ändern. Stift: Nachricht bearbeiten, nicht Satzwerte.</string>
+    <string name="help_feedback_edit_body">Coach Feedback bietet je Pflicht- oder gefilmtem Satz ein Textfeld und allgemeines Übungsfeedback. Letzteres wird mit dem letzten Pflichtsatz verschickt, sonst mit dem letzten Video. Satzfeedback ist optional; Kein Feedback hebt die Videopflicht nicht auf. Kamera: auswählen/ersetzen. Schere: Original zuschneiden. Stift: Feedback bearbeiten.</string>
     <string name="help_feedback_send_title">Mit dem Coach teilen</string>
     <string name="help_feedback_send_body">Nachrichten der Reihe nach teilen. Bereite Zuschnitte bei Bedarf vor und teile sie, sobald sie bereit sind. Der Haken wird beim Öffnen des Teilen-Dialogs gesetzt, nicht bei bestätigter Zustellung. Erneut tippen, wenn du nicht gesendet hast. Fehlende Pflichtvideos benötigen ggf. eine Bestätigung.</string>
     <string name="help_feedback_archive_title">Tage archivieren</string>
@@ -717,7 +717,7 @@
     <string name="help_stats_formula_title">Wie wird e1RM berechnet?</string>
     <string name="help_stats_formula_body">RPE-adjustierte Epley-Schätzung: Gewicht × (1 + (Wdh. + 10 − RPE) / 30). Nur saubere positive Sätze; ein maximaler Single entspricht dem Gewicht. Halbe oder unsaubere Wdh. zählen nicht zum e1RM.</string>
     <string name="video_trim_title">Video zuschneiden</string>
-    <string name="video_trim_help">Griffe auf Anfang und Ende des Originals ziehen. Vorschau spielt den gewählten Bereich. Übernehmen speichert den Zuschnitt, Später lässt ihn unverändert. Original verwenden entfernt den Zuschnitt. Das Original bleibt erhalten.</string>
+    <string name="video_trim_help">Griffe auf Anfang und Ende des Originals ziehen. Kurze Ausschnitte werden nach dem Loslassen automatisch vergrößert. Gesamtes Video zeigt wieder die volle Zeitleiste, ohne den Zuschnitt zurückzusetzen. Vorschau spielt den Ausschnitt. Übernehmen speichert ihn; Später lässt ihn unverändert. Original verwenden entfernt den Zuschnitt.</string>
     <string name="video_trim_pause">Pause</string>
     <string name="video_trim_play">Vorschau</string>
     <string name="video_trim_reset">Zurücksetzen</string>
@@ -776,4 +776,8 @@
     <string name="intro_connect_real">Eigenen Plan verbinden</string>
     <string name="intro_plan_ready">Wähle deinen Trainingsblock über das Symbol oben rechts.</string>
     <string name="intro_accessory">Kabelrudern</string>
+    <string name="coach_feedback">Coach Feedback</string>
+    <string name="feedback_set_label">Satz %1$d/%2$d</string>
+    <string name="video_zoom_selection">Ausschnitt vergrößern</string>
+    <string name="video_zoom_full">Gesamtes Video</string>
 </resources>

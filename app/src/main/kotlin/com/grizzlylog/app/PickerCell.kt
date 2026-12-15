@@ -1,9 +1,7 @@
 package com.grizzlylog.app
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import kotlinx.coroutines.delay
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -113,26 +111,13 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
                     contentPadding=PaddingValues(horizontal=8.dp,vertical=4.dp),colors=ButtonDefaults.textButtonColors(contentColor=colors.onSurfaceVariant)) {
                     Text(stringResource(R.string.picker_clear),style=MaterialTheme.typography.bodyMedium)
                 }
-                LazyColumn(state=state,modifier=Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                if(repGestures) RepWheel(options,index,value,halfLabel,roughLabel,threshold,
+                    onWhole={onChange(it);open=false},
+                    onModifier={notation,half->if(toggle(notation,half)) open=false})
+                else LazyColumn(state=state,modifier=Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                     items(options,key={it}) { choice->
                         val selected=PlanParser.decimal(choice)?.let { n->PlanParser.decimal(numericValue)?.compareTo(n)==0 }==true
-                        if(repGestures && selected) {
-                            val chosen=RepNotation.parse(value)
-                            if(chosen!=null) SelectedRepRow(chosen,choice,halfLabel,roughLabel,threshold,
-                                onWhole={onChange(choice);open=false},
-                                onModifier={half->toggle(chosen,half);open=false})
-                        } else {
-                            // Other rows are plain numbers. Swiping one still
-                            // selects its modifier, without displaying extra symbols.
-                            val swipeChoice=if(repGestures) Modifier.pointerInput(choice,threshold) {
-                                var dx=0f
-                                detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={
-                                    if(kotlin.math.abs(dx)>=threshold) RepNotation.parse(choice)?.let {
-                                        if(dx>=0f || it.whole<1000) { toggle(it,dx<0f);open=false }
-                                    }
-                                }) { pointer,amount->pointer.consume();dx+=amount }
-                            } else Modifier
-                            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).then(swipeChoice)
+                        Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
                             .background(if(selected) colors.onSurface.copy(alpha=.07f) else Color.Transparent,RoundedCornerShape(8.dp))
                             .selectable(selected=selected,role=Role.RadioButton,onClick={onChange(choice);open=false})
                             .padding(horizontal=10.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -143,7 +128,6 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
                                 style=MaterialTheme.typography.bodyLarge,fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Normal,
                                 color=colors.onSurface)
                             Spacer(Modifier.width(20.dp))
-                            }
                         }
                     }
                 }
@@ -155,63 +139,50 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
         }
     }
 }
-/** Exactly three slots in a clipped viewport. The strip translates as a
- * single unit; nothing wraps into the newly exposed space. */
+/** The centre is a fixed selection window. Only the numbers scroll;
+ * the modifiers stay at the same touch targets throughout a drag/fling. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SelectedRepRow(notation:RepNotation,choice:String,halfLabel:String,roughLabel:String,threshold:Float,
-                           onWhole:()->Unit,onModifier:(Boolean)->Unit) {
+private fun RepWheel(options:List<String>,startIndex:Int,value:String,halfLabel:String,roughLabel:String,threshold:Float,
+                     onWhole:(String)->Unit,onModifier:(RepNotation,Boolean)->Unit) {
     val colors=MaterialTheme.colorScheme
-    val currentModifier by rememberUpdatedState(onModifier)
-    var dragPx by remember(choice) { mutableFloatStateOf(0f) }
-    var dragging by remember(choice) { mutableStateOf(false) }
-    var settling by remember(choice) { mutableStateOf<Boolean?>(null) }
-    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min=48.dp)
-        .background(colors.onSurface.copy(alpha=.07f),RoundedCornerShape(8.dp))
-        .clipToBounds()) {
-        val slot=maxWidth/3
-        val slotPx=with(LocalDensity.current) { slot.toPx() }
-        val targetShift=when(settling) {
-            true -> -slot
-            false -> slot
-            null -> with(LocalDensity.current) { dragPx.toDp() }
-        }
-        val shift by animateDpAsState(targetShift,
-            animationSpec=if(dragging) snap() else tween(140),label="rep picker shift")
-        LaunchedEffect(settling) {
-            val half=settling ?: return@LaunchedEffect
-            // Finish sliding the opposite modifier out before closing.
-            delay(160)
-            currentModifier(half)
-        }
-        Box(Modifier.fillMaxWidth().heightIn(min=48.dp)
-            .pointerInput(choice,threshold,slotPx,notation.whole) {
-                detectHorizontalDragGestures(
-                    onDragStart={if(settling==null) { dragPx=0f;dragging=true }},
-                    onDragCancel={if(settling==null) { dragging=false;dragPx=0f }},
-                    onDragEnd={
-                        if(settling==null) {
-                            val dx=dragPx
-                            dragging=false
-                            if(kotlin.math.abs(dx)>=threshold && (dx>=0f || notation.whole<1000)) settling=dx<0f
-                            else dragPx=0f
-                        }
-                    }
-                ) { pointer,amount->
-                    pointer.consume()
-                    if(settling==null) dragPx=(dragPx+amount).coerceIn(-slotPx,slotPx)
+    val state=rememberLazyListState(startIndex)
+    val centerIndex by remember(state) { derivedStateOf {
+        val info=state.layoutInfo
+        val center=(info.viewportStartOffset+info.viewportEndOffset)/2
+        info.visibleItemsInfo.minByOrNull { kotlin.math.abs(it.offset+it.size/2-center) }?.index ?: startIndex
+    } }
+    val choice=options.getOrNull(centerIndex) ?: options[startIndex]
+    val notation=RepNotation.parse(value)?.takeIf { it.whole.toString()==choice } ?: RepNotation.parse(choice)!!
+    val current by rememberUpdatedState(notation)
+    val modifierAction by rememberUpdatedState(onModifier)
+    val rowHeight=48.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    Box(Modifier.fillMaxWidth().height(rowHeight*5).clipToBounds()
+        .pointerInput(threshold) {
+            var dx=0f
+            detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={
+                if(kotlin.math.abs(dx)>=threshold && (dx>=0f || current.whole<1000)) modifierAction(current,dx<0f)
+            }) { pointer,amount->pointer.consume();dx+=amount }
+        },contentAlignment=Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(rowHeight).background(colors.onSurface.copy(alpha=.07f),RoundedCornerShape(8.dp)))
+        LazyColumn(state=state,modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(vertical=rowHeight*2),
+            flingBehavior=rememberSnapFlingBehavior(lazyListState=state)) {
+            items(options,key={it}) { number->
+                val selected=number==choice
+                Box(Modifier.fillMaxWidth().height(rowHeight)
+                    .selectable(selected=selected,role=Role.RadioButton,onClick={onWhole(number)}),
+                    contentAlignment=Alignment.Center) {
+                    Text(number,style=MaterialTheme.typography.bodyLarge,
+                        fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color=if(selected && !notation.half && !notation.rough) colors.primary else colors.onSurface)
                 }
-            }) {
-            Row(Modifier.fillMaxWidth().absoluteOffset(x=shift),
-                verticalAlignment=Alignment.CenterVertically) {
-                RepModifierOption("~",roughLabel,notation.rough,settling==null,Modifier.weight(1f)) { onModifier(false) }
-                Box(Modifier.weight(1f).heightIn(min=48.dp)
-                    .selectable(selected=!notation.rough&&!notation.half,enabled=settling==null,
-                        role=Role.RadioButton,onClick=onWhole),contentAlignment=Alignment.Center) {
-                    Text(choice,style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.SemiBold,
-                        color=if(!notation.rough&&!notation.half) colors.primary else colors.onSurface)
-                }
-                RepModifierOption(",5",halfLabel,notation.half,settling==null&&notation.whole<1000,Modifier.weight(1f)) { onModifier(true) }
             }
+        }
+        // No centre overlay intercepts the wheel's vertical scrolling.
+        Row(Modifier.fillMaxWidth().height(rowHeight),verticalAlignment=Alignment.CenterVertically) {
+            RepModifierOption("~",roughLabel,notation.rough,true,Modifier.weight(1f)) { onModifier(notation,false) }
+            Spacer(Modifier.weight(1f))
+            RepModifierOption(",5",halfLabel,notation.half,notation.whole<1000,Modifier.weight(1f)) { onModifier(notation,true) }
         }
     }
 }
