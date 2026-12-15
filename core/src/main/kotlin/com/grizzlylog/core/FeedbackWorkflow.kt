@@ -46,9 +46,25 @@ object FeedbackWorkflow {
         val head=SetSnapshot(entry.key,entry.exercise,entry.index,entry.total,Prescription(null,null,null),entry.actual,false,entry.note.trim()).caption().orEmpty().trimEnd()
         return if(exerciseNote.isBlank()) head else head+"\n\n"+exerciseNote.trim()
     }
-    /** New workflow: film requirements and exercise feedback review are independent.
-     * Legacy set notes remain in captions, but new text is never required per set. */
-    private fun exerciseQueue(day:String,dayNumber:Int,slots:List<FeedbackSlot>?,entries:List<FeedbackEntry>,exerciseNotes:Map<String,String>,general:String,reopened:Set<String>):FeedbackQueue {
+    /** Film-marked individual slots, one chosen slot per grouped request, and
+     * any optional video or already-entered note. All are in plan/set order.
+     * Choose a grouped slot using the very same rule in the editor and queue. */
+    fun requiredKeys(slots:List<FeedbackSlot>,videoKeys:Set<String>,noteKeys:Set<String>,actualKeys:Set<String>):Set<String> {
+        val individual=slots.filter { it.film && !it.grouped }.map { it.key }
+        val grouped=slots.filter { it.grouped && it.film }.groupBy { it.group }.values.map { group->
+            (group.firstOrNull { it.key in videoKeys } ?: group.firstOrNull { it.key in noteKeys }
+                ?: group.firstOrNull { it.key in actualKeys } ?: group.first()).key
+        }
+        return (individual+grouped).toSet()
+    }
+
+    fun editorSlots(slots:List<FeedbackSlot>,videoKeys:Set<String>,noteKeys:Set<String>,actualKeys:Set<String>):List<FeedbackSlot> {
+        val required=requiredKeys(slots,videoKeys,noteKeys,actualKeys)
+        return slots.filter { it.key in required || it.key in videoKeys || it.key in noteKeys }
+    }
+
+    private fun exerciseQueue(day:String,dayNumber:Int,slots:List<FeedbackSlot>?,entries:List<FeedbackEntry>,exerciseNotes:Map<String,String>,general:String,reopened:Set<String>,
+                              draftNotes:Map<String,String>,draftVideos:Map<String,String>,legacyOrder:Set<String>):FeedbackQueue {
         val source=slots.orEmpty()
         val byKey=entries.associateBy { it.key }
         val ordered=(source.map { it.key }+entries.map { it.key }).distinct()
@@ -56,39 +72,53 @@ object FeedbackWorkflow {
         val body=mutableListOf<FeedbackPart>()
         for(name in exercises) {
             val es=source.filter { it.exercise==name }
-            fun entry(key:String):FeedbackEntry? = if(key in reopened) null else byKey[key]?.takeIf { it.exercise==name } ?: es.firstOrNull { it.key==key }?.let { s->
-                s.actual?.let { FeedbackEntry(s.key,s.exercise,s.index,s.total,it) }
+            fun entry(key:String):FeedbackEntry? {
+                if(key in reopened) return null
+                val item=byKey[key]?.takeIf { it.exercise==name } ?: es.firstOrNull { it.key==key }?.let { s->
+                    s.actual?.let { FeedbackEntry(s.key,s.exercise,s.index,s.total,it) }
+                } ?: return null
+                return item.copy(note=draftNotes[key] ?: item.note,video=item.video ?: draftVideos[key])
             }
-            val groups=es.filter { it.grouped && it.film }.map { it.group }.distinct()
-            val chosen=groups.associateWith { g->
-                val candidates=es.filter { it.group==g }.mapNotNull { entry(it.key) }
-                (candidates.firstOrNull { !it.video.isNullOrBlank() } ?: candidates.firstOrNull { it.note.isNotBlank() } ?: candidates.firstOrNull())?.key
+            val candidates=ordered.mapNotNull(::entry)
+            val videoKeys=es.map { it.key }.filter { byKey[it]?.video!=null || draftVideos[it]!=null }.toSet()
+            val noteKeys=es.map { it.key }.filter { (draftNotes[it] ?: byKey[it]?.note).orEmpty().isNotBlank() }.toSet()
+            val actualKeys=candidates.map { it.key }.toSet()
+            val unchosenGroups=es.filter { it.grouped && it.film }.groupBy { it.group }.filterValues { group->
+                group.none { it.key in videoKeys || it.key in noteKeys || it.key in actualKeys }
             }
-            val required=es.filter { it.film && !it.grouped }.map { it.key }.toSet()+chosen.values.filterNotNull()
-            val shareable=ordered.mapNotNull(::entry).filter { it.key in required || it.note.isNotBlank() || !it.video.isNullOrBlank() }
+            val required=requiredKeys(es,videoKeys,noteKeys,actualKeys)-unchosenGroups.values.flatten().map { it.key }.toSet()
+            val shareable=candidates.filter { it.key in required || it.note.isNotBlank() || !it.video.isNullOrBlank() }
             val exNote=exerciseNotes[name].orEmpty()
-            val attach=(shareable.firstOrNull { !it.video.isNullOrBlank() } ?: shareable.firstOrNull())?.key
+            // Old already-shared exercises retain their historical caption placement
+            // until the athlete deliberately edits that exercise's feedback.
+            val attach=if(name in legacyOrder)
+                (shareable.firstOrNull { !it.video.isNullOrBlank() } ?: shareable.firstOrNull())?.key
+            else ordered.lastOrNull { it in required }
+                ?: ordered.lastOrNull { key->shareable.any { it.key==key && it.video!=null } || key in videoKeys }
+                ?: shareable.lastOrNull()?.key
             for(key in ordered) {
                 val slot=es.firstOrNull { it.key==key }
                 val item=entry(key)
-                if((key in required || (key in reopened && byKey[key]?.let { it.exercise==name && (it.note.isNotBlank() || !it.video.isNullOrBlank()) }==true)) && item==null) {
-                    body.add(FeedbackPart("set:"+key,name+" · "+(slot?.index ?: 1),missing=true))
+                if(item==null && (key in required || (slot!=null && (key in noteKeys || key in videoKeys)) ||
+                            (key in reopened && byKey[key]?.let { it.exercise==name && (it.note.isNotBlank() || !it.video.isNullOrBlank()) }==true))) {
+                    body.add(FeedbackPart("set:"+key,name+" · "+(slot?.index ?: byKey[key]?.index ?: 1),missing=true))
                 } else if(item!=null && item in shareable) {
                     val text=if(item.note.isNotBlank()) caption(item,if(key==attach) exNote else "")
                         else caption(item).trimEnd().removeSuffix(":")+(if(key==attach && exNote.isNotBlank()) ": "+exNote.trim() else "")
                     body.add(FeedbackPart("set:"+key,text,item.video,missingVideo=key in required && item.video.isNullOrBlank()))
                 }
             }
-            for(g in groups) if(chosen[g]==null) body.add(FeedbackPart("group:"+g,name,missing=true))
-            if(exNote.isNotBlank() && attach==null) body.add(FeedbackPart("exercise:"+PlanParser.digest(name),ExerciseNames.feedbackName(name)+": "+exNote.trim()))
+            for(g in unchosenGroups.keys) body.add(FeedbackPart("group:"+g,name,missing=true))
+            if(exNote.isNotBlank() && attach==null && unchosenGroups.isEmpty()) body.add(FeedbackPart("exercise:"+PlanParser.digest(name),ExerciseNames.feedbackName(name)+": "+exNote.trim()))
         }
         if(general.isNotBlank()) body.add(FeedbackPart("day",general.trim()))
         if(body.isEmpty()) return FeedbackQueue(emptyList(),slots!=null)
         val heading=if(day.isNotBlank()) "$day Training:" else "Tag $dayNumber Training:"
         return FeedbackQueue(listOf(FeedbackPart("heading",heading))+body,slots!=null)
     }
-    fun queue(day:String,dayNumber:Int,slots:List<FeedbackSlot>?,entries:List<FeedbackEntry>,exerciseNotes:Map<String,String>,general:String,exerciseFeedback:Boolean=false,reopened:Set<String> = emptySet()):FeedbackQueue {
-        if(exerciseFeedback) return exerciseQueue(day,dayNumber,slots,entries,exerciseNotes,general,reopened)
+    fun queue(day:String,dayNumber:Int,slots:List<FeedbackSlot>?,entries:List<FeedbackEntry>,exerciseNotes:Map<String,String>,general:String,exerciseFeedback:Boolean=false,reopened:Set<String> = emptySet(),
+              draftNotes:Map<String,String> = emptyMap(),draftVideos:Map<String,String> = emptyMap(),legacyOrder:Set<String> = emptySet()):FeedbackQueue {
+        if(exerciseFeedback) return exerciseQueue(day,dayNumber,slots,entries,exerciseNotes,general,reopened,draftNotes,draftVideos,legacyOrder)
         val source=slots.orEmpty()
         val byKey=entries.associateBy { it.key }
         val ordered=(source.map { it.key }+entries.map { it.key }).distinct()

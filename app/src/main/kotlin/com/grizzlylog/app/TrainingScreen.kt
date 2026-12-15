@@ -178,8 +178,8 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
         }
         val editable=!saving && !checked
         val emptyChecked=checked && initial==null && sourceMarker==null && session.checked(k)
-        NumericCell(if(emptyChecked) "" else kg,{kg=it},"kg",s.targetKg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),compact,bodyweight=bodyweight)
         PickerCell(reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(reps),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact,repGestures=true)
+        NumericCell(if(emptyChecked) "" else kg,{kg=it},"kg",s.targetKg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),compact,bodyweight=bodyweight)
         PickerCell(if(emptyChecked) "" else rpe,{rpe=it},"RPE",s.rpe,TrainingInputs.rpeChoices,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact)
         FilledIconButton(onClick={
             if(checked) {
@@ -202,7 +202,6 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
         modifier=Modifier.padding(start=if(compact) 52.dp else 0.dp),
         style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(local?.note?.isNotBlank()==true) Text(local.note,style=MaterialTheme.typography.bodySmall)
-
 }
 
 private fun Color.luminanceCompat():Float=red*.2126f+green*.7152f+blue*.0722f
@@ -337,7 +336,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                                 if(!e.warmup) IconButton(onClick={feedbackReview=done && e.sets.any { it.film };feedback=e.name},enabled=!saving) {
                                     val status=session.feedbackReviews[e.name]
                                     val pending=done && e.sets.any { it.film } && status !in setOf("confirmed","declined")
-                                    val hasText=session.exerciseNotes[e.name].orEmpty().isNotBlank()
+                                    val hasText=session.hasExerciseFeedback(e.name)
                                     val icon=when {
                                         status=="confirmed" -> R.drawable.ic_feedback_done
                                         status=="declined" -> R.drawable.ic_feedback_declined
@@ -394,8 +393,8 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                             val compact=maxWidth>=280.dp && LocalDensity.current.fontScale<=1.2f
                             Column(verticalArrangement=Arrangement.spacedBy(if(compact) 3.dp else 6.dp)) {
                                 if(compact) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
-                                    Text(stringResource(R.string.set_short),style=MaterialTheme.typography.labelSmall,modifier=Modifier.width(38.dp),textAlign=TextAlign.Center)
-                                    for(label in listOf("kg",stringResource(R.string.reps_short),"RPE")) Text(label,style=MaterialTheme.typography.labelSmall,modifier=Modifier.weight(1f),textAlign=TextAlign.Center,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(stringResource(R.string.set_short),style=MaterialTheme.typography.labelSmall,modifier=Modifier.width(48.dp),textAlign=TextAlign.Center)
+                                    for(label in listOf(stringResource(R.string.reps_short),"kg","RPE")) Text(label,style=MaterialTheme.typography.labelSmall,modifier=Modifier.weight(1f),textAlign=TextAlign.Center,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(Modifier.width(48.dp))
                                 }
                                 for(s in e.sets) key(session.id,e.row,s.index) {
@@ -426,7 +425,6 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
         var content by rememberSaveable(name) { mutableStateOf(merged.first) }
         AlertDialog(onDismissRequest={personal=null},title={Text(stringResource(R.string.personal_notes)+" · "+name)},
             text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.personal_note_info),style=MaterialTheme.typography.bodySmall)
                 OutlinedTextField(content,{content=it.take(10000)},modifier=Modifier.fillMaxWidth(),minLines=4)
             }},confirmButton={TextButton(enabled=!saving,onClick={
                 val baseline=openedBaseline?.takeIf { it==currentBaseline }
@@ -488,25 +486,10 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
         }
     }
     feedback?.let { name ->
-        val initial=if(name.isBlank()) session.notes else session.exerciseNotes[name].orEmpty()
-        val legacy=name.isNotBlank() && session.sets.values.any { it.name==name && it.note.isNotBlank() }
-        var content by rememberSaveable(name) { mutableStateOf(initial) }
-        fun persist(status:String?) {
-            val updated=if(name.isBlank()) session.copy(notes=content) else session.copy(exerciseNotes=session.exerciseNotes+(name to content),
-                feedbackReviews=if(status==null) session.feedbackReviews-name else session.feedbackReviews+(name to status))
-            onSaveResult(updated) { if(it){feedback=null;feedbackReview=false;onEvent("feedback_saved")} }
-        }
-        AlertDialog(onDismissRequest={if(!feedbackReview) feedback=null},title={Text(if(name.isBlank()) stringResource(R.string.day_feedback) else name)},
-            text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                if(feedbackReview) Text(stringResource(R.string.feedback_review_prompt))
-                OutlinedTextField(content,{content=it.take(10000)},modifier=Modifier.fillMaxWidth(),minLines=4)
-                if(feedbackReview) {
-                    TextButton(onClick={persist("later")},enabled=!saving){Text(stringResource(R.string.feedback_later))}
-                    if(initial.isBlank() && content.isBlank() && !legacy) TextButton(onClick={persist("declined")},enabled=!saving){Text(stringResource(R.string.feedback_decline))}
-                }
-            }},
-            confirmButton={TextButton(onClick={persist(if(feedbackReview) "confirmed" else null)},enabled=!saving && (!feedbackReview || content.isNotBlank() || legacy)){Text(stringResource(R.string.save_local))}},
-            dismissButton={if(!feedbackReview) TextButton(onClick={feedback=null}){Text(stringResource(android.R.string.cancel))}})
+        CoachFeedbackDialog(session,name.takeIf { it.isNotBlank() },feedbackReview,allowLater=true,saving=saving,
+            onClose={feedback=null;feedbackReview=false},onSave={ updated->
+                onSaveResult(updated) { if(it){feedback=null;feedbackReview=false;onEvent("feedback_saved")} }
+            })
     }
     if(finish) {
         var rpe by rememberSaveable(session.id) { mutableStateOf(session.rpe) }

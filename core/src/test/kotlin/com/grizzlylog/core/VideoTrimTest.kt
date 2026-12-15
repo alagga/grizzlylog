@@ -3,6 +3,18 @@ package com.grizzlylog.core
 import kotlin.test.*
 
 class VideoTrimTest {
+    @Test fun timelineZoomContainsTheExactCutAndClampsToOriginal() {
+        val full=VideoTimelineWindow.full(60000)
+        assertTrue(full.shouldZoom(10000,11000))
+        assertFalse(full.shouldZoom(10000,50000))
+        assertEquals(VideoTimelineWindow(9500,11500),VideoTimelineWindow.around(60000,10000,11000))
+        assertEquals(VideoTimelineWindow(0,2000),VideoTimelineWindow.around(60000,0,1000))
+        assertEquals(VideoTimelineWindow(58000,60000),VideoTimelineWindow.around(60000,59000,60000))
+        assertEquals(VideoTimelineWindow(0,300),VideoTimelineWindow.around(300,100,200))
+        val tiny=VideoTimelineWindow.around(60000,10000,10001)
+        assertEquals(500L,tiny.span)
+        assertFalse(tiny.shouldZoom(10000,10001))
+    }
     @Test fun cutsUseAbsoluteOriginalAndInvalidateOnlyChangedMedia() {
         val a=VideoTrim("content://example/video",1000,9000)
         val b=a.copy(startMs=2000,endMs=11000)

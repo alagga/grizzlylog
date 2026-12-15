@@ -63,7 +63,8 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     val feedbackReviews:Map<String,String> = emptyMap(),val noteRevisions:Map<String,List<PersonalNote>> = emptyMap(),
     val feedbackArchived:Boolean=false,val videoDrafts:Map<String,String> = emptyMap(),
     val filmMoves:Map<String,String> = emptyMap(),val restoredMediaReceipts:Set<String> = emptySet(),
-    val videoTrims:Map<String,VideoTrim> = emptyMap()) {
+    val videoTrims:Map<String,VideoTrim> = emptyMap(),
+    val setFeedbackDrafts:Map<String,String> = emptyMap(),val legacyFeedbackOrder:Set<String> = emptySet()) {
     // Only confirmed outbound data participates in sync scheduling; timer, media
     // and feedback changes must not restart the debounce or trigger a write scan.
     val writeIntent by lazy(LazyThreadSafetyMode.PUBLICATION) {
@@ -89,8 +90,9 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
         feedbackSlots?.let { FeedbackWorkflow.effectiveSlots(it,filmMoves) }
     }
     fun confirmSet(key:String,value:LocalSet?,name:String)=copy(
-        sets=if(value==null) sets else sets+(key to value.copy(video=value.video ?: videoFor(key))),
+        sets=if(value==null) sets else sets+(key to value.copy(video=value.video ?: videoFor(key),note=setFeedbackDrafts[key] ?: value.note)),
         videoDrafts=if(value==null) videoDrafts else videoDrafts-key,
+        setFeedbackDrafts=if(value==null) setFeedbackDrafts else setFeedbackDrafts-key,
         checkedItems=if(value==null) checkedItems+key else checkedItems-key,
         reopenedKeys=reopenedKeys-key,feedbackReviews=feedbackReviews-name)
     fun pendingExerciseFeedback(forSharing:Boolean=false):List<String> = feedbackSlots.orEmpty().filter { it.film }.map { it.exercise }.distinct().filter { name->
@@ -106,11 +108,31 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
             importedKeys=done)
     }
     fun progress():Pair<Int,Int>?=progressKeys?.let { keys->keys.count { setComplete(it) } to keys.size }
+    fun setFeedback(key:String)=setFeedbackDrafts[key] ?: sets[key]?.note.orEmpty()
+    fun feedbackEditorSlots(name:String):List<FeedbackSlot> {
+        val source=effectiveFeedbackSlots.orEmpty()
+        val sourceKeys=source.map { it.key }.toSet()
+        val all=source+sets.values.filter { it.key !in sourceKeys }.map {
+            FeedbackSlot(it.key,it.name,it.number,it.total,it.key.substringBefore(':'),false,false,it.actual)
+        }
+        val slots=all.filter { it.exercise==name }
+        return FeedbackWorkflow.editorSlots(slots,slots.filter { videoFor(it.key)!=null }.map { it.key }.toSet(),
+            slots.filter { setFeedback(it.key).isNotBlank() }.map { it.key }.toSet(),
+            slots.filter { it.key !in reopenedKeys && (it.key in sets || it.actual!=null) }.map { it.key }.toSet())
+    }
+    fun hasExerciseFeedback(name:String)=exerciseNotes[name].orEmpty().isNotBlank() || feedbackEditorSlots(name).any { setFeedback(it.key).isNotBlank() }
+    fun saveExerciseFeedback(name:String,overall:String,notesBySet:Map<String,String>,status:String?):LocalSession {
+        val valid=feedbackEditorSlots(name).map { it.key }.toSet()
+        val edited=notesBySet.filterKeys { it in valid }.mapValues { it.value.take(10000) }
+        val updatedSets=sets.mapValues { (key,set)->edited[key]?.let { set.copy(note=it) } ?: set }
+        val drafts=(setFeedbackDrafts+edited.filterKeys { it !in sets }).filterValues { it.isNotBlank() }
+        return copy(sets=updatedSets,setFeedbackDrafts=drafts,exerciseNotes=exerciseNotes+(name to overall.take(10000)),
+            feedbackReviews=if(status==null) feedbackReviews-name else feedbackReviews+(name to status),
+            legacyFeedbackOrder=legacyFeedbackOrder-name)
+    }
     private val feedbackQueue by lazy(LazyThreadSafetyMode.PUBLICATION) { FeedbackWorkflow.queue(day,dayNumber,effectiveFeedbackSlots,sets.values.map {
         FeedbackEntry(it.key,it.name,it.number,it.total,it.actual,it.note,it.video)
-    }+effectiveFeedbackSlots.orEmpty().filter { it.key !in sets && it.key in videoDrafts && it.key !in reopenedKeys && it.actual!=null }.map {
-        FeedbackEntry(it.key,it.exercise,it.index,it.total,requireNotNull(it.actual),video=videoDrafts[it.key])
-    },exerciseNotes,notes,exerciseFeedback=true,reopened=reopenedKeys) }
+    },exerciseNotes,notes,exerciseFeedback=true,reopened=reopenedKeys,draftNotes=setFeedbackDrafts,draftVideos=videoDrafts,legacyOrder=legacyFeedbackOrder) }
     fun trimFor(key:String):VideoTrim?=videoTrims[key]?.takeIf { videoFor(key)==it.original }
     private val trimmedQueue by lazy(LazyThreadSafetyMode.PUBLICATION) {
         feedbackQueue.copy(parts=feedbackQueue.parts.map { part->
@@ -145,6 +167,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
         .put("progressKeys",progressKeys?.let { JSONArray(it.toList()) } ?: JSONObject.NULL).put("importedKeys",JSONArray(importedKeys.toList()))
         .put("reopenedKeys",JSONArray(reopenedKeys.toList())).put("restHiddenFor",restHiddenFor ?: JSONObject.NULL)
         .put("noteRevisions",JSONObject(noteRevisions.mapValues { (_,v)->JSONArray(v.map { it.json() }) }))
+        .put("setFeedbackDrafts",JSONObject(setFeedbackDrafts)).put("legacyFeedbackOrder",JSONArray(legacyFeedbackOrder.toList()))
         .put("videoTrims",JSONObject(videoTrims.mapValues { (_,v)->JSONObject().put("original",v.original).put("start",v.startMs).put("end",v.endMs) }))
         .put("videoDrafts",JSONObject(videoDrafts)).put("filmMoves",JSONObject(filmMoves)).put("restoredMediaReceipts",JSONArray(restoredMediaReceipts.toList())).put("feedbackArchived",feedbackArchived).put("feedbackReviews",JSONObject(feedbackReviews)).put("feedbackSlots",feedbackSlots?.let { slots->JSONArray(slots.map { s->
             JSONObject().put("key",s.key).put("exercise",s.exercise).put("index",s.index).put("total",s.total)
@@ -198,7 +221,15 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
                             val v=trims.getJSONObject(key)
                             VideoTrim(v.getString("original"),v.getLong("start"),v.getLong("end"))
                         }
-                    }.orEmpty()).also {
+                    }.orEmpty(),readStringMap(o,"setFeedbackDrafts"),o.optJSONArray("legacyFeedbackOrder")?.let { a->
+                        require(a.length()<=1000);(0 until a.length()).map { a.getString(it) }.toSet()
+                    } ?: if(receipts.length()>0) (
+                        slots.orEmpty().filter { receipts.has("set:"+it.key) }.map { it.exercise }+
+                        sets.filter { receipts.has("set:"+it.key) }.map { it.name }+
+                        e.keys().asSequence().filter { receipts.has("exercise:"+PlanParser.digest(it)) }.toList()
+                    ).toSet() else emptySet()).also {
+                    require(it.setFeedbackDrafts.all { (key,note)->key.length in 1..160 && note.length<=10000 })
+                    require(it.legacyFeedbackOrder.size<=1000)
                     require(it.id.length in 1..100 && it.dayNumber in 1..100 && it.notes.length<=20000)
                     require(it.context.matches(Regex("[0-9a-f]{64}")) && it.fingerprint.matches(Regex("[0-9a-f]{64}")))
                     require(it.sheetScope.isBlank() || it.sheetScope.matches(Regex("[0-9a-f]{64}")))
