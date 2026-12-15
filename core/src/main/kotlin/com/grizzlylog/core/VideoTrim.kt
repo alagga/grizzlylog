@@ -28,3 +28,17 @@ object VideoRetention {
         return now-shared>=retentionDays.takeIf { it in days }!!.toLong()*DAY_MS
     }
 }
+
+// The first-use decision is separate from the automatic editor preference:
+// a manual edit is always available, even when automatic offering is disabled.
+data class VideoOptions(val offer:Boolean,val prepare:Boolean,val days:Int) {
+    init { require(days in VideoRetention.days) }
+}
+enum class VideoOpenAction { SETUP, EDITOR, NONE }
+object VideoFirstUse {
+    fun action(confirmed:Boolean,offer:Boolean,explicit:Boolean):VideoOpenAction =
+        if(!confirmed) VideoOpenAction.SETUP
+        else if(offer || explicit) VideoOpenAction.EDITOR else VideoOpenAction.NONE
+    fun afterSetup(offer:Boolean,explicit:Boolean):VideoOpenAction =
+        action(true,offer,explicit)
+}

@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.grizzlylog.core.VideoTrim
 import com.grizzlylog.core.VideoRetention
+import com.grizzlylog.core.VideoOptions
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToLong
@@ -112,16 +114,14 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
 }
 
 @Composable
-fun VideoSettings(offer:Boolean,prepare:Boolean,days:Int,bytes:Long,onOffer:(Boolean)->Unit,onPrepare:(Boolean)->Unit,
-                  onDays:(Int)->Unit,onClear:()->Unit) {
+private fun VideoPreferenceControls(offer:Boolean,prepare:Boolean,days:Int,onOffer:(Boolean)->Unit,
+                                    onPrepare:(Boolean)->Unit,onDays:(Int)->Unit) {
     var menu by remember { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf(false) }
     fun label(value:Int):Int=when(value) {
         1->R.string.video_retention_day;2->R.string.video_retention_two;3->R.string.video_retention_three
         7->R.string.video_retention_week;30->R.string.video_retention_month;else->R.string.video_retention_forever
     }
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.video_settings),style=MaterialTheme.typography.titleMedium)
         SettingsToggle(stringResource(R.string.video_offer_trim),stringResource(R.string.video_offer_trim_info),offer,onChange=onOffer)
         SettingsToggle(stringResource(R.string.video_prepare),stringResource(R.string.video_prepare_info),prepare,onChange=onPrepare)
         if(prepare) {
@@ -135,6 +135,32 @@ fun VideoSettings(offer:Boolean,prepare:Boolean,days:Int,bytes:Long,onOffer:(Boo
                 }
             }
         } else Text(stringResource(R.string.video_prepare_off_info),style=MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** No preference or video mutation until the user explicitly saves the draft. */
+@Composable
+fun VideoSetupDialog(initial:VideoOptions,onSave:(VideoOptions)->Unit,onLater:()->Unit) {
+    var offer by rememberSaveable { mutableStateOf(initial.offer) }
+    var prepare by rememberSaveable { mutableStateOf(initial.prepare) }
+    var days by rememberSaveable { mutableIntStateOf(initial.days) }
+    AlertDialog(onDismissRequest=onLater,title={Text(stringResource(R.string.video_setup_title))},
+        text={Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            VideoPreferenceControls(offer,prepare,days,{offer=it},{prepare=it},{days=it})
+            Text(stringResource(R.string.video_setup_settings_hint),style=MaterialTheme.typography.bodySmall,
+                color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }},
+        confirmButton={TextButton(onClick={onSave(VideoOptions(offer,prepare,days))}) {Text(stringResource(R.string.video_setup_save))}},
+        dismissButton={TextButton(onClick=onLater){Text(stringResource(R.string.video_setup_ask_later))}})
+}
+
+@Composable
+fun VideoSettings(offer:Boolean,prepare:Boolean,days:Int,bytes:Long,onOffer:(Boolean)->Unit,onPrepare:(Boolean)->Unit,
+                  onDays:(Int)->Unit,onClear:()->Unit) {
+    var confirm by remember { mutableStateOf(false) }
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.video_settings),style=MaterialTheme.typography.titleMedium)
+        VideoPreferenceControls(offer,prepare,days,onOffer,onPrepare,onDays)
         Text(stringResource(R.string.video_cache_size,bytes/1048576.0),style=MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick={confirm=true},enabled=bytes>0,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.video_cache_clear))}
     }

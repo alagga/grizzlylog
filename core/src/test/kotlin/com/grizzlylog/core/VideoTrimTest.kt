@@ -16,6 +16,18 @@ class VideoTrimTest {
         assertFailsWith<IllegalArgumentException>{VideoTrim("file:///wrong",0,100)}
         assertFailsWith<IllegalArgumentException>{VideoTrim(a.original,100,100)}
     }
+    @Test fun firstUseAndDeferredSetupRespectManualEditing() {
+        for(offer in listOf(false,true)) for(explicit in listOf(false,true)) {
+            assertEquals(VideoOpenAction.SETUP,VideoFirstUse.action(false,offer,explicit))
+            val expected=if(offer || explicit) VideoOpenAction.EDITOR else VideoOpenAction.NONE
+            assertEquals(expected,VideoFirstUse.action(true,offer,explicit))
+            assertEquals(expected,VideoFirstUse.afterSetup(offer,explicit))
+            // Deferral leaves confirmation false: next selection asks again.
+            assertEquals(VideoOpenAction.SETUP,VideoFirstUse.action(false,offer,explicit))
+        }
+        assertEquals(3,VideoOptions(true,true,VideoRetention.DEFAULT_DAYS).days)
+        assertFailsWith<IllegalArgumentException>{VideoOptions(true,true,0)}
+    }
     @Test fun retentionProtectsPendingAndRecentHandoff() {
         val day=VideoRetention.DAY_MS
         fun expired(age:Long,shared:Long?=0,referenced:Boolean=true,pending:Boolean=false,prepare:Boolean=true,days:Int=3,manual:Boolean=false)=
