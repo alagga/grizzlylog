@@ -111,3 +111,5 @@ Build 80 candidate: P0 training usability refinement (separate coach feedback fi
 Build 81 candidate: P0 settings introduction placement and P1 narrow fix for blank date-formatted verified set-RPE result destinations identified by read-only test-copy comparison. All existing write protections retained; no formatting mutations, no developer writes, no P0–P3 deviation. Continue on-device repair/normal and offline acceptance, GL-009.
 
 Build 82 candidate: GL-008 usability refinement, no priority change. Central Help settings for replay plus reset of optional info boxes and tour status; preserve data, import acknowledgements, sync and explicit settings. Revision-aware statistics notice restores even if retained navigation state already acknowledged it. Continue P1 copy acceptance and GL-009; no main release.
+
+Build 83 combines Build 82 settings change with P1 correction per owner: reserve set-RPE column for coach targets, verified Ist-Kg result conversion for prefilled scalar and fixed reps, old split results read-only. Same copy acceptance and GL-009 remain pending; no main release.

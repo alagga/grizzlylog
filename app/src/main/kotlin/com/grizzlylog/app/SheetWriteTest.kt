@@ -38,7 +38,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
         }
     }
     private fun base(req:TestWriteRequest)="https://sheets.googleapis.com/v4/spreadsheets/"+req.sheet
-    private data class Observed(val snapshot:CellSnapshot,val formatted:String,val dateFormatted:Boolean)
+    private data class Observed(val snapshot:CellSnapshot,val formatted:String,val dateFormatted:Boolean,val fixedWeightInput:Boolean)
     private data class Block(val window:GridReadWindow,val json:JSONObject) {
         fun cell(row:Int,col:Int):JSONObject = json.optJSONArray("rowData")?.optJSONObject(row-window.firstRow)
             ?.optJSONArray("values")?.optJSONObject(col-window.firstColumn) ?: JSONObject()
@@ -163,13 +163,15 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
             val derived=type=="blank" && (cell.optJSONObject("effectiveValue")?.length() ?: 0)>0
             val effective=cell.optJSONObject("effectiveValue")
             val dateFormatted=date(cell)
-            val dateUnsafe=dateFormatted && !DateFormattedRpeWrite.permitsRaw(t.field,type,value,formatted,
-                (effective?.length() ?: 0)>0,effective?.takeIf { it.has("stringValue") }?.getString("stringValue"))
+            val dateUnsafe=dateFormatted
+            val fixedWeightInput=FixedWeightActualWrite.matchesRaw(t.cell.before,type,value,formatted,
+                effective?.takeIf { it.has("stringValue") }?.getString("stringValue"),
+                effective?.takeIf { it.has("numberValue") }?.get("numberValue")?.toString())
             val special=cell.has("dataValidation") || cell.has("pivotTable") || cell.has("dataSourceTable") || cell.has("dataSourceFormula") || dateUnsafe
             val rich=(cell.optJSONArray("textFormatRuns")?.length() ?: 0)>0 || cell.optString("hyperlink").isNotBlank() ||
                 listOf("effectiveFormat","userEnteredFormat").any { cell.optJSONObject(it)?.optJSONObject("textFormat")?.optJSONObject("link")!=null }
             Observed(CellSnapshot(CellIdentity(req.sheet,req.tab.id,n.row,n.column,req.candidate.fingerprint),value,type,t.field,
-                hidden,type=="formula" || derived,protectedCell,rich,mergeSafe && !special && !(type=="blank" && formatted.isNotBlank())),formatted,dateFormatted)
+                hidden,type=="formula" || derived,protectedCell,rich,mergeSafe && !special && !(type=="blank" && formatted.isNotBlank())),formatted,dateFormatted,fixedWeightInput)
         }
     }
 
@@ -220,7 +222,9 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
                 val offset=when(t.field) {
                     AthleteField.ACTUAL -> 2
                     AthleteField.VARIABLE_REPS -> 1
-                    AthleteField.SET_RPE -> 4
+                    AthleteField.SET_RPE -> return false // reserved for coach prescriptions
+                    AthleteField.FIXED_WEIGHT_ACTUAL -> return n.column==plan.week.startColumn+2 && n.merge==null &&
+                        plan.exercises.any { e->e.sets.any { s->s.row==n.row && FixedWeightActualWrite.permits(e,s,n.before,t.after) } }
                     AthleteField.NOTES -> return n.column==plan.week.startColumn+5
                     AthleteField.SESSION_RPE -> return SessionRpeWrite.destination(plan,cached.grid)==n &&
                         SessionRpeWrite.score(t.after)?.let { SessionRpeWrite.format(n.before,it)==t.after }==true
@@ -229,7 +233,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
                     plan.exercises.any { e->
                         if(e.warmup) offset==2 && n.row==e.row
                         else !e.countMismatch && e.sets.any { s->s.row==n.row && s.resultOffset==offset &&
-                            (offset==2 || s.coachWeight.isNotBlank()) }
+                            (if(offset==2) s.coachWeight.isBlank() else s.coachWeight.isNotBlank()) }
                     }
             }
             if(plan.fingerprint!=c.fingerprint || plan.day.headerRow!=c.dayRow || plan.week.startColumn!=c.weekColumn ||
@@ -238,12 +242,16 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
             val windows=WriteGuard.windows(cached.grid,plan) ?: return conflict("guard_windows")
             if(targets.any { !WriteGuard.contains(windows,it.cell.row,it.cell.column) }) return conflict("outside_guard")
             val readback=WriteGuard.readbackWindows(targets.map { it.cell }) ?: return conflict("readback_windows")
-            fun before(t:SyncCell,s:CellSnapshot)=if(t.field==AthleteField.NOTES) NoteWritePreview.matchesExpected(s,t.cell.before)
+            fun before(t:SyncCell,o:Observed):Boolean {
+                val s=o.snapshot
+                return if(t.field==AthleteField.FIXED_WEIGHT_ACTUAL) s.field==t.field && o.fixedWeightInput && preflight(s,s)==WriteDecision.ALLOW
+                else if(t.field==AthleteField.NOTES) NoteWritePreview.matchesExpected(s,t.cell.before)
                 else if(t.cell.before.isEmpty()) s.field==t.field && s.rawType=="blank" && s.rawValue==null && preflight(s,s)==WriteDecision.ALLOW
                 else s.field==t.field && s.rawType=="string" && s.rawValue==t.cell.before && preflight(s,s)==WriteDecision.ALLOW
+            }
             stage="baseline"
             val baseline=read(req,windows,targets,cached.grid) ?: return conflict("baseline_read")
-            val badBaseline=targets.indices.filter { !before(targets[it],baseline[it].snapshot) }
+            val badBaseline=targets.indices.filter { !before(targets[it],baseline[it]) }
             if(badBaseline.isNotEmpty()) {
                 logSnapshots(badBaseline.map { baseline[it].snapshot })
                 timing("write_target_expected_mismatch",badBaseline.size)
@@ -251,7 +259,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
             }
             stage="fresh"
             val fresh=read(req,windows,targets,cached.grid) ?: return conflict("fresh_read")
-            val badFresh=targets.indices.filter { i->!before(targets[i],fresh[i].snapshot) ||
+            val badFresh=targets.indices.filter { i->!before(targets[i],fresh[i]) ||
                     preflight(baseline[i].snapshot,fresh[i].snapshot)!=WriteDecision.ALLOW }
             if(badFresh.isNotEmpty()) {
                 logSnapshots(badFresh.map { fresh[it].snapshot })

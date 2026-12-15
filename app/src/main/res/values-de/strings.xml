@@ -661,7 +661,7 @@
     <string name="help_train_timer_title">Timer und Abschluss</string>
     <string name="help_train_timer_body">Nach Zustimmung startet der Pausentimer beim Bestätigen eines Satzes. Wegwischen oder in den Einstellungen ausschalten. Trainingszeit pausieren oder stoppen; gespeicherte Sätze bleiben. Beende mit Session RPE.</string>
     <string name="help_train_sync_title">Synchronisierung und Sicherheit</string>
-    <string name="help_train_sync_body">Bestätigte Sätze, Notizen und die Session RPE beim Trainingsabschluss synchronisieren bei aktivem Sync. Coach-Vorgaben werden nie überschrieben. Offline oder bei Konflikten bleiben Einträge lokal. Warnsymbol oder Jetzt synchronisieren nutzen; vor erneutem Versuch Sheets prüfen und aktualisieren. Feedback bleibt lokal.</string>
+    <string name="help_train_sync_body">Bestätigte Sätze, Notizen und die Session RPE beim Trainingsabschluss synchronisieren bei aktivem Sync. Satz-RPE steht im Ist-Gewicht (z. B. 145@8); bei abweichenden Wdh. auch die Wdh. davor. Die RPE-Spalte bleibt dem Coach vorbehalten. Offline oder bei Konflikten bleiben Einträge lokal. Warnsymbol oder Jetzt synchronisieren nutzen; vor erneutem Versuch Sheets prüfen und aktualisieren. Feedback bleibt lokal.</string>
     <string name="help_feedback_edit_title">Feedback bearbeiten</string>
     <string name="help_feedback_edit_body">Coach Feedback bietet je Pflicht- oder gefilmtem Satz ein Textfeld und allgemeines Übungsfeedback. Letzteres wird mit dem letzten Pflichtsatz verschickt, sonst mit dem letzten Video. Satzfeedback ist optional; Kein Feedback hebt die Videopflicht nicht auf. Kamera: auswählen/ersetzen. Schere: Original zuschneiden. Stift: Feedback bearbeiten.</string>
     <string name="help_feedback_send_title">Mit dem Coach teilen</string>
@@ -693,7 +693,7 @@
     <string name="help_settings_data_title">Deine Daten</string>
     <string name="help_settings_data_body">Vollsicherung sichert Trainings, Pläne und Einstellungen. Diagnose zeichnet Logs auf. Entwicklerwerkzeuge dienen der Fehlerbehebung.</string>
     <string name="help_settings_sync_title">Automatischer Sync</string>
-    <string name="help_settings_sync_body">Standardmäßig aktiv. Pausieren behält bestätigte Einträge lokal; Fortsetzen synchronisiert passende Einträge. Coach-Vorgaben bleiben geschützt; Ergebnisse kommen in freie Ergebnisfelder. Bei belegten Feldern oder Konflikten prüfe die Warnung.</string>
+    <string name="help_settings_sync_body">Standardmäßig aktiv. Pausieren behält bestätigte Einträge lokal; Fortsetzen synchronisiert passende Einträge. Bei vorgegebenen Wdh. wird die Satz-RPE hinter das Ist-Gewicht geschrieben. Coach-Zielwerte bleiben geschützt. Bei Konflikten prüfe die Warnung.</string>
     <string name="help_settings_browser_title">Übungslinks</string>
     <string name="help_settings_browser_body">Standardmäßig aus: externer Browser. Ein: Browser-Tab innerhalb GrizzlyLog.</string>
     <string name="help_diagnostics_record_title">Aufzeichnung</string>

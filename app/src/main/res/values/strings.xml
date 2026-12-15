@@ -661,7 +661,7 @@
     <string name="help_train_timer_title">Timer and finish</string>
     <string name="help_train_timer_body">After consent, the rest timer starts when a set is confirmed. Swipe it away or disable it in Settings. Pause or stop the workout timer; saved sets remain. Finish with Session RPE.</string>
     <string name="help_train_sync_title">Synchronization and safety</string>
-    <string name="help_train_sync_body">Confirmed sets, notes and the Session RPE on workout completion sync when enabled. Coach targets are never overwritten. Offline or conflicting entries stay local. Tap the warning icon or Sync now; check Sheets and refresh before retrying. Feedback stays local.</string>
+    <string name="help_train_sync_body">Confirmed sets, notes and the Session RPE on workout completion sync when enabled. Set RPE goes with actual weight (e.g. 145@8); include reps if they differ. The RPE column is reserved for the coach. Offline or conflicting entries stay local. Tap the warning icon or Sync now; check Sheets and refresh before retrying. Feedback stays local.</string>
     <string name="help_feedback_edit_title">Edit feedback</string>
     <string name="help_feedback_edit_body">Coach feedback has separate fields for required or attached sets and an overall exercise note. The overall note goes with the last required set, or last video if no set is required. Set notes are optional; No feedback does not waive videos. Camera: select/replace. Scissors: trim the original. Pencil: edit feedback.</string>
     <string name="help_feedback_send_title">Share with your coach</string>
@@ -693,7 +693,7 @@
     <string name="help_settings_data_title">Your data</string>
     <string name="help_settings_data_body">Backup saves workouts, plans and settings. Diagnostics records logs. Developer tools are intended for troubleshooting.</string>
     <string name="help_settings_sync_title">Automatic sync</string>
-    <string name="help_settings_sync_body">On by default. Pause to keep confirmed entries local; resume to sync matching entries. Coach targets stay protected; results go into free result fields. If no free field or conflicting values exist, review the warning.</string>
+    <string name="help_settings_sync_body">On by default. Pause to keep confirmed entries local; resume to sync matching entries. For prescribed reps, set RPE is written after actual weight. Coach targets stay protected. If conflicts occur, review the warning.</string>
     <string name="help_settings_browser_title">Exercise links</string>
     <string name="help_settings_browser_body">Off by default: external browser. On: browser tab inside GrizzlyLog.</string>
     <string name="help_diagnostics_record_title">Recording</string>
