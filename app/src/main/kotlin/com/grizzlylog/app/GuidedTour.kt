@@ -209,3 +209,27 @@ fun TourGestureStage(gesture:TourGesture,modifier:Modifier=Modifier,
         }),style=MaterialTheme.typography.labelSmall,color=accent,modifier=Modifier.padding(horizontal=4.dp))
     }
 }
+
+// Compact non-blocking guide for an interactive, exclusively synthetic surface.
+// Unlike a spotlight, it deliberately allows the demo controls to receive taps.
+@Composable
+fun GuidedTourInstruction(step:GuidedStep,index:Int,count:Int,ready:Boolean,
+                          onBack:()->Unit,onNext:()->Unit,onSkip:()->Unit) {
+    val progress=stringResource(R.string.tour_progress,index+1,count)
+    Surface(color=MaterialTheme.colorScheme.surfaceContainer,shape=RoundedCornerShape(16.dp),
+        modifier=Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset,vertical=4.dp)) {
+        Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text(progress,modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
+                TextButton(onClick=onSkip,contentPadding=PaddingValues(horizontal=4.dp)) {Text(stringResource(R.string.tour_skip))}
+            }
+            LinearProgressIndicator(progress={ (index+1).toFloat()/count },modifier=Modifier.fillMaxWidth())
+            Text(stringResource(step.title),style=MaterialTheme.typography.titleMedium,modifier=Modifier.semantics {heading()})
+            Text(stringResource(step.text),style=MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically) {
+                if(index>0) TextButton(onClick=onBack) {Text(stringResource(R.string.back))}
+                TextButton(onClick=onNext,enabled=ready) {Text(stringResource(if(index==count-1) R.string.tour_finish else R.string.tour_next))}
+            }
+        }
+    }
+}

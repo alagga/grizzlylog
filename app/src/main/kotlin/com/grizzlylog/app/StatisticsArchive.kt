@@ -16,6 +16,7 @@ data class RetainedPlan(val id:String,val title:String,val total:Int,val snapsho
 class StatisticsArchive(context:Context) {
     private val app=context.applicationContext
     private val prefs=app.getSharedPreferences("statistics_sources_v1",Context.MODE_PRIVATE)
+    fun hasRetainedSources():Boolean=prefs.all.isNotEmpty()
     private val canonical=app.getSharedPreferences("statistics_canonical_v2",Context.MODE_PRIVATE)
     private val workbooks=WorkbookStore(app)
     private val connected=BlockArchive(app)
