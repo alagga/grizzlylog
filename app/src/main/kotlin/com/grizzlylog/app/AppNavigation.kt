@@ -51,13 +51,13 @@ fun GrizzlyTopBar(title:String,onUp:(()->Unit)?=null,branded:Boolean=false,block
 }
 
 @Composable
-fun SettingsDestination(title:String,description:String,icon:Int,onOpen:()->Unit) {
+fun SettingsDestination(title:String,description:String,icon:Int,enabled:Boolean=true,onOpen:()->Unit) {
     ListItem(
-        headlineContent={Text(title)},
-        supportingContent={Text(description)},
-        leadingContent={Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.primary.copy(alpha=.12f)) { Icon(painterResource(icon),null,Modifier.padding(10.dp).size(24.dp),tint=MaterialTheme.colorScheme.primary) }},
-        trailingContent={Icon(painterResource(R.drawable.ic_chevron_right),null)},
-        modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick=onOpen),
+        headlineContent={Text(title,color=if(enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha=.38f))},
+        supportingContent={Text(description,color=if(enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.38f))},
+        leadingContent={Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.primary.copy(alpha=.12f)) { Icon(painterResource(icon),null,Modifier.padding(10.dp).size(24.dp),tint=MaterialTheme.colorScheme.primary.copy(alpha=if(enabled) 1f else .38f)) }},
+        trailingContent={Icon(painterResource(R.drawable.ic_chevron_right),null,tint=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=if(enabled) 1f else .38f))},
+        modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(enabled=enabled,onClick=onOpen),
         colors=ListItemDefaults.colors(containerColor=MaterialTheme.colorScheme.surfaceContainer)
     )
 }
@@ -116,7 +116,8 @@ private fun helpSections(topic:Int):List<Pair<Int,Int>> = when(topic) {
             R.string.help_settings_sync_title to R.string.help_settings_sync_body,
             R.string.help_video_settings_title to R.string.help_video_settings_body,
             R.string.help_train_sync_title to R.string.help_train_sync_body)
-        R.string.help_settings_general -> listOf(R.string.help_settings_browser_title to R.string.help_settings_browser_body)
+        R.string.help_settings_general -> listOf(R.string.help_settings_browser_title to R.string.help_settings_browser_body,
+            R.string.intro_title to R.string.help_settings_intro_body)
         R.string.diagnostics_info -> listOf(R.string.help_diagnostics_record_title to R.string.help_diagnostics_record_body,
             R.string.help_diagnostics_share_title to R.string.help_diagnostics_share_body,
             R.string.help_diagnostics_buffer_title to R.string.help_diagnostics_buffer_body)

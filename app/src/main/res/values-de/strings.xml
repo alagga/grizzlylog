@@ -419,9 +419,9 @@
     <string name="feedback_repair_in_training">Bestätige diesen Satz zuerst im Training.</string>
     <string name="settings_general">Allgemein</string>
     <string name="settings_training_summary">Pausentimer und Trainingsoptionen</string>
-    <string name="settings_general_summary">Öffnen von Übungslinks</string>
+    <string name="settings_general_summary">Übungslinks und Einführung</string>
     <string name="help_settings_training">Passe Pausentimer, Synchronisierung und Videos an.</string>
-    <string name="help_settings_general">Lege fest, wie Übungslinks geöffnet werden.</string>
+    <string name="help_settings_general">Übungslinks und interaktive Einführung.</string>
     <string name="feedback_mark_done">Nachricht als erledigt markieren</string>
     <string name="feedback_undo_mark">Erledigt-Markierung zurücknehmen</string>
     <string name="set_options">Satzoptionen</string>
@@ -693,7 +693,7 @@
     <string name="help_calendar_save_title">Speichern und entfernen</string>
     <string name="help_calendar_save_body">Speichern legt den Wettkampf lokal ab; Abbrechen verwirft Änderungen. Löschen erfordert Bestätigung. Sicherungen können ihn wiederherstellen. Keine Änderung an Sheets oder Trainingsrekorden; Wettkämpfe sind noch nicht in Diagrammen enthalten.</string>
     <string name="help_settings_sections_title">Training und Allgemein</string>
-    <string name="help_settings_sections_body">Training: Pausentimer und Sync. Allgemein: Übungslinks. Trainingspläne: aktive und alte Pläne sowie Importprüfungen.</string>
+    <string name="help_settings_sections_body">Training: Pausentimer und Sync. Allgemein: Übungslinks und Einführung. Trainingspläne: aktive und alte Pläne sowie Importprüfungen.</string>
     <string name="help_settings_data_title">Deine Daten</string>
     <string name="help_settings_data_body">Vollsicherung sichert Trainings, Pläne und Einstellungen. Diagnose zeichnet Logs auf. Entwicklerwerkzeuge dienen der Fehlerbehebung.</string>
     <string name="help_settings_sync_title">Automatischer Sync</string>
@@ -780,4 +780,6 @@
     <string name="feedback_set_label">Satz %1$d/%2$d</string>
     <string name="video_zoom_selection">Ausschnitt vergrößern</string>
     <string name="video_zoom_full">Gesamtes Video</string>
+    <string name="settings_intro_summary">Mit Beispieldaten starten</string>
+    <string name="help_settings_intro_body">Starte die Einführung jederzeit erneut mit Beispieldaten, wenn kein Training oder laufender Vorgang aktiv ist. Deine echten Daten bleiben unverändert.</string>
 </resources>

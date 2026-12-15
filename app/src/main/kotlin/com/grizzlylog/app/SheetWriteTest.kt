@@ -38,7 +38,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
         }
     }
     private fun base(req:TestWriteRequest)="https://sheets.googleapis.com/v4/spreadsheets/"+req.sheet
-    private data class Observed(val snapshot:CellSnapshot,val formatted:String)
+    private data class Observed(val snapshot:CellSnapshot,val formatted:String,val dateFormatted:Boolean)
     private data class Block(val window:GridReadWindow,val json:JSONObject) {
         fun cell(row:Int,col:Int):JSONObject = json.optJSONArray("rowData")?.optJSONObject(row-window.firstRow)
             ?.optJSONArray("values")?.optJSONObject(col-window.firstColumn) ?: JSONObject()
@@ -161,11 +161,15 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
             }
             val formatted=cell.optString("formattedValue")
             val derived=type=="blank" && (cell.optJSONObject("effectiveValue")?.length() ?: 0)>0
-            val special=cell.has("dataValidation") || cell.has("pivotTable") || cell.has("dataSourceTable") || cell.has("dataSourceFormula") || date(cell)
+            val effective=cell.optJSONObject("effectiveValue")
+            val dateFormatted=date(cell)
+            val dateUnsafe=dateFormatted && !DateFormattedRpeWrite.permitsRaw(t.field,type,value,formatted,
+                (effective?.length() ?: 0)>0,effective?.takeIf { it.has("stringValue") }?.getString("stringValue"))
+            val special=cell.has("dataValidation") || cell.has("pivotTable") || cell.has("dataSourceTable") || cell.has("dataSourceFormula") || dateUnsafe
             val rich=(cell.optJSONArray("textFormatRuns")?.length() ?: 0)>0 || cell.optString("hyperlink").isNotBlank() ||
                 listOf("effectiveFormat","userEnteredFormat").any { cell.optJSONObject(it)?.optJSONObject("textFormat")?.optJSONObject("link")!=null }
             Observed(CellSnapshot(CellIdentity(req.sheet,req.tab.id,n.row,n.column,req.candidate.fingerprint),value,type,t.field,
-                hidden,type=="formula" || derived,protectedCell,rich,mergeSafe && !special && !(type=="blank" && formatted.isNotBlank())),formatted)
+                hidden,type=="formula" || derived,protectedCell,rich,mergeSafe && !special && !(type=="blank" && formatted.isNotBlank())),formatted,dateFormatted)
         }
     }
 
@@ -285,8 +289,9 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
                 return unconfirmed("readback_mismatch",badReadback.size)
             }
             stage="patch"
-            if(targets.indices.all { after[it].formatted==targets[it].after }) {
-                verifiedGrid=VerifiedWritePatch.apply(cached.grid,changes.map { t->VerifiedCellChange(t.cell.row,t.cell.column,t.cell.before,t.after) })
+            if(targets.indices.all { i->after[i].formatted==targets[i].after &&
+                    after[i].dateFormatted==((targets[i].cell.row to targets[i].cell.column) in cached.grid.dateCells) }) {
+                verifiedGrid=VerifiedWritePatch.apply(cached.grid,changes.map { t->VerifiedCellChange(t.cell.row,t.cell.column,t.cell.before,t.after,t.field) })
                     ?.let { cached.copy(grid=it) }
             }
             if(verifiedGrid==null) timing("write_patch_unavailable",changes.size)

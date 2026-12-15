@@ -166,6 +166,58 @@ class AutoWritePlanTest {
         assertEquals("10~x50@8",build(a1=a.copy(rough=true)).changes.single().after)
         assertEquals("10x50",build(a1=a.copy(rpe=null)).changes.single().after)
     }
+    @Test fun emptyDateFormattedIndividualRpeAllowsOnlyVerifiedLiteralResult() {
+        val (base,_)=fixture()
+        val g=base.copy(rows=base.rows.mapIndexed { i,r->r.toMutableList().apply {
+            if(i==3) { set(3,"2");set(4,"10");set(5,"50") }
+            if(i==4) { set(4,"10");set(5,"50") }
+        } },merges=listOf(MergeRegion(3,5,2,3),MergeRegion(3,5,3,4)),dateCells=setOf(4 to 7))
+        fun parse(grid:Grid):PlannedDay {
+            val d=GridDiscovery.discover(grid).days.single();return PlanParser.day(grid,d,d.weeks.single())
+        }
+        fun build(grid:Grid,actual:Actual=a,owned:Map<Pair<Int,Int>,String> = emptyMap()) =
+            AutoWritePlan.build(parse(grid),grid,mapOf("3:2" to actual),emptySet(),emptySet(),emptyMap(),owned)
+        val out=build(g)
+        assertEquals(0,out.conflicts)
+        val c=out.changes.single()
+        assertEquals(AthleteField.SET_RPE,c.field)
+        assertEquals(NoteCell(4,7,""),c.cell)
+        assertEquals("8",c.after)
+        // The local patch preserves the format evidence and records only verified literal display.
+        val changed=VerifiedCellChange(4,7,"",c.after,c.field)
+        assertNull(VerifiedWritePatch.apply(g,listOf(changed.copy(field=AthleteField.ACTUAL))))
+        val after=VerifiedWritePatch.apply(g,listOf(changed))!!
+        assertEquals(g.dateCells,after.dateCells)
+        assertTrue((4 to 7) in after.confirmedNonDateCells)
+        assertTrue((4 to 7) in after.literalRpeTextCells)
+        assertEquals(parse(g).fingerprint,parse(after).fingerprint)
+        assertEquals(a,parse(after).exercises.last().sets[1].actual)
+        assertTrue(build(after).changes.isEmpty())
+        val update=a.copy(rpe=BigDecimal("9"))
+        assertTrue(build(after,update).changes.isEmpty())
+        assertEquals("9",build(after,update,mapOf((4 to 7) to "8")).changes.single().after)
+        // Nonempty date or numeric value must never become an athlete result.
+        val date=after.copy(rows=after.rows.mapIndexed { i,r->if(i==4) r.toMutableList().apply { set(7,"8. Dez.") } else r },
+            confirmedNonDateCells=emptySet(),literalRpeTextCells=emptySet())
+        assertTrue(build(date).changes.isEmpty())
+        assertTrue(AutoWritePlan.build(parse(g),g.copy(hiddenColumns=setOf(7)),mapOf("3:2" to a),emptySet(),emptySet(),emptyMap(),emptyMap()).changes.isEmpty())
+        assertTrue(build(g.copy(merges=g.merges+MergeRegion(4,5,7,9))).changes.isEmpty())
+    }
+
+    @Test fun dateFormatRawGuardRejectsDatesDerivedValuesAndOtherFields() {
+        fun allow(field:AthleteField=AthleteField.SET_RPE,type:String="blank",raw:String?=null,shown:String="",
+                  effective:Boolean=false,effectiveString:String?=null)=
+            DateFormattedRpeWrite.permitsRaw(field,type,raw,shown,effective,effectiveString)
+        assertTrue(allow())
+        assertTrue(allow(type="string",raw="8,5",shown="8,5",effective=true,effectiveString="8,5"))
+        assertFalse(allow(type="number",raw="8.5",shown="8.5",effective=true))
+        assertFalse(allow(type="formula",raw="=8",shown="8",effective=true))
+        assertFalse(allow(effective=true))
+        assertFalse(allow(shown="8"))
+        assertFalse(allow(type="string",raw="8",shown="8",effective=true,effectiveString="9"))
+        AthleteField.entries.filter { it!=AthleteField.SET_RPE }.forEach { assertFalse(allow(field=it)) }
+    }
+
     @Test fun groupedRpeScoresAndMissingRpeArePositional() {
         val (g,p)=fixture("50")
         val actuals=mapOf("3:1" to a,"3:2" to a.copy(rpe=null),"3:3" to a.copy(reps=9))

@@ -31,7 +31,7 @@ object AutoWritePlan {
             val p=r to col;val before=raw(r,col)
             if(before==value || already) return
             if(r !in grid.rows.indices || r in grid.hiddenRows || col in grid.hiddenColumns ||
-                p in grid.dateCells || grid.merges.any { it.contains(r,col) }) { conflict("destination");return }
+                !DateFormattedRpeWrite.permitsGrid(grid,r,col,field,before) || grid.merges.any { it.contains(r,col) }) { conflict("destination");return }
              if((before.isNotEmpty() && owned[p]!=before) || (before.isEmpty() && p in owned)) { conflict("destination");return }
             cells.add(SyncCell(NoteCell(r,col,before),value,field))
         }
