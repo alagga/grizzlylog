@@ -2,8 +2,12 @@ package com.grizzlylog.app
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,11 +27,11 @@ private class IntroFixtures(val block:String,val planTitle:String,val archiveTit
                             val note:String,val meetTitle:String,val today:LocalDate) {
     val source="intro-only-active"
     val tab=SheetTab(1,block)
-    val weeks=weekLabels.mapIndexed { i,label->WeekPreview(label,i+1,2+6*i,0,Publication.AVAILABLE,listOf(3,4,5),null) }
+    val weeks=weekLabels.mapIndexed { i,label->WeekPreview(label,i+1,2+6*i,0,Publication.AVAILABLE,listOf(3,4,5,6),null) }
     val day=DayPreview(dayTitle,0,weeks)
     fun exercises(week:Int):List<PlanExercise> = names.mapIndexed { i,name->
         val row=3+i
-        val kg=listOf(100,70,130)[i]+5*week
+        val kg=listOf(100,70,130,45)[i]+5*week
         val sets=(1..2).map { j->PlanSet(j,row,"5",kg.toString(),"7","",null,i==0 && j==1,"") }
         PlanExercise(name,row,sets.size,Layout.GROUPED,sets)
     }
@@ -53,7 +57,7 @@ private class IntroFixtures(val block:String,val planTitle:String,val archiveTit
                 dayTitle,week,1,date=today.minusWeeks((4-week).toLong()))
             names.mapIndexed { i,name->
                 TrainingStatistics.local("intro-history-$week-$i",name,moment,
-                    Actual(5,BigDecimal(listOf(85,55,115)[i]+week*5),BigDecimal("7")))
+                    Actual(5,BigDecimal(listOf(85,55,115,30)[i]+week*5),BigDecimal("7")))
             }
         }
         val rpes=historical.map { it.moment }.distinctBy { it.id }.map { StatsSession(it,7.0) }
@@ -72,172 +76,105 @@ fun AppIntro(onClose:(connectRealPlan:Boolean)->Unit) {
     val squat=stringResource(R.string.stats_squat)
     val bench=stringResource(R.string.stats_bench)
     val deadlift=stringResource(R.string.stats_deadlift)
+    val accessory=stringResource(R.string.intro_accessory)
     val week1=stringResource(R.string.intro_week,1)
     val week2=stringResource(R.string.intro_week,2)
     val note=stringResource(R.string.intro_feedback_example)
     val meetTitle=stringResource(R.string.intro_meet)
-    val demo=remember(block,planTitle,archiveTitle,dayTitle,squat,bench,deadlift,week1,week2,note,meetTitle) {
-        IntroFixtures(block,planTitle,archiveTitle,dayTitle,listOf(squat,bench,deadlift),listOf(week1,week2),note,meetTitle,LocalDate.now())
+    val demo=remember(block,planTitle,archiveTitle,dayTitle,squat,bench,deadlift,accessory,week1,week2,note,meetTitle) {
+        IntroFixtures(block,planTitle,archiveTitle,dayTitle,listOf(squat,bench,deadlift,accessory),listOf(week1,week2),note,meetTitle,LocalDate.now())
     }
-    // No saved-state persistence for example workouts: leaving or process recreation
-    // discards all example edits. The host only persists the seen-version marker.
+    // Only the sample plan add and the ordered tab navigation are interactive.
+    // No training edits or archive import are needed to complete the overview.
     var step by remember { mutableStateOf(AppIntroStep.PLAN) }
-    var tab by remember { mutableIntStateOf(0) }
     var planAdded by remember { mutableStateOf(false) }
-    var archiveAdded by remember { mutableStateOf(false) }
-    var sessions by remember(demo) { mutableStateOf(demo.initialSessions) }
-    var meets by remember(demo) { mutableStateOf(listOf(demo.meet)) }
-    var selectedWeek by remember(demo) { mutableIntStateOf(demo.weeks.last().startColumn) }
-    var detailColumn by remember { mutableStateOf<Int?>(null) }
-    var workoutColumn by remember { mutableStateOf<Int?>(null) }
-    var feedbackId by remember { mutableStateOf<String?>(null) }
-    var calendarId by remember { mutableStateOf<String?>(null) }
-    var help by remember { mutableStateOf(false) }
-    var simulatedAction by remember { mutableStateOf(false) }
-    var restEnabled by remember { mutableStateOf(true) }
-    var restAsked by remember { mutableStateOf(true) }
-
-    fun save(session:LocalSession) { sessions=sessions.filterNot { it.id==session.id }+session }
-    fun item(plan:PlannedDay):TrainingDayItem {
+    val anchors=remember { TourAnchors() }
+    var root by remember { mutableStateOf<Rect?>(null) }
+    val sessions=demo.initialSessions
+    val selectedWeek=demo.weeks.last().startColumn
+    val items=remember(demo) { demo.plans.map { plan->
         val context=LocalSession.context(demo.source,demo.tab.id,plan)
-        return TrainingDayItem(plan,context,1,sessions.singleOrNull { it.context==context })
-    }
-    val items=demo.plans.map(::item)
-    val selectedPlan=demo.plans.firstOrNull { it.week.startColumn==selectedWeek } ?: demo.plans.last()
-    val detail=items.firstOrNull { it.plan.week.startColumn==detailColumn }
-    val workout=items.firstOrNull { it.plan.week.startColumn==workoutColumn }
-    val active=workout?.session
-    fun selectTab(index:Int) {
-        if(!planAdded || !archiveAdded) return
-        tab=index;detailColumn=null;workoutColumn=null;feedbackId=null;calendarId=null
+        TrainingDayItem(plan,context,1,sessions.singleOrNull { it.context==context })
+    } }
+    val statuses=items.associate { it.plan.week.startColumn to if(it.complete) WeekStatus.COMPLETE else WeekStatus.UPCOMING }
+    fun advance() {
+        if(!planAdded) { planAdded=true;return }
+        val next=AppIntroPolicy.advance(step,true)
+        if(next==null) onClose(false) else step=next
     }
     fun previous() {
-        if(step.ordinal==0) {onClose(false);return}
-        step=AppIntroStep.entries[step.ordinal-1]
-        tab=step.tab
-        detailColumn=null;workoutColumn=null;feedbackId=null;calendarId=null
+        if(step==AppIntroStep.PLAN) {
+            if(planAdded) planAdded=false else onClose(false)
+        } else step=AppIntroPolicy.previous(step)
     }
-    val ready=AppIntroPolicy.canAdvance(step,tab,planAdded,archiveAdded)
-    fun next() {
-        if(!ready) return
-        if(step==AppIntroStep.FINISH) {onClose(false);return}
-        step=AppIntroStep.entries[step.ordinal+1]
-        // Keep current tab: the highlighted real navigation item must be tapped.
-        detailColumn=null;workoutColumn=null;feedbackId=null;calendarId=null
+    BackHandler { previous() }
+    val guide=when(step) {
+        AppIntroStep.PLAN->if(planAdded) GuidedStep("nav:1",R.string.intro_plan_title,R.string.intro_plan_ready)
+            else GuidedStep("add-plan",R.string.intro_plan_title,R.string.intro_plan_body)
+        AppIntroStep.TRAINING->GuidedStep("nav:2",R.string.intro_training_title,R.string.intro_training_body)
+        AppIntroStep.FEEDBACK->GuidedStep("nav:3",R.string.intro_feedback_title,R.string.intro_feedback_body)
+        AppIntroStep.STATISTICS->GuidedStep("nav:4",R.string.intro_stats_title,R.string.intro_stats_body)
+        AppIntroStep.CALENDAR->GuidedStep(null,R.string.intro_calendar_title,R.string.intro_calendar_body)
     }
-    fun back() {
-        when {
-            workoutColumn!=null->workoutColumn=null
-            detailColumn!=null->detailColumn=null
-            feedbackId!=null->feedbackId=null
-            calendarId!=null->calendarId=null
-            else->previous()
-        }
-    }
-    BackHandler { back() }
-    val currentHelp=when(tab) {
-        0->R.string.help_plan;1->R.string.help_training;2->R.string.help_feedback
-        3->R.string.help_statistics;else->R.string.help_calendar
-    }
-    if(help) GrizzlyHelpDialog(overview=currentHelp,onClose={help=false})
-    if(simulatedAction) AlertDialog(onDismissRequest={simulatedAction=false},title={Text(stringResource(R.string.intro_demo_title))},
-        text={Text(stringResource(R.string.intro_external_blocked))},
-        confirmButton={TextButton(onClick={simulatedAction=false}) {Text(stringResource(android.R.string.ok))}})
-    val steps=listOf(
-        GuidedStep(null,R.string.intro_plan_title,R.string.intro_plan_body),
-        GuidedStep(null,R.string.intro_archive_title,R.string.intro_archive_body),
-        GuidedStep(null,R.string.intro_training_title,R.string.intro_training_body),
-        GuidedStep(null,R.string.intro_feedback_title,R.string.intro_feedback_body),
-        GuidedStep(null,R.string.intro_stats_title,R.string.intro_stats_body),
-        GuidedStep(null,R.string.intro_calendar_title,R.string.intro_calendar_body),
-        GuidedStep(null,R.string.intro_done_title,R.string.intro_done_body))
-    val statuses=items.associate { i->i.plan.week.startColumn to when {
-        i.complete->WeekStatus.COMPLETE
-        i.session?.let { it.timing.running || it.sets.isNotEmpty() || it.checkedItems.isNotEmpty() }==true->WeekStatus.IN_PROGRESS
-        else->WeekStatus.UNKNOWN
-    } }
-    // The sample's nested screens keep the tutorial navigation visible; production
-    // still uses its own detail/back navigation. The persistent banner labels it demo.
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        GrizzlyTopBar(stringResource(R.string.intro_title),branded=true,
-            blockName=stringResource(R.string.intro_demo_title),
-            onUp=if(detail!=null || workout!=null || feedbackId!=null || calendarId!=null) ({back()}) else null) {
-            IconButton(onClick={help=true}) {Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title))}
-        }
-        GuidedTourInstruction(steps[step.ordinal],step.ordinal,steps.size,ready,::previous,::next,{onClose(false)})
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                step==AppIntroStep.FINISH->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Icon(painterResource(R.drawable.ic_done),null,modifier=Modifier.size(48.dp),tint=MaterialTheme.colorScheme.primary)
-                    Text(stringResource(R.string.intro_demo_removed),style=MaterialTheme.typography.bodyMedium)
-                    Button(onClick={onClose(true)},modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.intro_connect_real))}
-                    OutlinedButton(onClick={onClose(false)},modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.tour_finish))}
+    val actionLabel=stringResource(when {
+        !planAdded->R.string.add_plan
+        step==AppIntroStep.PLAN->R.string.nav_training
+        step==AppIntroStep.TRAINING->R.string.feedback
+        step==AppIntroStep.FEEDBACK->R.string.stats_nav
+        step==AppIntroStep.STATISTICS->R.string.calendar_nav
+        else->R.string.tour_finish
+    })
+    val tip=if(step==AppIntroStep.PLAN && planAdded) stringResource(R.string.intro_archive_body) else null
+    Box(Modifier.fillMaxSize().safeDrawingPadding().onGloballyPositioned { root=it.boundsInRoot() }) {
+        // This column has exactly the normal screen's constraints. Overlay is a
+        // sibling, not another layout row. The underlying sample is inert.
+        Column(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+            val label=stringResource(when(step) {
+                AppIntroStep.PLAN->R.string.nav_plan
+                AppIntroStep.TRAINING->R.string.nav_training
+                AppIntroStep.FEEDBACK->R.string.feedback
+                AppIntroStep.STATISTICS->R.string.stats_title
+                AppIntroStep.CALENDAR->R.string.calendar_title
+            })
+            GrizzlyTopBar(label,branded=true,blockName=if(planAdded) demo.block else null) {
+                if(step==AppIntroStep.PLAN && planAdded) IconButton(onClick={}) {
+                    Icon(painterResource(R.drawable.ic_layers),stringResource(R.string.choose_block))
                 }
-                tab==0->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=GrizzlyLayout.pageInset,vertical=8.dp),
-                    verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    if(!planAdded) {
-                        Text(stringResource(R.string.no_plan),style=MaterialTheme.typography.titleLarge)
-                        Button(onClick={planAdded=true},modifier=Modifier.fillMaxWidth()) {
-                            Text("+  "+stringResource(R.string.intro_add_demo))
-                        }
-                    } else {
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                                Text(stringResource(R.string.plan_library_current),style=MaterialTheme.typography.labelLarge)
-                                Text(demo.planTitle,style=MaterialTheme.typography.titleLarge)
-                                Text(stringResource(R.string.intro_demo_connected),style=MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        Text(stringResource(R.string.plan_library_archived),style=MaterialTheme.typography.titleMedium)
-                        if(!archiveAdded) Button(onClick={archiveAdded=true},modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.intro_import_demo))}
-                        else Card(Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(demo.archiveTitle,style=MaterialTheme.typography.titleMedium)
-                                    Text(stringResource(R.string.plan_library_saved),style=MaterialTheme.typography.bodySmall)
-                                }
-                                Icon(painterResource(R.drawable.ic_done),null,tint=MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                        Text(demo.block,style=MaterialTheme.typography.titleLarge)
-                        for(i in items.asReversed()) WeekCard(i.plan.week,listOf(i),listOf(i.plan.day.title to Publication.AVAILABLE),
-                            statuses.getValue(i.plan.week.startColumn),i.plan.week.startColumn==selectedWeek) {
-                            if(archiveAdded) {selectedWeek=i.plan.week.startColumn;selectTab(1)}
-                        }
-                    }
-                }
-                tab==1 && workout!=null && active!=null -> WorkoutScreen(workout.plan,active,emptyMap(),active.personalNotes,false,false,
-                    onSave=::save,onSaveResult={s,done->save(s);done(true)},onFinishResult={s,done->save(s);done(true)},
-                    onLink={simulatedAction=true},onVideo={_,_->simulatedAction=true},onShare={simulatedAction=true},onCopy={simulatedAction=true},
-                    onEvent={},onPauseToggle={val now=System.currentTimeMillis();save(active.copy(timing=if(active.timing.paused) active.timing.resume(now) else active.timing.pause(now)))},
-                    onFinished={workoutColumn=null;detailColumn=null},modifier=Modifier.fillMaxSize().padding(horizontal=12.dp),
-                    restEnabled=restEnabled,restAsked=restAsked,onRestPreference={restEnabled=it;restAsked=true})
-                tab==1 && detail!=null -> PlanDayDetail(detail,false,sessions.any { it.timing.running && it.id!=detail.session?.id },onStart={
-                    val s=detail.session ?: demo.fresh(detail.plan)
-                    save(if(s.finished) s else s.copy(timing=s.timing.start(System.currentTimeMillis())))
-                    workoutColumn=detail.plan.week.startColumn
-                })
-                tab==1->TrainingWeekScreen(demo.block,demo.weeks,selectedPlan.week.startColumn,
-                    items.filter { it.plan.week.startColumn==selectedPlan.week.startColumn },sessions.filter { it.timing.running },false,
-                    onWeek={selectedWeek=it},onOpen={detailColumn=it.plan.week.startColumn},onPlan={selectTab(0)},
-                    onFinishDetached={s,rpe->save(s.copy(rpe=rpe,finished=true,timing=s.timing.finish(System.currentTimeMillis())))},
-                    onAbort={save(it.abort())},weekStatuses=statuses)
-                tab==2->FeedbackScreen(sessions,false,feedbackId,{feedbackId=it},
-                    onArchive={id,archived,done->sessions=sessions.map { if(it.id==id) it.copy(feedbackArchived=archived) else it };done(true)},
-                    onSave={s,done->save(s);done(true)},onVideo={_,_->simulatedAction=true},onTrim={_,_->simulatedAction=true},
-                    onVideoStatus={_,_->null},onShare={_,_->simulatedAction=true;true},onCopy={simulatedAction=true})
-                tab==3->StatisticsScreen(sessions,demo.source,demo.tab,demo.projection,ArchiveState(),
-                    if(archiveAdded) listOf(demo.archive) else emptyList(),false,demo=true)
-                tab==4->{
-                    val w=sessions.singleOrNull { it.id==calendarId && it.finished }
-                    if(w!=null) CalendarWorkoutDetail(w)
-                    else CalendarScreen(sessions,meets,false,false,onRetry={},onWorkout={calendarId=it},
-                        onSave={meet,done->meets=meets.filterNot { it.id==meet.id }+meet;done(true)},
-                        onDelete={id,done->meets=meets.filterNot { it.id==id };done(true)})
+                IconButton(onClick={}) {
+                    Icon(painterResource(R.drawable.ic_more),stringResource(R.string.more_options))
                 }
             }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when(step) {
+                    AppIntroStep.PLAN->LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),
+                        contentPadding=PaddingValues(bottom=20.dp)) {
+                        if(!planAdded) item { EmptyPlanContent(::advance,buttonModifier=Modifier.tourAnchor(anchors,"add-plan")) }
+                        else {
+                            item { PlanRootHeader(demo.block,demo.planTitle,onOpenLibrary={}) }
+                            items(items.asReversed(),key={it.plan.week.startColumn}) { i->
+                                Box(Modifier.padding(horizontal=12.dp)) {
+                                    WeekCard(i.plan.week,listOf(i),listOf(i.plan.day.title to Publication.AVAILABLE),
+                                        statuses.getValue(i.plan.week.startColumn),i.plan.week.startColumn==selectedWeek) {}
+                                }
+                            }
+                        }
+                    }
+                    AppIntroStep.TRAINING->TrainingWeekScreen(demo.block,demo.weeks,selectedWeek,
+                        items.filter { it.plan.week.startColumn==selectedWeek },emptyList(),false,
+                        onWeek={},onOpen={},onPlan={},onFinishDetached={_,_->},onAbort={},weekStatuses=statuses)
+                    AppIntroStep.FEEDBACK->FeedbackScreen(sessions,false,null,onOpen={},
+                        onArchive={_,_,done->done(false)},onSave={_,done->done(false)},onVideo={_,_->},onTrim={_,_->},
+                        onVideoStatus={_,_->null},onShare={_,_->false},onCopy={})
+                    AppIntroStep.STATISTICS->StatisticsScreen(sessions,demo.source,demo.tab,demo.projection,ArchiveState(),
+                        listOf(demo.archive),false,demo=true)
+                    AppIntroStep.CALENDAR->CalendarScreen(sessions,listOf(demo.meet),false,false,onRetry={},onWorkout={},
+                        onSave={_,done->done(false)},onDelete={_,done->done(false)})
+                }
+            }
+            GrizzlyBottomNavigation(step.tab,onSelect={},anchors=anchors)
         }
-        GrizzlyBottomNavigation(tab,::selectTab,highlighted=step.tab,enabled=planAdded && archiveAdded)
+        AppIntroOverlay(guide,step.ordinal,AppIntroStep.entries.size,root,anchors[guide.anchor],
+            actionLabel,tip,::advance,::previous,{onClose(false)},
+            onConnect=if(step==AppIntroStep.CALENDAR) ({onClose(true)}) else null)
     }
 }

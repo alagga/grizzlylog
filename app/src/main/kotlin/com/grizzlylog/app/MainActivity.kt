@@ -2189,11 +2189,7 @@ class MainActivity : ComponentActivity() {
                         screen==3 -> StatisticsScreen(visibleSessions,sheetId,chosen,projection,archiveState,statisticsSources.filter { PlanLibraryPolicy.visible(it.id,sheetId,hiddenPlans) },statisticsLoading,Modifier.fillMaxSize(),statsCoverageRequest)
                         else -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
                             if(data==null && tabs.isEmpty()) item {
-                                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                                    Text(stringResource(R.string.no_plan),style=MaterialTheme.typography.titleLarge)
-                                    Text(stringResource(R.string.add_plan_info))
-                                    Button(onClick=::openPlanLibraryFromPlan,enabled=!autoWriting&&!actionsBlocked,modifier=Modifier.fillMaxWidth()) {Text("+  "+stringResource(R.string.add_plan))}
-                                }
+                                EmptyPlanContent(::openPlanLibraryFromPlan,enabled=!autoWriting&&!actionsBlocked)
                             }
                             if(tabs.isNotEmpty() && (blockPicker || chosen==null)) {
                                 item {
@@ -2220,24 +2216,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else if(data!=null && discovery!=null && chosen!=null) {
                                 item {
-                                    Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
-                                        Text(chosen?.name.orEmpty(),style=MaterialTheme.typography.headlineSmall)
-                                        // Plain single-line link; a long workbook name can be scrolled
-                                        // horizontally instead of wrapping or losing its ending.
-                                        Box(Modifier.fillMaxWidth()
-                                            .clickable(role=Role.Button,onClickLabel=stringResource(R.string.settings_archives),
-                                                onClick=::openPlanLibraryFromPlan)
-                                            .heightIn(min=32.dp),
-                                            contentAlignment=Alignment.CenterStart) {
-                                            Text(connectedTitle.ifBlank { stringResource(R.string.plan_library_current) },
-                                                modifier=Modifier.horizontalScroll(rememberScrollState()).padding(vertical=4.dp),
-                                                style=MaterialTheme.typography.bodyMedium,
-                                                color=MaterialTheme.colorScheme.primary,
-                                                maxLines=1,softWrap=false)
-                                        }
-                                        if(newBlocks.isNotEmpty()) Text(stringResource(R.string.new_block_notice,newBlocks.size),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
-                                        Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.titleMedium)
-                                    }
+                                    PlanRootHeader(chosen?.name.orEmpty(),connectedTitle,newBlocks.size,::openPlanLibraryFromPlan)
                                 }
                                 if(groups.isEmpty()) item { Text(stringResource(R.string.unsupported),modifier=Modifier.padding(horizontal=12.dp)) }
                                 items(sortedGroups,key={"week:"+it.startColumn},contentType={"week"}) { w->

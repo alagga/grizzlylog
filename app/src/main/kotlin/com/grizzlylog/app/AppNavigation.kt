@@ -171,12 +171,13 @@ fun GrizzlyHelpDialog(@StringRes overview:Int?=null,includeReview:Boolean=false,
 // One navigation implementation for the real app and the isolated onboarding.
 @Composable
 fun GrizzlyBottomNavigation(selected:Int,onSelect:(Int)->Unit,newBlocks:Int=0,
-                            highlighted:Int?=null,enabled:Boolean=true) {
+                            highlighted:Int?=null,enabled:Boolean=true,anchors:TourAnchors?=null) {
     NavigationBar(containerColor=MaterialTheme.colorScheme.surface,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)) {
         val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.stats_nav,R.string.calendar_nav)
         val icons=listOf(R.drawable.ic_nav_plan,R.drawable.ic_nav_training,R.drawable.ic_nav_feedback,R.drawable.ic_nav_statistics,R.drawable.ic_nav_calendar)
         labels.forEachIndexed { index,id ->
             NavigationBarItem(selected=selected==index,onClick={onSelect(index)},enabled=enabled,
+                modifier=if(anchors!=null) Modifier.tourAnchor(anchors,"nav:$index") else Modifier,
                 icon={BadgedBox(badge={
                     if(index==0 && newBlocks>0) Badge {Text(newBlocks.toString())}
                     else if(highlighted==index && selected!=index) Badge()

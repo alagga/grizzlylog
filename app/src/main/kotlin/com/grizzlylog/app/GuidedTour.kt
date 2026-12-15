@@ -8,6 +8,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,7 +37,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -211,26 +215,82 @@ fun TourGestureStage(gesture:TourGesture,modifier:Modifier=Modifier,
     }
 }
 
-// Compact non-blocking guide for an interactive, exclusively synthetic surface.
-// Unlike a spotlight, it deliberately allows the demo controls to receive taps.
+/**
+ * Modal overlay on the original-sized sample UI. Only the highlighted sample
+ * action and the floating guide receive input; the fallback button performs
+ * that same action for compact layouts and accessibility.
+ */
 @Composable
-fun GuidedTourInstruction(step:GuidedStep,index:Int,count:Int,ready:Boolean,
-                          onBack:()->Unit,onNext:()->Unit,onSkip:()->Unit) {
+fun AppIntroOverlay(step:GuidedStep,index:Int,count:Int,root:Rect?,anchor:Rect?,
+                    actionLabel:String,tip:String?,onAction:()->Unit,
+                    onBack:()->Unit,onSkip:()->Unit,onConnect:(()->Unit)?=null) {
+    val density=LocalDensity.current
+    val accent=MaterialTheme.colorScheme.primary
     val progress=stringResource(R.string.tour_progress,index+1,count)
-    val maxGuideHeight=(LocalConfiguration.current.screenHeightDp.dp*.40f).coerceIn(144.dp,280.dp)
-    Surface(color=MaterialTheme.colorScheme.surfaceContainer,shape=RoundedCornerShape(16.dp),
-        modifier=Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset,vertical=4.dp).heightIn(max=maxGuideHeight)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(progress,modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
-                TextButton(onClick=onSkip,contentPadding=PaddingValues(horizontal=4.dp)) {Text(stringResource(R.string.tour_skip))}
+    val demoLabel=stringResource(R.string.intro_demo_title)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val widthPx=with(density){maxWidth.toPx()}
+        val heightPx=with(density){maxHeight.toPx()}
+        val gutter=16.dp
+        val padded=with(density){3.dp.toPx()}
+        val local=if(root!=null && anchor!=null) {
+            val l=(anchor.left-root.left-padded).coerceIn(0f,widthPx)
+            val t=(anchor.top-root.top-padded).coerceIn(0f,heightPx)
+            val r=(anchor.right-root.left+padded).coerceIn(l,widthPx)
+            val b=(anchor.bottom-root.top+padded).coerceIn(t,heightPx)
+            Rect(l,t,r,b).takeIf { it.width>12f && it.height>12f }
+        } else null
+        val above=local?.let { with(density){it.top.toDp()}-gutter*2 } ?: 0.dp
+        val below=local?.let { maxHeight-with(density){it.bottom.toDp()}-gutter*2 } ?: 0.dp
+        val spot=local?.takeIf { maxOf(above,below)>=200.dp && density.fontScale<=1.3f }
+        val panelAbove=spot!=null && above>below
+        val available=if(spot==null) (maxHeight-gutter*2).coerceAtLeast(1.dp) else maxOf(above,below)
+        val alignment=if(spot==null) Alignment.Center else if(panelAbove) Alignment.TopCenter else Alignment.BottomCenter
+        // The scrim intercepts all taps outside the highlighted action and card.
+        Canvas(Modifier.matchParentSize().pointerInput(Unit) {
+            awaitPointerEventScope {
+                while(true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
             }
-            LinearProgressIndicator(progress={ (index+1).toFloat()/count },modifier=Modifier.fillMaxWidth())
-            Text(stringResource(step.title),style=MaterialTheme.typography.titleMedium,modifier=Modifier.semantics {heading()})
-            Text(stringResource(step.text),style=MaterialTheme.typography.bodySmall)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically) {
-                if(index>0) TextButton(onClick=onBack) {Text(stringResource(R.string.back))}
-                TextButton(onClick=onNext,enabled=ready) {Text(stringResource(if(index==count-1) R.string.tour_finish else R.string.tour_next))}
+        }) {
+            val path=Path().apply {
+                fillType=PathFillType.EvenOdd
+                addRect(Rect(Offset.Zero,size))
+                spot?.let { addRoundRect(RoundRect(it,CornerRadius(12.dp.toPx()))) }
+            }
+            drawPath(path,Color.Black.copy(alpha=.68f))
+            spot?.let { drawRoundRect(accent,topLeft=it.topLeft,size=Size(it.width,it.height),
+                cornerRadius=CornerRadius(12.dp.toPx()),style=Stroke(2.dp.toPx())) }
+        }
+        // The target's own UI remains visible. This separate hit target invokes
+        // only the demo transition, never arbitrary controls under the scrim.
+        if(spot!=null) Box(Modifier.offset(x=with(density){spot.left.toDp()},y=with(density){spot.top.toDp()})
+            .size(with(density){spot.width.toDp()},with(density){spot.height.toDp()})
+            .clip(RoundedCornerShape(12.dp)).clickable(role=Role.Button,onClick=onAction)
+            .semantics { contentDescription=actionLabel })
+        Surface(Modifier.align(alignment).padding(gutter).widthIn(max=440.dp).fillMaxWidth()
+            .heightIn(max=available).semantics { paneTitle=demoLabel },
+            shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surface,
+            tonalElevation=8.dp,shadowElevation=12.dp) {
+            val scroll=key(index,step.text) { rememberScrollState() }
+            Column(Modifier.verticalScroll(scroll).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(demoLabel,style=MaterialTheme.typography.labelSmall,color=accent)
+                        Text(progress,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick=onSkip,contentPadding=PaddingValues(horizontal=4.dp)) {Text(stringResource(R.string.tour_skip))}
+                }
+                LinearProgressIndicator(progress={ (index+1).toFloat()/count },modifier=Modifier.fillMaxWidth(),
+                    color=accent,trackColor=MaterialTheme.colorScheme.surfaceVariant)
+                Text(stringResource(step.title),style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics {heading()})
+                Text(stringResource(step.text),style=MaterialTheme.typography.bodyMedium)
+                if(tip!=null) Text(tip,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                if(onConnect!=null) Button(onClick=onConnect,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.intro_connect_real))}
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                    if(index>0 || tip!=null) TextButton(onClick=onBack) {Text(stringResource(R.string.back))}
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick=onAction) {Text(actionLabel)}
+                }
             }
         }
     }
