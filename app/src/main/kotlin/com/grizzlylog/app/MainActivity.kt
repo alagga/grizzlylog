@@ -83,6 +83,23 @@ class MainActivity : ComponentActivity() {
     }
     private var sessions by mutableStateOf<List<LocalSession>>(emptyList())
     private var screen by mutableIntStateOf(1)
+    private var appIntroOpen by mutableStateOf(false)
+    private var appIntroInitial=false
+    private fun canOpenAppIntro():Boolean=cacheReady && !workoutOpen && sessions.none { it.timing.running } &&
+        !saving && !actionsBlocked && !busy && !autoWriting && pendingWrite==null && trimTarget==null &&
+        !statisticsImporting && !statisticsLoading && !detachedReviewLoading && !archiveState.syncing &&
+        requestedWorkout==null
+    private fun openAppIntro(initial:Boolean=false) {
+        if(!canOpenAppIntro()) return
+        appIntroInitial=initial;appIntroOpen=true
+    }
+    private fun closeAppIntro(connect:Boolean) {
+        TourPreferences.finish(this,AppIntroPolicy.DESTINATION,AppIntroPolicy.VERSION)
+        appIntroOpen=false
+        if(appIntroInitial || connect) { screen=0;detailContext=null;workoutOpen=false }
+        appIntroInitial=false
+        if(connect) openPlanLibraryFromPlan()
+    }
     private var connectedTitle by mutableStateOf("")
     private var backupBusy by mutableStateOf(false)
     private var backupExporting by mutableStateOf(false)
@@ -741,6 +758,7 @@ class MainActivity : ComponentActivity() {
         val id=intent.getStringExtra(WorkoutNotification.SESSION) ?: return
         val started=intent.getLongExtra(WorkoutNotification.STARTED,-1)
         if(started<=0) return
+        appIntroOpen=false;appIntroInitial=false
         settings=false
         requestedEnd=action==WorkoutNotification.END
         requestedWorkout=id to started
@@ -1483,6 +1501,8 @@ class MainActivity : ComponentActivity() {
         newBlocks=emptySet()
     }
     override fun onSaveInstanceState(outState:Bundle) {
+        outState.putBoolean("app_intro_open",appIntroOpen)
+        outState.putBoolean("app_intro_initial",appIntroInitial)
         videoTarget?.let { outState.putString("video_session",it.first);outState.putString("video_key",it.second) }
         trimTarget?.let {
             outState.putString("trim_session",it.session);outState.putString("trim_key",it.key)
@@ -1523,9 +1543,13 @@ class MainActivity : ComponentActivity() {
         if(videoSetupConfirmed) videoSetupPending=false
         videoRetentionDays=getPreferences(MODE_PRIVATE).getInt("video_retention_days",VideoRetention.DEFAULT_DAYS)
             .takeIf { it in VideoRetention.days } ?: VideoRetention.DEFAULT_DAYS
+        val resumeIntro=savedInstanceState?.getBoolean("app_intro_open")==true
+        val resumeInitial=savedInstanceState?.getBoolean("app_intro_initial")==true
         executor.execute {
             val saved=runCatching { local.all() }
-            val cachedPair=runCatching { cache.read()?.let { it to projectionCache.get(it).projection } }.getOrNull()
+            val hasArchives=runCatching { statisticsArchive.hasRetainedSources() }.getOrDefault(true)
+            val cachedResult=runCatching { cache.read()?.let { it to projectionCache.get(it).projection } }
+            val cachedPair=cachedResult.getOrNull()
             val cached=cachedPair?.first
             runOnUiThread {
                 if(isDestroyed) return@runOnUiThread
@@ -1537,6 +1561,13 @@ class MainActivity : ComponentActivity() {
                     manualBlockId=getPreferences(MODE_PRIVATE).getString(preferenceKey(cached.sheet,"manual_block"),null)?.toIntOrNull()
                 }
                 cacheReady=true
+                val existingData=link.isNotBlank() || cached!=null || sessions.isNotEmpty() || hasArchives
+                val seen=TourPreferences.seen(this,AppIntroPolicy.DESTINATION,AppIntroPolicy.VERSION)
+                val safeLoad=saved.isSuccess && cachedResult.isSuccess
+                if(safeLoad && canOpenAppIntro()) {
+                    if(resumeIntro) openAppIntro(resumeInitial)
+                    else if(AppIntroPolicy.shouldAutoStart(seen,true,existingData,sessions.any { it.timing.running })) openAppIntro(true)
+                }
                 sheetId?.let { loadArchive(it,tabs,null) }
                 sessionExecutor.execute { WorkoutNotification.sync(this) }
                 if(resumed) { if(sessions.any { it.timing.running }) ensureWorkoutNotification();if(autoEnabled) { observeAutoNetwork();scheduleAutoSync(flush=true) };refresh() }
@@ -1857,6 +1888,15 @@ class MainActivity : ComponentActivity() {
         val scheme=if(dark) darkColorScheme(primary=Color(0xFFF0C064),onPrimary=Color(0xFF251B08),background=Color(0xFF202226),surface=Color(0xFF202226),surfaceVariant=Color(0xFF30333A),onSurfaceVariant=Color(0xFFC9CBD1),outline=Color(0xFF858891),outlineVariant=Color(0xFF50535C),surfaceContainer=Color(0xFF292C32),surfaceContainerHigh=Color(0xFF30333A),surfaceContainerHighest=Color(0xFF393D45))
             else lightColorScheme(primary=Color(0xFF765600),background=Color(0xFFF5F6F8),surface=Color(0xFFF5F6F8),surfaceVariant=Color(0xFFFFFFFF),outlineVariant=Color(0xFFDADCE2),surfaceContainer=Color(0xFFEBEDF1),surfaceContainerHigh=Color(0xFFE7E9EE),surfaceContainerHighest=Color(0xFFDFE2E8))
         MaterialTheme(colorScheme=scheme) {
+            val appState=rememberSaveableStateHolder()
+            if(appIntroOpen) {
+                // Real screens are not composed under the guide. Only the
+                // isolated sample receives input; a live workout takes priority.
+                LaunchedEffect(sessions) {
+                    if(sessions.any { it.timing.running }) { appIntroOpen=false;appIntroInitial=false }
+                }
+                Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) { AppIntro(::closeAppIntro) }
+            } else appState.SaveableStateProvider("real-app") {
             Surface(modifier=Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
                 trimTarget?.let { target->
                     val s=sessions.singleOrNull { it.id==target.session }
@@ -2109,6 +2149,8 @@ class MainActivity : ComponentActivity() {
                                 if(isWorkout && active?.timing?.running==true) DropdownMenuItem(text={Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)},onClick={planMenu=false;abortTarget=active},enabled=!saving)
                                 if(screen==3) DropdownMenuItem(text={Text(stringResource(R.string.stats_data_info))},onClick={planMenu=false;statsCoverageRequest=SystemClock.elapsedRealtime().coerceAtLeast(1L)})
                                 DropdownMenuItem(text={Text(stringResource(R.string.help_title))},onClick={planMenu=false;help=true})
+                                DropdownMenuItem(text={Text(stringResource(R.string.intro_title))},enabled=canOpenAppIntro(),
+                                    onClick={planMenu=false;openAppIntro()})
                                 DropdownMenuItem(text={Text(stringResource(R.string.settings))},onClick={planMenu=false;plansOpenedFromPlan=false;settingsSection=SettingsSection.ROOT;settings=true})
                             }
                         }
@@ -2215,18 +2257,14 @@ class MainActivity : ComponentActivity() {
                     }
                     }
                     }
-                    if(!nested) NavigationBar(containerColor=MaterialTheme.colorScheme.surface,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)) {
-                        val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.stats_nav,R.string.calendar_nav)
-                        val icons=listOf(R.drawable.ic_nav_plan,R.drawable.ic_nav_training,R.drawable.ic_nav_feedback,R.drawable.ic_nav_statistics,R.drawable.ic_nav_calendar)
-                        labels.forEachIndexed { index,id ->
-                            NavigationBarItem(selected=screen==index,onClick={detailContext=null;feedbackDay=null;calendarWorkoutId=null;if(index==1 && screen==1) workoutOpen=false;if(index==0){if(screen!=0){blockPicker=false};acknowledgeBlocks();workoutOpen=false};screen=index;diagnostics.event("navigation_changed",index);scheduleAutoSync(flush=true)},
-                                icon={BadgedBox(badge={if(index==0 && newBlocks.isNotEmpty()) Badge {Text(newBlocks.size.toString())}}) { Icon(painterResource(icons[index]),contentDescription=stringResource(id),modifier=Modifier.size(24.dp)) }},
-                                label={Text(stringResource(id),maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)},alwaysShowLabel=true,
-                                colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.primary,
-                                    selectedTextColor=MaterialTheme.colorScheme.primary,indicatorColor=MaterialTheme.colorScheme.primary.copy(alpha=.12f)))
-                        }
-                    }
+                    if(!nested) GrizzlyBottomNavigation(screen,onSelect={index->
+                        detailContext=null;feedbackDay=null;calendarWorkoutId=null
+                        if(index==1 && screen==1) workoutOpen=false
+                        if(index==0){if(screen!=0){blockPicker=false};acknowledgeBlocks();workoutOpen=false}
+                        screen=index;diagnostics.event("navigation_changed",index);scheduleAutoSync(flush=true)
+                    },newBlocks=newBlocks.size)
                 }
+            }
             }
         }
     }
@@ -2296,6 +2334,13 @@ class MainActivity : ComponentActivity() {
             if(settingsSection==SettingsSection.ROOT) LazyColumn(Modifier.fillMaxSize(),
                 contentPadding=PaddingValues(horizontal=GrizzlyLayout.pageInset,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 item { SettingsDestination(stringResource(R.string.nav_training),stringResource(R.string.settings_training_summary),R.drawable.ic_nav_training) { settingsSection=SettingsSection.TRAINING } }
+                item {
+                    OutlinedButton(onClick={openAppIntro()},enabled=canOpenAppIntro(),modifier=Modifier.fillMaxWidth()) {
+                        Icon(painterResource(R.drawable.ic_help),null,Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.intro_title))
+                    }
+                }
                 item { SettingsDestination(stringResource(R.string.settings_general),stringResource(R.string.settings_general_summary),R.drawable.ic_external_link) { settingsSection=SettingsSection.GENERAL } }
                 item { SettingsDestination(stringResource(R.string.settings_archives),stringResource(R.string.settings_archives_summary),R.drawable.ic_layers) { plansOpenedFromPlan=false;settingsSection=SettingsSection.ARCHIVES } }
                 item { SettingsDestination(stringResource(R.string.diagnostics),stringResource(R.string.settings_diagnostics_summary),R.drawable.ic_nav_feedback) { settingsSection=SettingsSection.DIAGNOSTICS } }

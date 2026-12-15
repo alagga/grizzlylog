@@ -651,7 +651,7 @@
     <string name="help_plan_refresh_title">Refresh and offline</string>
     <string name="help_plan_refresh_body">• Pull down or use Refresh now.\n• Automatic updates also run; the bar shows progress.\n• Offline: the saved plan remains available. Tap warnings for details.</string>
     <string name="help_plan_library_title">All training plans</string>
-    <string name="help_plan_library_body">Tap the plan name for active and saved plans and their import reviews. The same view is in Settings. Back returns to where you came from.</string>
+    <string name="help_plan_library_body">Tap the plan name for active and saved plans and their import reviews. The same view is in Settings. Replay the interactive introduction from the menu.</string>
     <string name="help_train_values_title">Enter actual values</string>
     <string name="help_train_values_body">• kg: performed load; BW means no additional load.\n• Reps: performed count; RPE: effort (10 = maximal).\n• Small text is the target, previous values are below each set. A fixed coach weight is a target, not a completed set.</string>
     <string name="help_train_reps_title">Repetition selection</string>
@@ -753,4 +753,33 @@
     <string name="video_setup_save">Save</string>
     <string name="video_setup_ask_later">Ask again later</string>
     <string name="video_setup_settings_hint">You can change these options anytime in Settings → Training → Videos.</string>
+    <string name="intro_title">Interactive introduction</string>
+    <string name="intro_demo_title">Introduction · Example data</string>
+    <string name="intro_plan_title">Connect a training plan</string>
+    <string name="intro_plan_body">Welcome! Normally, connect your current Google Sheets plan. Add a sample plan here to try it without signing in.</string>
+    <string name="intro_archive_title">Import older plans</string>
+    <string name="intro_archive_body">Import older training plans as XLSX files. They extend history and statistics without syncing to your current plan.</string>
+    <string name="intro_training_title">Record your workout</string>
+    <string name="intro_training_body">Tap Training below. Open a workout day and start it. Try weights, reps, RPE and the check mark.</string>
+    <string name="intro_feedback_title">Feedback for your coach</string>
+    <string name="intro_feedback_body">Tap Feedback below. Open the completed sample workout. Edit messages and videos here and later share them with your coach.</string>
+    <string name="intro_stats_title">Track your progress</string>
+    <string name="intro_stats_body">Tap Stats below. Open a lift and switch between e1RM, weight, volume and RPE. The sample archive extends the charts.</string>
+    <string name="intro_calendar_title">Workouts and meets</string>
+    <string name="intro_calendar_body">Tap Calendar below. Explore completed workouts, meets and planned attempts.</string>
+    <string name="intro_done_title">Ready to train</string>
+    <string name="intro_done_body">Settings contains timers, videos, plans and backups. You can replay this introduction from the menu at any time.</string>
+    <string name="intro_add_demo">Add sample training plan</string>
+    <string name="intro_import_demo">Import sample XLSX</string>
+    <string name="intro_demo_plan">Sample training plan</string>
+    <string name="intro_demo_archive">Sample archive.xlsx</string>
+    <string name="intro_demo_connected">Simulated Google Sheets connection</string>
+    <string name="intro_block">Block 2</string>
+    <string name="intro_day">Day 1 – SBD</string>
+    <string name="intro_week">Week %1$d</string>
+    <string name="intro_feedback_example">Good technique, slightly more weight next time.</string>
+    <string name="intro_meet">Sample competition</string>
+    <string name="intro_external_blocked">This is a preview. The introduction does not pick files, send messages or open external apps.</string>
+    <string name="intro_demo_removed">All example data is discarded when leaving. Your own training plan and data are unchanged.</string>
+    <string name="intro_connect_real">Connect your own plan</string>
 </resources>

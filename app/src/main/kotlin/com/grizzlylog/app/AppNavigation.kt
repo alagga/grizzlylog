@@ -167,3 +167,23 @@ fun GrizzlyHelpDialog(@StringRes overview:Int?=null,includeReview:Boolean=false,
         dismissButton={if(onReplay!=null) TextButton(onClick=onReplay,enabled=replayEnabled) {Text(stringResource(R.string.tour_replay))}},
         confirmButton={TextButton(onClick=onClose) {Text(stringResource(android.R.string.ok))}})
 }
+
+// One navigation implementation for the real app and the isolated onboarding.
+@Composable
+fun GrizzlyBottomNavigation(selected:Int,onSelect:(Int)->Unit,newBlocks:Int=0,
+                            highlighted:Int?=null,enabled:Boolean=true) {
+    NavigationBar(containerColor=MaterialTheme.colorScheme.surface,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)) {
+        val labels=listOf(R.string.nav_plan,R.string.nav_training,R.string.feedback,R.string.stats_nav,R.string.calendar_nav)
+        val icons=listOf(R.drawable.ic_nav_plan,R.drawable.ic_nav_training,R.drawable.ic_nav_feedback,R.drawable.ic_nav_statistics,R.drawable.ic_nav_calendar)
+        labels.forEachIndexed { index,id ->
+            NavigationBarItem(selected=selected==index,onClick={onSelect(index)},enabled=enabled,
+                icon={BadgedBox(badge={
+                    if(index==0 && newBlocks>0) Badge {Text(newBlocks.toString())}
+                    else if(highlighted==index && selected!=index) Badge()
+                }) { Icon(painterResource(icons[index]),contentDescription=stringResource(id),modifier=Modifier.size(24.dp)) }},
+                label={Text(stringResource(id),maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)},alwaysShowLabel=true,
+                colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.primary,
+                    selectedTextColor=MaterialTheme.colorScheme.primary,indicatorColor=MaterialTheme.colorScheme.primary.copy(alpha=.12f)))
+        }
+    }
+}

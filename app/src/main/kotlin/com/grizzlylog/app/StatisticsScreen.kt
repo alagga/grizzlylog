@@ -64,7 +64,7 @@ private fun display(value:Double?,unit:String)=if(value==null) "—" else format
 
 @Composable
 fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab?,selectedPlan:PlanProjection?,archive:ArchiveState,
-                     sources:List<StatisticsSource>,loading:Boolean,modifier:Modifier=Modifier,coverageRequest:Long=0L) {
+                     sources:List<StatisticsSource>,loading:Boolean,modifier:Modifier=Modifier,coverageRequest:Long=0L,demo:Boolean=false) {
     var mode by rememberSaveable { mutableStateOf("main") }
     var modeRequest by rememberSaveable { mutableLongStateOf(0L) }
     LaunchedEffect(coverageRequest) {
@@ -85,7 +85,7 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
             if(shownMode=="history") holder.SaveableStateProvider("history") {
                 HistoryScreen(sessions,sheet,selectedTab,selectedPlan,archive,Modifier.fillMaxSize(),sources.filter { it.id!=sheet })
             } else holder.SaveableStateProvider("charts-v2") {
-                StatisticsDashboard(sessions,sheet,selectedTab,selectedPlan,archive,sources,loading,shownMode,Modifier.fillMaxSize(),coverageRequest)
+                StatisticsDashboard(sessions,sheet,selectedTab,selectedPlan,archive,sources,loading,shownMode,Modifier.fillMaxSize(),coverageRequest,demo)
             }
         }
     }
@@ -93,13 +93,13 @@ fun StatisticsScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:Sheet
 
 @Composable
 private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab?,selectedPlan:PlanProjection?,archive:ArchiveState,
-    sources:List<StatisticsSource>,loading:Boolean,mode:String,modifier:Modifier,coverageRequest:Long) {
+    sources:List<StatisticsSource>,loading:Boolean,mode:String,modifier:Modifier,coverageRequest:Long,demo:Boolean) {
     var source by rememberSaveable { mutableStateOf("all") }
     var menu by remember { mutableStateOf(false) }
     var info by rememberSaveable { mutableStateOf(false) }
     val context=LocalContext.current
-    val noticePrefs=remember(context) { context.getSharedPreferences("statistics_ui",Context.MODE_PRIVATE) }
-    var suppressed by remember { mutableStateOf(noticePrefs.getBoolean("coverage_suppressed",false)) }
+    val noticePrefs=remember(context,demo) { if(demo) null else context.getSharedPreferences("statistics_ui",Context.MODE_PRIVATE) }
+    var suppressed by remember { mutableStateOf(demo || noticePrefs?.getBoolean("coverage_suppressed",false)==true) }
     var dontShow by rememberSaveable { mutableStateOf(false) }
     var acknowledged by rememberSaveable { mutableStateOf(false) }
     var handledCoverageRequest by rememberSaveable { mutableLongStateOf(0L) }
@@ -169,7 +169,7 @@ private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,select
     fun closeCoverage(save:Boolean) {
         if(save) {
             suppressed=dontShow
-            noticePrefs.edit().putBoolean("coverage_suppressed",dontShow).apply()
+            noticePrefs?.edit()?.putBoolean("coverage_suppressed",dontShow)?.apply()
         }
         acknowledged=true
         info=false
@@ -266,8 +266,8 @@ private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,select
     }
     val chartExercise=selected ?: retainedDetail.takeIf { exercises==null }
     val chartSessions=sessionPoints ?: retainedSessions
-    if(sessionDetail && chartSessions!=null) ChartDetail("Session RPE",null,chartSessions,onClose={sessionDetail=false})
-    else if(chartExercise!=null) key(chartExercise.key) { ChartDetail(chartExercise.name,chartExercise,emptyList(),onClose={detailKey=null}) }
+    if(sessionDetail && chartSessions!=null) ChartDetail("Session RPE",null,chartSessions,onClose={sessionDetail=false},demo=demo)
+    else if(chartExercise!=null) key(chartExercise.key) { ChartDetail(chartExercise.name,chartExercise,emptyList(),onClose={detailKey=null},demo=demo) }
 }
 
 @Composable
@@ -344,7 +344,7 @@ private fun ChartRangePicker(mode:StatsAxisMode,availableBlocks:Int,years:List<I
 }
 
 @Composable
-private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<StatsPoint>,onClose:()->Unit) {
+private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<StatsPoint>,onClose:()->Unit,demo:Boolean=false) {
     var metricName by rememberSaveable { mutableStateOf(if(exercise?.category==StatsCategory.ACCESSORY) StatsMetric.LOAD.name else StatsMetric.E1RM.name) }
     val metric=StatsMetric.valueOf(metricName)
     var weekly by rememberSaveable { mutableStateOf(false) }
@@ -401,6 +401,7 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
     val sourceLabel=point?.let { if(axisMode==StatsAxisMode.TIME && selectedDate!=null) selectedDate+" · "+it.label else it.label }
     val fullscreenTitle=if(exercise==null) title else "$title · "+stringResource(metricLabel(metric))
     fun openFullscreen() {
+        if(demo) return
         val all=points ?: return
         if(launchId!=null || shown.orEmpty().none { it.value!=null }) return
         val id=FullscreenChartTransfer.put(FullscreenChartPayload(fullscreenTitle,all,unit,rpe,zeroBaseline,axisMode,effectiveBlocks,effectiveYear,selected,scheme))
@@ -432,7 +433,7 @@ private fun ChartDetail(title:String,exercise:ExerciseStats?,sessionPoints:List<
                             Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                                     Text(display(point?.value,unit),style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary,modifier=Modifier.weight(1f))
-                                    IconButton(onClick=::openFullscreen,enabled=launchId==null && shown.any { it.value!=null }) {
+                                    if(!demo) IconButton(onClick=::openFullscreen,enabled=launchId==null && shown.any { it.value!=null }) {
                                         Icon(painterResource(R.drawable.ic_chart_fullscreen),stringResource(R.string.stats_fullscreen))
                                     }
                                 }
