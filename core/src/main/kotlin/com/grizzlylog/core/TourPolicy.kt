@@ -15,17 +15,17 @@ object TourPolicy {
 }
 
 enum class AppIntroStep(val tab:Int) {
-    PLAN(0), ARCHIVE(0), TRAINING(1), FEEDBACK(2), STATISTICS(3), CALENDAR(4), FINISH(4)
+    PLAN(0), TRAINING(1), FEEDBACK(2), STATISTICS(3), CALENDAR(4)
 }
 object AppIntroPolicy {
     const val DESTINATION="app-intro"
     const val VERSION=1
-    fun canAdvance(step:AppIntroStep,tab:Int,planAdded:Boolean,archiveAdded:Boolean):Boolean =
-        tab==step.tab && when(step) {
-            AppIntroStep.PLAN->planAdded
-            AppIntroStep.ARCHIVE->planAdded && archiveAdded
-            else->planAdded && archiveAdded
-        }
+    /** The only required sample action is adding the plan. No archive or
+     * workout editing gate. Every next step selects exactly the next tab. */
+    fun advance(step:AppIntroStep,planAdded:Boolean):AppIntroStep? =
+        if(!planAdded) step else AppIntroStep.entries.getOrNull(step.ordinal+1)
+    fun previous(step:AppIntroStep):AppIntroStep =
+        AppIntroStep.entries[(step.ordinal-1).coerceAtLeast(0)]
     fun shouldAutoStart(seen:Boolean,loaded:Boolean,existingData:Boolean,running:Boolean):Boolean =
         loaded && TourPolicy.shouldAutoStart(seen,!running && !existingData,false,false)
 }

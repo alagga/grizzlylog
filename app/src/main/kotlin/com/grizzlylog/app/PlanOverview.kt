@@ -15,6 +15,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -171,5 +175,34 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
             Text(stringResource(when { item.session?.timing?.running==true->R.string.resume_workout;item.complete || item.importedFull->R.string.view_workout;else->R.string.start_workout }))
         }
         Spacer(Modifier.height(6.dp))
+    }
+}
+
+/** Shared root Plan empty state; demo supplies an in-memory add action. */
+@Composable
+fun EmptyPlanContent(onAdd:()->Unit,enabled:Boolean=true,buttonModifier:Modifier=Modifier) {
+    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.no_plan),style=MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.add_plan_info))
+        Button(onClick=onAdd,enabled=enabled,modifier=Modifier.fillMaxWidth().then(buttonModifier)) {
+            Text("+  "+stringResource(R.string.add_plan))
+        }
+    }
+}
+
+/** Canonical plain single-line workbook link, not a card or a separate archive section. */
+@Composable
+fun PlanRootHeader(block:String,planTitle:String,newBlocks:Int=0,onOpenLibrary:()->Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
+        Text(block,style=MaterialTheme.typography.headlineSmall)
+        Box(Modifier.fillMaxWidth().clickable(role=Role.Button,onClickLabel=stringResource(R.string.settings_archives),
+            onClick=onOpenLibrary).heightIn(min=32.dp),contentAlignment=Alignment.CenterStart) {
+            Text(planTitle.ifBlank { stringResource(R.string.plan_library_current) },
+                modifier=Modifier.horizontalScroll(rememberScrollState()).padding(vertical=4.dp),
+                style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary,maxLines=1,softWrap=false)
+        }
+        if(newBlocks>0) Text(stringResource(R.string.new_block_notice,newBlocks),color=MaterialTheme.colorScheme.primary,
+            style=MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.titleMedium)
     }
 }
