@@ -31,7 +31,7 @@ object FixedWeightActualWrite {
         // Never erase a shared load while any grouped set is still outstanding.
         return results.size==(if(e.layout==Layout.INDIVIDUAL) 1 else e.count) &&
             results.all { m->m?.takeIf { it.isEditableStrict }?.editableActual?.let { a->
-                a.kg.compareTo(initial)==0 || (s.kg.isNotBlank() && !s.ambiguousKg && s.kgRange!=null)
+                a.kg.compareTo(initial)==0 || (s.kg.isNotBlank() && !s.ambiguousKg && (s.target.kg!=null || s.kgRange!=null))
             }==true }
     }
 
