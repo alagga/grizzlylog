@@ -188,7 +188,7 @@
     <string name="developer_settings">Advanced settings</string>
     <string name="settings_diagnostics_summary">Record and share app logs</string>
     <string name="settings_backup_summary">Back up or restore plans and training</string>
-    <string name="settings_developer_summary">Introductions and technical tools</string>
+    <string name="settings_developer_summary">Technical tools</string>
     <string name="abort_workout">Cancel workout</string>
     <string name="abort_workout_info">Stop the timer and return this workout to a draft? Saved sets, checkmarks and notes are kept. Starting again starts a new timer.</string>
     <string name="check_without_actual">Mark done without measured values</string>
@@ -340,10 +340,6 @@
     <string name="tour_next">Next</string>
     <string name="tour_finish">Done</string>
     <string name="tour_replay">Replay introduction</string>
-    <string name="tour_reset_title">Guided introductions</string>
-    <string name="tour_reset_info">Reset only the introduction status. The next eligible visit shows the tour again. Training data and ignored findings stay unchanged.</string>
-    <string name="tour_reset_action">Reset all introductions</string>
-    <string name="tour_reset_done">Introductions reset</string>
     <string name="tour_filter_title">Find what matters</string>
     <string name="tour_filter_text">This view shows errors and warnings found while importing your training plan from Google Sheets. Red means errors, yellow means warnings, and grey means lower-priority notes, such as accessory exercise recognition issues.</string>
     <string name="tour_open_title">Open and correct</string>
@@ -419,9 +415,9 @@
     <string name="feedback_repair_in_training">Confirm this set in Training first.</string>
     <string name="settings_general">General</string>
     <string name="settings_training_summary">Rest timer and workout options</string>
-    <string name="settings_general_summary">Exercise links and introduction</string>
+    <string name="settings_general_summary">Exercise links and browser</string>
     <string name="help_settings_training">Adjust the rest timer, synchronization and videos.</string>
-    <string name="help_settings_general">Exercise links and interactive introduction.</string>
+    <string name="help_settings_general">Choose how exercise links open.</string>
     <string name="feedback_mark_done">Mark message done</string>
     <string name="feedback_undo_mark">Undo done mark</string>
     <string name="set_options">Set options</string>
@@ -683,7 +679,7 @@
     <string name="help_stats_time_title">Blocks or dates</string>
     <string name="help_stats_time_body">Choose Blocks or Time and the last blocks, a year or All. B means block number; thin lines mark weeks. Time uses actual dates or marked estimates from block dates; undated points are omitted and counted. Weekly dates require all included sessions to be dated.</string>
     <string name="help_stats_quality_title">Missing data</string>
-    <string name="help_stats_quality_body">Gaps are not zero. Estimated dates are for charts only. Data coverage in the menu explains missing values; automatic notices can be disabled. Correct findings via the plan library\'s Import review.</string>
+    <string name="help_stats_quality_body">Gaps are not zero values. Estimated dates are for charts only. Data coverage in the menu explains missing values. Re-enable hidden notices under Settings → Help. Correct data through import review in the plan overview.</string>
     <string name="help_stats_sources_title">Exercises and sources</string>
     <string name="help_stats_sources_body">Main lifts are separate; the overview shows e1RM from recent 12 recorded workouts and the best known value in the source. Search other exercises and variations. Choose a saved plan or current source; overlapping or unnumbered archives may be shown individually. History lists sets and local workouts.</string>
     <string name="help_calendar_days_title">Calendar</string>
@@ -692,8 +688,8 @@
     <string name="help_calendar_meets_body">Add a competition on the selected date. Up to three attempts per lift in kg. Open can be blank or planned; good/no lift needs positive weight. Only the highest valid attempt counts; a total needs all three lifts. Days out shows the next date.</string>
     <string name="help_calendar_save_title">Save and remove</string>
     <string name="help_calendar_save_body">Save stores the competition locally; Cancel discards unsaved edits. Delete requires confirmation. Backups can restore it. No changes to Sheets or training PRs; competitions are not included in charts yet.</string>
-    <string name="help_settings_sections_title">Training and General</string>
-    <string name="help_settings_sections_body">Training: rest timer and sync. General: exercise links and introduction. Training plans: active and saved plans and import reviews.</string>
+    <string name="help_settings_sections_title">Categories</string>
+    <string name="help_settings_sections_body">Training: rest timer, sync and videos. General: exercise links. Training plans: active and saved plans and import reviews. Help: introduction and hidden notices.</string>
     <string name="help_settings_data_title">Your data</string>
     <string name="help_settings_data_body">Backup saves workouts, plans and settings. Diagnostics records logs. Developer tools are intended for troubleshooting.</string>
     <string name="help_settings_sync_title">Automatic sync</string>
@@ -706,8 +702,6 @@
     <string name="help_diagnostics_share_body">Share a recording or the last five minutes. Review the file before sharing. A training-only backup contains personal training data.</string>
     <string name="help_diagnostics_buffer_title">Buffer size</string>
     <string name="help_diagnostics_buffer_body">Choose 1 or 8 MiB for the app log buffer. This is diagnostic storage, not training storage.</string>
-    <string name="help_developer_tour_title">Introductions</string>
-    <string name="help_developer_tour_body">Reset the introduction status to replay on a later eligible visit. Training data and ignored findings remain unchanged.</string>
     <string name="help_developer_buffer_title">Android log buffer</string>
     <string name="help_developer_buffer_body">Inspect, increase or restore the system buffer. Changes may require elevated privileges; confirm the warning before changing it.</string>
     <string name="help_developer_signing_title">App signature</string>
@@ -782,4 +776,10 @@
     <string name="video_zoom_full">Full video</string>
     <string name="settings_intro_summary">Start with sample data</string>
     <string name="help_settings_intro_body">Replay the introduction with sample data whenever no workout or operation is active. Your real data stays unchanged.</string>
+    <string name="settings_help_summary">Introduction and notices</string>
+    <string name="help_settings_help">Replay the introduction or re-enable hidden notices.</string>
+    <string name="settings_notice_reset_title">Reset notices</string>
+    <string name="settings_notice_reset_summary">Show hidden notices and introductions again</string>
+    <string name="settings_notice_reset_done">Notices reset</string>
+    <string name="help_settings_notice_reset_body">Resets hidden notices and introduction status. They appear on the next eligible visit. Training data, settings and ignored import findings stay unchanged.</string>
 </resources>

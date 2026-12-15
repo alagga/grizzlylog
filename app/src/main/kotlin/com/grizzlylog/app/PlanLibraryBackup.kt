@@ -20,7 +20,7 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
     private val local=LocalTraining(context)
     private val workbooks=WorkbookStore(context)
     private val visibility=context.getSharedPreferences("plan_visibility_v1",Context.MODE_PRIVATE)
-    private val statsUi=context.getSharedPreferences("statistics_ui",Context.MODE_PRIVATE)
+    private val statsUi=HelpNoticePreferences.statistics(context)
     private fun prefs(name:String)=context.getSharedPreferences(name,Context.MODE_PRIVATE)
     companion object {
         const val MAX_BYTES=48_000_000
@@ -60,7 +60,7 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
         for(key in listOf("rest_enabled","rest_asked","custom_tabs","auto_sync_paused")) {
             if(settings.contains(key)) config.put(key,settings.getBoolean(key,false))
         }
-        config.put("coverage_suppressed",statsUi.getBoolean("coverage_suppressed",false))
+        config.put("coverage_suppressed",statsUi.getBoolean(HelpNoticePreferences.COVERAGE_SUPPRESSED,false))
         val training=local.export();require(training.length<=12_000_000)
         val totalBlocks=records.values.sumOf { it.snapshots.size }
         var done=0
@@ -277,7 +277,7 @@ class PlanLibraryBackup(private val context:Context,private val settings:SharedP
         val edit=settings.edit()
         for(key in listOf("rest_enabled","rest_asked","custom_tabs"))
             if(config.has(key)) edit.putBoolean(key,config.getBoolean(key))
-        if(config.has("coverage_suppressed")) check(statsUi.edit().putBoolean("coverage_suppressed",config.getBoolean("coverage_suppressed")).commit())
+        if(config.has("coverage_suppressed")) check(statsUi.edit().putBoolean(HelpNoticePreferences.COVERAGE_SUPPRESSED,config.getBoolean("coverage_suppressed")).commit())
         edit.putBoolean("auto_sync_paused",true)
         if(allowConnect && selected!=null) {
             val record=records.single { it.id==selected.sheet }
