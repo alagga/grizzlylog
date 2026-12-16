@@ -113,3 +113,5 @@ Build 81 candidate: P0 settings introduction placement and P1 narrow fix for bla
 Build 82 candidate: GL-008 usability refinement, no priority change. Central Help settings for replay plus reset of optional info boxes and tour status; preserve data, import acknowledgements, sync and explicit settings. Revision-aware statistics notice restores even if retained navigation state already acknowledged it. Continue P1 copy acceptance and GL-009; no main release.
 
 Build 83 combines Build 82 settings change with P1 correction per owner: reserve set-RPE column for coach targets, verified Ist-Kg result conversion for prefilled scalar and fixed reps, old split results read-only. Same copy acceptance and GL-009 remain pending; no main release.
+
+Build 84 candidate: P1 owner-approved narrow Ziel-Kg preservation on actual weight deviation from a prefilled scalar Ist-Kg, only a paired verified empty target write. No historical RPE repair, no priority deviation. Disposable-copy and device acceptance/GL-009 remain pending.

@@ -361,10 +361,10 @@ class MainActivity : ComponentActivity() {
         return plans.mapNotNull { p->
             if(p.week.legacy || p.week.publication!=Publication.AVAILABLE) return@mapNotNull null
             val ctx=LocalSession.context(sid,tab.id,p)
-            val s=candidates[ctx]?.singleOrNull { it.fingerprint==p.fingerprint } ?: return@mapNotNull null
+            val s=candidates[ctx]?.singleOrNull { it.planFingerprint==p.fingerprint } ?: return@mapNotNull null
             // Use raw source identity, not a historical display-name substitution.
             val raw=PlanParser.day(data.grid,p.day,p.week,data.redCells)
-            if(raw.fingerprint!=s.fingerprint) null else s to raw
+            if(raw.fingerprint!=s.planFingerprint) null else s to raw
         }.sortedWith(compareByDescending<Pair<LocalSession,PlannedDay>> { it.first.timing.running }.thenByDescending { it.first.changed })
     }
     private fun runAutoSync(interactive:Boolean=false) {
@@ -463,7 +463,17 @@ class MainActivity : ComponentActivity() {
                 test.executeAutomatic(req,j.cached,p,j.batch.cells) { syncLedger.begin(j.sheet,j.tab.id,j.session) }
             } catch(_:Throwable) { diagnostics.event("auto_sync_writer_unexpected");TestWriteResult.UNCONFIRMED }
             if(result==TestWriteResult.VERIFIED) {
-                try { syncLedger.verified(j.sheet,j.tab.id,j.session,j.batch.changes) }
+                try {
+                    val transfers=j.batch.changes.filter { it.field==AthleteField.PRESERVE_TARGET_WEIGHT }
+                    val next=if(transfers.isEmpty()) null else {
+                        val verified=requireNotNull(test.verifiedGrid)
+                        val targetValues=transfers.associate { it.cell.row to verified.grid.cell(it.cell.row,it.cell.column) }
+                        val expected=FixedWeightActualWrite.transitionedFingerprint(p,targetValues)
+                        check(PlanParser.day(verified.grid,p.day,p.week,verified.redCells).fingerprint==expected)
+                        expected
+                    }
+                    syncLedger.verified(j.sheet,j.tab.id,j.session,j.batch.changes,next)
+                }
                 catch(_:Exception) { diagnostics.event("auto_sync_journal_verify_failed");result=TestWriteResult.UNCONFIRMED }
             }
             if(result==TestWriteResult.CONFLICT || result==TestWriteResult.UNCONFIRMED) {
@@ -489,6 +499,7 @@ class MainActivity : ComponentActivity() {
                 autoJob=null;autoWriting=false
                 if(result==TestWriteResult.VERIFIED && patched!=null && sheetId==j.sheet && chosen==j.tab && imported===j.cached) {
                     val (snapshot,parsed,grid)=patched
+                    publishSessions(sessions,schedule=false)
                     imported=grid;historicalNames=snapshot.names;projection=parsed
                     archiveState=archiveState.copy(blocks=archiveState.blocks+(j.tab.id to ArchivedBlock(j.tab,parsed,j.stamp)))
                     executor.execute {
@@ -551,7 +562,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun writeStillValid(req:TestWriteRequest):Boolean=!(saving || workoutOpen || sessions.any { it.timing.running } ||
             sheetId!=req.sheet || chosen!=req.tab || SpreadsheetLink.parse(link)!=req.sheet ||
-            sessions.none { it.id==req.sessionId && it.fingerprint==req.candidate.fingerprint &&
+            sessions.none { it.id==req.sessionId && it.planFingerprint==req.candidate.fingerprint &&
                 req.actuals.all { (key,a)->key !in it.reopenedKeys && it.sets[key]?.actual==a } && req.checked.all { key->key in it.checkedItems && key !in it.reopenedKeys && key !in it.sets } &&
                 (req.note==null || it.personalNotes[req.note.key]?.let { n->n.text==req.note.text && n.writeBaseline==req.note.baseline }==true) })
     private fun beginWrite(req:TestWriteRequest) {
@@ -606,6 +617,7 @@ class MainActivity : ComponentActivity() {
                 })
                 if(result==TestWriteResult.VERIFIED && patched!=null && sheetId==req.sheet && chosen==req.tab && !workoutOpen && !saving && sessions.none { it.timing.running }) {
                     val (snapshot,parsed,grid)=patched
+                    publishSessions(sessions,schedule=false)
                     imported=grid;historicalNames=snapshot.names;projection=parsed
                     // A readback of specific cells does not make the entire block newly fresh.
                     archiveState=archiveState.copy(blocks=archiveState.blocks+(req.tab.id to ArchivedBlock(req.tab,parsed,stamp)))
@@ -725,7 +737,8 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    private fun publishSessions(rows:List<LocalSession>,schedule:Boolean=true):Boolean {
+    private fun publishSessions(input:List<LocalSession>,schedule:Boolean=true):Boolean {
+        val rows=input.map(local::normalize)
         val changed=sessions.associate { it.id to it.writeIntent }!=rows.associate { it.id to it.writeIntent }
         if(sessions!=rows) {
             // Derivative keys are unique to session/slot/original/range. Only
@@ -1938,7 +1951,7 @@ class MainActivity : ComponentActivity() {
                 val discovery=projection?.discovery
                 val groups=remember(discovery) { discovery?.days?.flatMap { it.weeks }?.groupBy { it.startColumn }?.values?.map { list->list.firstOrNull { it.publication==Publication.AVAILABLE } ?: list.first() }.orEmpty() }
                 val allDays=projection?.days.orEmpty()
-                val sessionIndex=remember(sessions) { sessions.groupBy { it.context to it.fingerprint } }
+                val sessionIndex=remember(sessions) { sessions.groupBy { it.context to it.planFingerprint } }
                 val allItems=remember(allDays,sessionIndex,chosen,sheetId) {
                     val sid=sheetId;val tab=chosen
                     if(sid==null || tab==null) emptyList() else allDays.map { (n,p)->
@@ -1980,7 +1993,7 @@ class MainActivity : ComponentActivity() {
                 val plan=remember(allDays,day,week) { allDays.firstOrNull { (_,p)->p.day.headerRow==day?.headerRow && p.week.startColumn==week?.startColumn }?.second }
                 val context=remember(plan,chosen,sheetId) { if(plan!=null && chosen!=null && sheetId!=null) LocalSession.context(sheetId!!,chosen!!.id,plan) else null }
                 val scope=remember(sheetId) { sheetId?.let(PlanParser::digest).orEmpty() }
-                val saved=if(context!=null && plan!=null) sessions.firstOrNull { it.context==context && it.fingerprint==plan.fingerprint && (workoutId==null || it.id==workoutId) } else null
+                val saved=if(context!=null && plan!=null) sessions.firstOrNull { it.context==context && it.planFingerprint==plan.fingerprint && (workoutId==null || it.id==workoutId) } else null
                 val fresh=remember(context,plan?.fingerprint) { if(context!=null && plan!=null) LocalSession.fresh(context,chosen!!.name,(discovery!!.days.indexOf(day)+1).coerceAtLeast(1),plan) else null }
                 val active=remember(saved,fresh,workoutId,plan,scope) { (saved ?: fresh?.takeIf { workoutId==null })?.let { if(plan!=null) it.withPlan(plan) else it }?.let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it } }
                 var workoutHistory by remember(sheetId) { mutableStateOf<List<HistoryEntry>>(emptyList()) }
@@ -2083,7 +2096,7 @@ class MainActivity : ComponentActivity() {
                 }
                 if(help) GrizzlyHelpDialog(overview=when(screen){0->R.string.help_plan;1->R.string.help_training;2->R.string.help_feedback;3->R.string.help_statistics;4->R.string.help_calendar;else->R.string.help_plan},onClose={help=false})
                 abortTarget?.let { s->AlertDialog(onDismissRequest={abortTarget=null},title={Text(stringResource(R.string.abort_workout))},text={Text(stringResource(R.string.abort_workout_info))},confirmButton={TextButton(enabled=!saving,onClick={saveTimingSession(s.abort()) { ok->if(ok){abortTarget=null;workoutOpen=false;workoutId=null;detailContext=null;diagnostics.event("workout_aborted");refreshAfterWorkout()} }}){Text(stringResource(R.string.abort_workout),color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={abortTarget=null}){Text(stringResource(android.R.string.cancel))}}) }
-                val changed=context!=null && plan!=null && sessions.any { it.context==context && it.fingerprint!=plan.fingerprint }
+                val changed=context!=null && plan!=null && sessions.any { it.context==context && it.planFingerprint!=plan.fingerprint }
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     val isWorkout=screen==1 && workoutOpen && plan!=null && active!=null && data!=null
                     val isDetail=screen==1 && detail!=null

@@ -9,7 +9,7 @@ object StatisticsProjection {
         val rpes=mutableListOf<StatsSession>()
         val scope=sheet?.let(PlanParser::digest)
         val eligible=sessions.filter { scope!=null && (it.sheetScope==scope ||
-            (it.sheetScope.isBlank() && blocks.any { b->b.projection.days.any { (_,p)->LocalSession.context(requireNotNull(sheet),b.tab.id,p)==it.context && p.fingerprint==it.fingerprint } })) }
+            (it.sheetScope.isBlank() && blocks.any { b->b.projection.days.any { (_,p)->LocalSession.context(requireNotNull(sheet),b.tab.id,p)==it.context && p.fingerprint==it.planFingerprint } })) }
         val byContext=eligible.groupBy { it.context }
         val zone=java.time.ZoneId.systemDefault()
         val seen=mutableSetOf<String>()
@@ -20,7 +20,7 @@ object StatisticsProjection {
             seen.add(context)
             val matching=byContext[context].orEmpty()
             // Multiple/mismatched snapshots of a day cannot be confidently combined.
-            val local=matching.singleOrNull { it.fingerprint==p.fingerprint }?.takeIf { matching.size==1 }
+            val local=matching.singleOrNull { it.planFingerprint==p.fingerprint }?.takeIf { matching.size==1 }
             if(matching.isNotEmpty() && local==null) { excluded+=matching.sumOf { it.sets.size };continue }
             if(p.day.weeks.count { it.number==p.week.number }!=1) { excluded+=p.exercises.sumOf { it.sets.size };continue }
             val date=local?.let { TrainingCalendar.completedDate(it.finished,it.timing.endedAt,zone) }?.takeIf { it.year in 1900..2200 }

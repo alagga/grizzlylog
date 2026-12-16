@@ -661,7 +661,7 @@
     <string name="help_train_timer_title">Timer and finish</string>
     <string name="help_train_timer_body">After consent, the rest timer starts when a set is confirmed. Swipe it away or disable it in Settings. Pause or stop the workout timer; saved sets remain. Finish with Session RPE.</string>
     <string name="help_train_sync_title">Synchronization and safety</string>
-    <string name="help_train_sync_body">Confirmed sets, notes and the Session RPE on workout completion sync when enabled. Set RPE goes with actual weight (e.g. 145@8); include reps if they differ. The RPE column is reserved for the coach. Offline or conflicting entries stay local. Tap the warning icon or Sync now; check Sheets and refresh before retrying. Feedback stays local.</string>
+    <string name="help_train_sync_body">Confirmed sets, notes and the Session RPE on workout completion sync when enabled. Set RPE goes with actual weight (e.g. 145@8); include reps if they differ. If you change a prefilled actual weight, the original moves to the empty target-weight cell. The RPE column stays reserved for the coach. Offline or conflicting entries stay local. Tap the warning icon or Sync now; check Sheets and refresh before retrying. Feedback stays local.</string>
     <string name="help_feedback_edit_title">Edit feedback</string>
     <string name="help_feedback_edit_body">Coach feedback has separate fields for required or attached sets and an overall exercise note. The overall note goes with the last required set, or last video if no set is required. Set notes are optional; No feedback does not waive videos. Camera: select/replace. Scissors: trim the original. Pencil: edit feedback.</string>
     <string name="help_feedback_send_title">Share with your coach</string>

@@ -64,11 +64,21 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     val feedbackArchived:Boolean=false,val videoDrafts:Map<String,String> = emptyMap(),
     val filmMoves:Map<String,String> = emptyMap(),val restoredMediaReceipts:Set<String> = emptySet(),
     val videoTrims:Map<String,VideoTrim> = emptyMap(),
-    val setFeedbackDrafts:Map<String,String> = emptyMap(),val legacyFeedbackOrder:Set<String> = emptySet()) {
+    val setFeedbackDrafts:Map<String,String> = emptyMap(),val legacyFeedbackOrder:Set<String> = emptySet(),val currentPlanFingerprint:String?=null) {
+    val planFingerprint get()=currentPlanFingerprint ?: fingerprint
+    fun withVerifiedFingerprint(chain:List<String>):LocalSession {
+        val next=chain.lastOrNull() ?: return this
+        if(planFingerprint !in chain) return this
+        if(planFingerprint==next && personalNotes.values.none { note->note.writeBaseline?.let { it.fingerprint in chain && it.fingerprint!=next }==true }) return this
+        return copy(currentPlanFingerprint=next,personalNotes=personalNotes.mapValues { (_,note)->
+            val b=note.writeBaseline
+            if(b!=null && b.fingerprint in chain) note.copy(writeBaseline=b.copy(fingerprint=next)) else note
+        })
+    }
     // Only confirmed outbound data participates in sync scheduling; timer, media
     // and feedback changes must not restart the debounce or trigger a write scan.
     val writeIntent by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        listOf(context,fingerprint,sheetScope,sets.mapValues { (_,v)->listOf(v.name,v.number,v.total,v.actual) },
+        listOf(context,planFingerprint,sheetScope,sets.mapValues { (_,v)->listOf(v.name,v.number,v.total,v.actual) },
             checkedItems,reopenedKeys,personalNotes.mapValues { (_,v)->v.text to v.writeBaseline },rpe.takeIf { finished })
     }
     fun saveNote(key:String,note:PersonalNote):LocalSession {
@@ -158,7 +168,7 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
         sets.values.filter { it.note.isNotBlank() }.forEach { append("\n").append(it.caption()) }
         if(rpe.isNotBlank()) append("\nSession RPE: ").append(rpe)
     }
-    fun json()=JSONObject().put("id",id).put("context",context).put("fingerprint",fingerprint).put("block",block).put("week",week)
+    fun json()=JSONObject().put("id",id).put("context",context).put("fingerprint",fingerprint).put("currentPlanFingerprint",currentPlanFingerprint ?: JSONObject.NULL).put("block",block).put("week",week)
         .put("day",day).put("dayNumber",dayNumber).put("sets",JSONArray(sets.values.map { it.json() })).put("notes",notes)
         .put("exerciseNotes",JSONObject(exerciseNotes)).put("rpe",rpe).put("finished",finished).put("changed",changed)
         .put("sheetScope",sheetScope).put("personalNotes",JSONObject(personalNotes.mapValues { it.value.json() }))
@@ -227,11 +237,12 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
                         slots.orEmpty().filter { receipts.has("set:"+it.key) }.map { it.exercise }+
                         sets.filter { receipts.has("set:"+it.key) }.map { it.name }+
                         e.keys().asSequence().filter { receipts.has("exercise:"+PlanParser.digest(it)) }.toList()
-                    ).toSet() else emptySet()).also {
+                    ).toSet() else emptySet(),o.optString("currentPlanFingerprint").takeIf { !o.isNull("currentPlanFingerprint") }).also {
                     require(it.setFeedbackDrafts.all { (key,note)->key.length in 1..160 && note.length<=10000 })
                     require(it.legacyFeedbackOrder.size<=1000)
                     require(it.id.length in 1..100 && it.dayNumber in 1..100 && it.notes.length<=20000)
                     require(it.context.matches(Regex("[0-9a-f]{64}")) && it.fingerprint.matches(Regex("[0-9a-f]{64}")))
+                    require(it.currentPlanFingerprint==null || it.currentPlanFingerprint.matches(Regex("[0-9a-f]{64}")))
                     require(it.sheetScope.isBlank() || it.sheetScope.matches(Regex("[0-9a-f]{64}")))
                     require(it.checkedItems.size<=1000 && it.checkedItems.all { k->k.matches(Regex("[0-9]+:[0-9]+")) })
                     require(it.receipts.size<=3000 && it.receipts.values.all { v->v.matches(Regex("[0-9a-f]{64}")) })
@@ -261,6 +272,8 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
 class LocalTraining(context:Context) {
     private val prefs=context.getSharedPreferences("local_training_v1",Context.MODE_PRIVATE)
     private val competitionStore=CompetitionStore(context)
+    private val ledger=AutoSyncLedger(context)
+    fun normalize(s:LocalSession)=ledger.normalize(s)
     companion object {
         private val lock=Any()
         // Shared by Activity and notification receiver; bounded to current stored IDs.
@@ -276,9 +289,10 @@ class LocalTraining(context:Context) {
     fun all():List<LocalSession> = synchronized(lock) {
         val stored=prefs.all
         decoded.keys.retainAll(stored.keys)
-        stored.mapNotNull { (id,v)->(v as? String)?.let { decode(id,it) } }.sortedByDescending { it.changed }
+        stored.mapNotNull { (id,v)->(v as? String)?.let { normalize(decode(id,it)) } }.sortedByDescending { it.changed }
     }
-    fun save(s:LocalSession,timingChange:Boolean=false):LocalSession = synchronized(lock) {
+    fun save(input:LocalSession,timingChange:Boolean=false):LocalSession = synchronized(lock) {
+        val s=normalize(input)
         val old=prefs.getString(s.id,null)?.let { decode(s.id,it) }
         val current=when {
             old==null -> s
