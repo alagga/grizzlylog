@@ -64,8 +64,15 @@ class AutoWritePlanTest {
         assertEquals("10@8 10@8 10@8",build(after,read,changed,mapOf((3 to 4) to cell.after)).changes.single().after)
         assertTrue(build(grid=g.copy(dateCells=setOf(3 to 4))).changes.isEmpty())
         val full=g.copy(rows=g.rows.mapIndexed { i,r->if(i==3) r.toMutableList().apply { set(4,"10") } else r })
-        assertEquals(1,build(full,parse(full)).conflicts)
-        assertTrue(build(full,parse(full)).changes.isEmpty())
+        // With prescribed reps the formerly blocked deviation is now a
+        // complete paired transfer instead of a free-Wdh write.
+        val paired=build(full,parse(full))
+        assertEquals(0,paired.conflicts)
+        assertEquals("45",paired.changes.single { it.field==AthleteField.PRESERVE_TARGET_WEIGHT }.after)
+        assertEquals("10x45@8 10x50@8 10x45@8",paired.changes.single { it.field==AthleteField.FIXED_WEIGHT_ACTUAL }.after)
+        val moved=VerifiedWritePatch.apply(full,paired.changes.map { VerifiedCellChange(it.cell.row,it.cell.column,it.cell.before,it.after,it.field) })!!
+        assertEquals("10",moved.cell(3,4));assertEquals("8",moved.cell(3,7))
+        assertEquals(all.values.toList(),parse(moved).exercises.last().sets.map { it.actual })
     }
     @Test fun fixedWeightAndRepsUseCompleteIstKgGroupNotCoachRpe() {
         val (g,p)=fixture("50")
