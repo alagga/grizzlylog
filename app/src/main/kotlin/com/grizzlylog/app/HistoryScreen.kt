@@ -26,15 +26,15 @@ fun historyEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<Archive
     data class Source(val tab:SheetTab,val dayNumber:Int,val plan:PlannedDay)
     val sources=if(sheet==null) emptyMap() else blocks.flatMap { b->b.projection.days.map { (n,p)->LocalSession.context(sheet,b.tab.id,p) to Source(b.tab,n,p) } }.toMap()
     val eligible=if(scope==null) sessions else sessions.filter { it.sheetScope==scope || (it.sheetScope.isBlank() && it.context in sources) }
-    val matched=eligible.groupBy { it.context to it.fingerprint }
+    val matched=eligible.groupBy { it.context to it.planFingerprint }
     val local=eligible.flatMap { w->
-        val source=sources[w.context]?.takeIf { it.plan.fingerprint==w.fingerprint }
+        val source=sources[w.context]?.takeIf { it.plan.fingerprint==w.planFingerprint }
         w.sets.values.filter { it.key !in w.reopenedKeys }.map { s->
             val row=s.key.substringBefore(':').toIntOrNull()
             val e=source?.plan?.exercises?.singleOrNull { it.row==row && ExerciseNames.sameExercise(it.name,s.name) && it.sets.any { slot->WorkoutChecklist.key(it,slot)==s.key } }
             val unique=e!=null && source!=null && source.plan.exercises.count { ExerciseNames.sameExercise(it.name,e.name) }==1
             val uniqueWeek=source?.plan?.let { p->p.day.weeks.count { it.number==p.week.number }==1 } ?: false
-            val occurrence=if(e!=null && matched[w.context to w.fingerprint]?.size==1) "import:"+w.context+":"+row else w.id+":"+row
+            val occurrence=if(e!=null && matched[w.context to w.planFingerprint]?.size==1) "import:"+w.context+":"+row else w.id+":"+row
             HistoryEntry(w.id+":"+s.key,s.name,w.block,w.week,w.day,s.number,s.total,s.actual,w.timing.endedAt ?: w.timing.startedAt,true,
                 position=HistoryPosition(w.block,w.week,w.day,w.dayNumber,source?.plan?.day?.headerRow,e?.row,unique,source?.tab?.id,source?.plan?.week?.startColumn,uniqueWeek),occurrenceId=occurrence)
         }

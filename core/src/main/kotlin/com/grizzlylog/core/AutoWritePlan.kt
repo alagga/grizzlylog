@@ -32,8 +32,16 @@ object AutoWritePlan {
             if(r !in grid.rows.indices || r in grid.hiddenRows || col in grid.hiddenColumns ||
                 p in grid.dateCells || grid.merges.any { it.contains(r,col) }) { conflict("destination");return }
             if(fixed!=null) {
-                if((p in owned && owned[p]!=before) ||
-                    !FixedWeightActualWrite.permits(fixed.first,fixed.second,before,value)) { conflict("destination");return }
+                val decision=FixedWeightActualWrite.decision(fixed.first,fixed.second,before,value)
+                if((p in owned && owned[p]!=before) || decision==null) { conflict("destination");return }
+                decision.preserveTarget?.let { original->
+                    val targetCol=col+1;val target=r to targetCol
+                    if(raw(r,targetCol).isNotEmpty() || targetCol in grid.hiddenColumns ||
+                        target in grid.dateCells || target in owned || grid.merges.any { it.contains(r,targetCol) }) {
+                        conflict("destination");return
+                    }
+                    cells.add(SyncCell(NoteCell(r,targetCol,""),original,AthleteField.PRESERVE_TARGET_WEIGHT))
+                }
             } else if((before.isNotEmpty() && owned[p]!=before) || (before.isEmpty() && p in owned)) { conflict("destination");return }
             cells.add(SyncCell(NoteCell(r,col,before),value,field))
         }
@@ -142,6 +150,7 @@ object AutoWritePlan {
             cells.addAll(candidate.baseline.cells.mapIndexed { i,c->SyncCell(c,candidate.values[i],AthleteField.NOTES) })
         }
         if(cells.map { it.cell.row to it.cell.column }.distinct().size!=cells.size) return SyncPlan(emptyList(),conflicts+1,reasons+("duplicate_destination" to 1))
+        if(!FixedWeightActualWrite.validPairs(plan,cells)) return SyncPlan(emptyList(),conflicts+1,reasons+("invalid_target_pair" to 1))
         return SyncPlan(cells,conflicts,reasons)
     }
 }

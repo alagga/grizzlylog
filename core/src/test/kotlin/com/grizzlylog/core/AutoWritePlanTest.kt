@@ -64,8 +64,15 @@ class AutoWritePlanTest {
         assertEquals("10@8 10@8 10@8",build(after,read,changed,mapOf((3 to 4) to cell.after)).changes.single().after)
         assertTrue(build(grid=g.copy(dateCells=setOf(3 to 4))).changes.isEmpty())
         val full=g.copy(rows=g.rows.mapIndexed { i,r->if(i==3) r.toMutableList().apply { set(4,"10") } else r })
-        assertEquals(1,build(full,parse(full)).conflicts)
-        assertTrue(build(full,parse(full)).changes.isEmpty())
+        // With prescribed reps the formerly blocked deviation is now a
+        // complete paired transfer instead of a free-Wdh write.
+        val paired=build(full,parse(full))
+        assertEquals(0,paired.conflicts)
+        assertEquals("45",paired.changes.single { it.field==AthleteField.PRESERVE_TARGET_WEIGHT }.after)
+        assertEquals("10x45@8 10x50@8 10x45@8",paired.changes.single { it.field==AthleteField.FIXED_WEIGHT_ACTUAL }.after)
+        val moved=VerifiedWritePatch.apply(full,paired.changes.map { VerifiedCellChange(it.cell.row,it.cell.column,it.cell.before,it.after,it.field) })!!
+        assertEquals("10",moved.cell(3,4));assertEquals("8",moved.cell(3,7))
+        assertEquals(all.values.toList(),parse(moved).exercises.last().sets.map { it.actual })
     }
     @Test fun fixedWeightAndRepsUseCompleteIstKgGroupNotCoachRpe() {
         val (g,p)=fixture("50")
@@ -211,14 +218,70 @@ class AutoWritePlanTest {
         assertTrue(result.changes.isEmpty())
         assertEquals(1,result.conflicts)
     }
-    @Test fun differingPrefilledWeightRequiresSeparateCoachWeightTarget() {
+    @Test fun differingPrefilledWeightPreservesOriginalInEmptyTargetAndUpdatesIdentity() {
         val different=a.copy(kg=BigDecimal("55"))
-        assertTrue(writeFixed(individualFixed(),different).changes.isEmpty())
-        val g=individualFixed(kgTarget="50",rpeText="7")
-        val c=writeFixed(g,different).changes.single()
+        val g=individualFixed(rpeText="7")
+        val plan=parse(g)
+        val out=writeFixed(g,different)
+        assertEquals(0,out.conflicts)
+        val target=out.changes.single { it.field==AthleteField.PRESERVE_TARGET_WEIGHT }
+        val result=out.changes.single { it.field==AthleteField.FIXED_WEIGHT_ACTUAL }
+        assertEquals(NoteCell(3,6,""),target.cell)
+        assertEquals("50",target.after)
+        assertEquals(NoteCell(3,5,"50"),result.cell)
+        assertEquals("55@8",result.after)
+        assertTrue(FixedWeightActualWrite.validPairs(plan,out.cells))
+        assertFalse(FixedWeightActualWrite.validPairs(plan,listOf(result)))
+        assertFalse(FixedWeightActualWrite.validPairs(plan,listOf(target)))
+        assertFalse(FixedWeightActualWrite.validPairs(plan,listOf(result,target.copy(after="55"))))
+        assertFalse(FixedWeightActualWrite.validPairs(plan,listOf(result,target.copy(cell=target.cell.copy(row=4)))))
+        val after=VerifiedWritePatch.apply(g,out.changes.map { VerifiedCellChange(it.cell.row,it.cell.column,it.cell.before,it.after,it.field) })!!
+        val parsed=parse(after)
+        assertNotEquals(plan.fingerprint,parsed.fingerprint)
+        assertEquals(FixedWeightActualWrite.transitionedFingerprint(plan,mapOf(3 to "50")),parsed.fingerprint)
+        assertEquals(different,parsed.exercises.last().sets.first().actual)
+        assertEquals(BigDecimal("50"),parsed.exercises.last().sets.first().target.kg)
+        assertEquals("7",after.cell(3,7)); assertEquals("10",after.cell(3,4))
+        assertTrue(writeFixed(after,different).changes.isEmpty())
+        val owned=mapOf((3 to 5) to result.after)
+        val corrected=different.copy(reps=9)
+        assertEquals("9x55@8",writeFixed(after,corrected,owned).changes.single().after)
+        val edited=after.copy(rows=after.rows.mapIndexed { i,r->if(i==3) r.toMutableList().apply { set(7,"9") } else r })
+        assertNotEquals(parsed.fingerprint,parse(edited).fingerprint)
+    }
+
+    @Test fun transferBlockedWhenTargetUnsafeAndExistingTargetNeverOverwritten() {
+        val different=a.copy(kg=BigDecimal("55"))
+        val g=individualFixed()
+        for(grid in listOf(g.copy(hiddenColumns=setOf(6)),g.copy(dateCells=setOf(3 to 6)),
+            g.copy(merges=g.merges+MergeRegion(3,4,6,7)),individualFixed(kgTarget="text"))) {
+            assertTrue(writeFixed(grid,different).changes.isEmpty())
+        }
+        assertTrue(writeFixed(g,different,owned=mapOf((3 to 6) to "50")).changes.isEmpty())
+        val existing=individualFixed(kgTarget="50",rpeText="7")
+        val c=writeFixed(existing,different).changes.single()
         assertEquals("55@8",c.after)
         assertEquals(5,c.cell.column)
+        assertTrue(writeFixed(g,a).changes.none { it.field==AthleteField.PRESERVE_TARGET_WEIGHT })
     }
+
+    @Test fun sharedScalarTransferWaitsUntilAllSetsConfirmed() {
+        val (g,p)=fixture("50")
+        val changed=a.copy(kg=BigDecimal("55"))
+        val all=mapOf("3:1" to a,"3:2" to changed,"3:3" to a)
+        fun build(values:Map<String,Actual>)=AutoWritePlan.build(p,g,values,emptySet(),emptySet(),emptyMap(),emptyMap())
+        assertTrue(build(all-"3:3").changes.isEmpty())
+        val out=build(all)
+        assertEquals(0,out.conflicts)
+        assertEquals(setOf(AthleteField.FIXED_WEIGHT_ACTUAL,AthleteField.PRESERVE_TARGET_WEIGHT),out.changes.map { it.field }.toSet())
+        assertTrue(FixedWeightActualWrite.validPairs(p,out.cells))
+        val after=VerifiedWritePatch.apply(g,out.changes.map { VerifiedCellChange(it.cell.row,it.cell.column,it.cell.before,it.after,it.field) })!!
+        val parsed=parse(after)
+        assertEquals(FixedWeightActualWrite.transitionedFingerprint(p,mapOf(3 to "50")),parsed.fingerprint)
+        assertEquals(all.values.toList(),parsed.exercises.last().sets.map { it.actual })
+        assertTrue(parsed.exercises.last().sets.all { it.target.kg==BigDecimal("50") })
+    }
+
     @Test fun sessionRpeWritesOnlyUniqueHeaderAndProtectsExternalScore() {
         val (base,_)=fixture()
         fun withHeader(text:String)=base.copy(rows=base.rows.mapIndexed { i,r->if(i==0) r.toMutableList().apply { set(8,text) } else r })

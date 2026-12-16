@@ -38,7 +38,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
         }
     }
     private fun base(req:TestWriteRequest)="https://sheets.googleapis.com/v4/spreadsheets/"+req.sheet
-    private data class Observed(val snapshot:CellSnapshot,val formatted:String,val dateFormatted:Boolean,val fixedWeightInput:Boolean)
+    private data class Observed(val snapshot:CellSnapshot,val formatted:String,val dateFormatted:Boolean,val fixedWeightInput:Boolean,val effectiveNumber:String?)
     private data class Block(val window:GridReadWindow,val json:JSONObject) {
         fun cell(row:Int,col:Int):JSONObject = json.optJSONArray("rowData")?.optJSONObject(row-window.firstRow)
             ?.optJSONArray("values")?.optJSONObject(col-window.firstColumn) ?: JSONObject()
@@ -171,7 +171,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
             val rich=(cell.optJSONArray("textFormatRuns")?.length() ?: 0)>0 || cell.optString("hyperlink").isNotBlank() ||
                 listOf("effectiveFormat","userEnteredFormat").any { cell.optJSONObject(it)?.optJSONObject("textFormat")?.optJSONObject("link")!=null }
             Observed(CellSnapshot(CellIdentity(req.sheet,req.tab.id,n.row,n.column,req.candidate.fingerprint),value,type,t.field,
-                hidden,type=="formula" || derived,protectedCell,rich,mergeSafe && !special && !(type=="blank" && formatted.isNotBlank())),formatted,dateFormatted,fixedWeightInput)
+                hidden,type=="formula" || derived,protectedCell,rich,mergeSafe && !special && !(type=="blank" && formatted.isNotBlank())),formatted,dateFormatted,fixedWeightInput,effective?.takeIf { it.has("numberValue") }?.get("numberValue")?.toString())
         }
     }
 
@@ -223,8 +223,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
                     AthleteField.ACTUAL -> 2
                     AthleteField.VARIABLE_REPS -> 1
                     AthleteField.SET_RPE -> return false // reserved for coach prescriptions
-                    AthleteField.FIXED_WEIGHT_ACTUAL -> return n.column==plan.week.startColumn+2 && n.merge==null &&
-                        plan.exercises.any { e->e.sets.any { s->s.row==n.row && FixedWeightActualWrite.permits(e,s,n.before,t.after) } }
+                    AthleteField.FIXED_WEIGHT_ACTUAL, AthleteField.PRESERVE_TARGET_WEIGHT -> return true // validated together below
                     AthleteField.NOTES -> return n.column==plan.week.startColumn+5
                     AthleteField.SESSION_RPE -> return SessionRpeWrite.destination(plan,cached.grid)==n &&
                         SessionRpeWrite.score(t.after)?.let { SessionRpeWrite.format(n.before,it)==t.after }==true
@@ -238,7 +237,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
             }
             if(plan.fingerprint!=c.fingerprint || plan.day.headerRow!=c.dayRow || plan.week.startColumn!=c.weekColumn ||
                 plan.week.legacy || targets.isEmpty() || targets.map { it.cell.row to it.cell.column }.distinct().size!=targets.size ||
-                targets.any { !resultTarget(it) }) return conflict("target_layout")
+                targets.any { !resultTarget(it) } || !FixedWeightActualWrite.validPairs(plan,targets)) return conflict("target_layout")
             val windows=WriteGuard.windows(cached.grid,plan) ?: return conflict("guard_windows")
             if(targets.any { !WriteGuard.contains(windows,it.cell.row,it.cell.column) }) return conflict("outside_guard")
             val readback=WriteGuard.readbackWindows(targets.map { it.cell }) ?: return conflict("readback_windows")
@@ -269,12 +268,23 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
             }
             val changes=targets.filter { it.after!=it.cell.before }
             if(changes.isEmpty()) return conflict("no_changes")
+            // Preserve a numeric source as a native numeric cell, not a string.
+            // The paired source has already passed both exact raw/effective guards.
+            val nativeTargets=targets.filter { it.field==AthleteField.PRESERVE_TARGET_WEIGHT }.mapNotNull { t->
+                val index=targets.indexOfFirst { it.field==AthleteField.FIXED_WEIGHT_ACTUAL && it.cell.row==t.cell.row }
+                val source=fresh[index].snapshot
+                if(source.rawType=="number") t to requireNotNull(source.rawValue).toBigDecimal() else null
+            }.toMap()
             val requests=JSONArray()
             for(t in changes) {
                 val n=t.cell
                 val range=JSONObject().put("sheetId",req.tab.id).put("rowIndex",n.row).put("columnIndex",n.column)
                 val value=JSONObject()
-                if(t.after.isNotEmpty()) value.put("userEnteredValue",JSONObject().put("stringValue",t.after))
+                if(t.after.isNotEmpty()) {
+                    val number=nativeTargets[t]
+                    value.put("userEnteredValue",if(number==null) JSONObject().put("stringValue",t.after)
+                        else JSONObject().put("numberValue",number))
+                }
                 val update=JSONObject().put("start",range).put("rows",JSONArray().put(JSONObject().put("values",JSONArray().put(value))))
                     .put("fields","userEnteredValue")
                 requests.put(JSONObject().put("updateCells",update))
@@ -290,17 +300,22 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
             val badReadback=targets.indices.filter { i->
                 val t=targets[i];val s=after[i].snapshot
                 !(if(t.field==AthleteField.NOTES) NoteWritePreview.matchesExpected(s,t.after)
-                else s.rawType=="string" && s.rawValue==t.after && preflight(s,s)==WriteDecision.ALLOW)
+                else if(t in nativeTargets) {
+                    val number=nativeTargets.getValue(t)
+                    s.rawType=="number" && s.rawValue?.toBigDecimalOrNull()?.compareTo(number)==0 &&
+                        after[i].effectiveNumber?.toBigDecimalOrNull()?.compareTo(number)==0 &&
+                        PlanParser.decimal(after[i].formatted)?.compareTo(number)==0 && preflight(s,s)==WriteDecision.ALLOW
+                } else s.rawType=="string" && s.rawValue==t.after && preflight(s,s)==WriteDecision.ALLOW)
             }
             if(badReadback.isNotEmpty()) {
                 logSnapshots(badReadback.map { after[it].snapshot })
                 return unconfirmed("readback_mismatch",badReadback.size)
             }
             stage="patch"
-            if(targets.indices.all { i->after[i].formatted==targets[i].after &&
+            if(targets.indices.all { i->(after[i].formatted==targets[i].after || targets[i] in nativeTargets) &&
                     after[i].dateFormatted==((targets[i].cell.row to targets[i].cell.column) in cached.grid.dateCells) }) {
-                verifiedGrid=VerifiedWritePatch.apply(cached.grid,changes.map { t->VerifiedCellChange(t.cell.row,t.cell.column,t.cell.before,t.after,t.field) })
-                    ?.let { cached.copy(grid=it) }
+                verifiedGrid=VerifiedWritePatch.apply(cached.grid,changes.map { t->VerifiedCellChange(t.cell.row,t.cell.column,t.cell.before,after[targets.indexOf(t)].formatted,t.field) })
+                    ?.let { cached.copy(grid=it.copy(literalRpeTextCells=it.literalRpeTextCells-nativeTargets.keys.map { t->t.cell.row to t.cell.column }.toSet())) }
             }
             if(verifiedGrid==null) timing("write_patch_unavailable",changes.size)
             TestWriteResult.VERIFIED
