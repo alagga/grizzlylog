@@ -1,6 +1,10 @@
 package com.grizzlylog.app
 
 import android.net.Uri
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.LayoutDirection
 import android.widget.VideoView
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -42,16 +46,18 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
     var end by remember(original,prior) { mutableLongStateOf(prior?.endMs ?: 0L) }
     var zoom by remember(original,prior) { mutableStateOf<VideoTimelineWindow?>(null) }
     var failed by remember(original) { mutableStateOf(false) }
+    var position by remember(original,prior) { mutableLongStateOf(start) }
     var playing by remember(original) { mutableStateOf(false) }
     var view by remember(original) { mutableStateOf<VideoView?>(null) }
     DisposableEffect(original) { onDispose { view?.stopPlayback() } }
     LaunchedEffect(playing,view,start,end) {
         while(playing) {
             val video=view ?: break
-            if(video.currentPosition.toLong()>=end || !video.isPlaying) {
-                video.pause();video.seekTo(start.toInt());playing=false;break
+            position=video.currentPosition.toLong().coerceIn(start,end)
+            if(position>=end || !video.isPlaying) {
+                video.pause();position=start;video.seekTo(start.toInt());playing=false;break
             }
-            delay(100)
+            delay(33)
         }
     }
     AlertDialog(onDismissRequest={if(!busy) onLater()},
@@ -73,11 +79,11 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
                         end=if(end<=start || end>duration) duration else end
                         if(duration>0) {
                             if(VideoTimelineWindow.full(duration).shouldZoom(start,end)) zoom=VideoTimelineWindow.around(duration,start,end)
-                            v.seekTo(start.toInt())
+                            position=start;v.seekTo(start.toInt())
                         } else failed=true
                     }
                     v.setOnErrorListener { _,_,_->failed=true;playing=false;true }
-                    v.setOnCompletionListener { playing=false;v.seekTo(start.toInt()) }
+                    v.setOnCompletionListener { playing=false;position=start;v.seekTo(start.toInt()) }
                     v.setVideoURI(Uri.parse(original))
                 }
             },modifier=Modifier.fillMaxWidth().height(previewHeight),onReset=null,onRelease={it.stopPlayback()})
@@ -90,16 +96,27 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
                     Text(videoTime(end),style=MaterialTheme.typography.labelLarge)
                 }
                 val window=zoom ?: VideoTimelineWindow.full(duration)
+                Box(Modifier.fillMaxWidth()) {
                 RangeSlider(value=start.toFloat()..end.toFloat(),valueRange=window.startMs.toFloat()..window.endMs.toFloat(),
                     onValueChange={ range->
                         val oldStart=start
                         val newStart=range.start.roundToLong().coerceIn(0,duration-1)
                         val newEnd=range.endInclusive.roundToLong().coerceIn(newStart+1,duration)
                         view?.pause();playing=false;start=newStart;end=newEnd
-                        view?.seekTo((if(oldStart!=start) start else (end-1).coerceAtLeast(start)).toInt())
+                        position=if(oldStart!=start) start else (end-1).coerceAtLeast(start)
+                        view?.seekTo(position.toInt())
                     },onValueChangeFinished={
                         if(window.shouldZoom(start,end)) zoom=VideoTimelineWindow.around(duration,start,end)
                     },enabled=!busy)
+                Canvas(Modifier.matchParentSize().padding(horizontal=2.dp)) {
+                    val f=window.fraction(position)
+                    val x=size.width*(if(layoutDirection==LayoutDirection.Rtl) 1f-f else f)
+                    val top=Offset(x,center.y-13.dp.toPx())
+                    val bottom=Offset(x,center.y+13.dp.toPx())
+                    drawLine(Color.Black.copy(alpha=.65f),top,bottom,4.dp.toPx())
+                    drawLine(Color.White,top,bottom,2.dp.toPx())
+                }
+                }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                     Text(videoTime(window.startMs),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(onClick={
@@ -112,10 +129,10 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     OutlinedButton(onClick={
                         val v=view ?: return@OutlinedButton
-                        if(playing) {v.pause();playing=false} else {v.seekTo(start.toInt());v.start();playing=true}
+                        if(playing) {v.pause();position=v.currentPosition.toLong().coerceIn(start,end);playing=false} else {position=start;v.seekTo(start.toInt());v.start();playing=true}
                     },enabled=!busy) {Text(stringResource(if(playing) R.string.video_trim_pause else R.string.video_trim_play))}
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick={view?.pause();playing=false;start=0;end=duration;zoom=null;view?.seekTo(0)},enabled=!busy) {
+                    TextButton(onClick={view?.pause();playing=false;start=0;position=0;end=duration;zoom=null;view?.seekTo(0)},enabled=!busy) {
                         Text(stringResource(R.string.video_trim_reset))
                     }
                 }

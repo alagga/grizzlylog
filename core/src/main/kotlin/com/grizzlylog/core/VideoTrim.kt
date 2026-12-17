@@ -14,6 +14,7 @@ data class VideoTrim(val original:String,val startMs:Long,val endMs:Long) {
 data class VideoTimelineWindow(val startMs:Long,val endMs:Long) {
     val span get()=endMs-startMs
     init { require(startMs>=0 && endMs>startMs) }
+    fun fraction(position:Long)=(position.coerceIn(startMs,endMs)-startMs).toFloat()/span
     fun shouldZoom(start:Long,end:Long)=end-start < span*.40 && span>500
     companion object {
         fun full(duration:Long)=VideoTimelineWindow(0,duration)

@@ -119,6 +119,12 @@ data class LocalSession(val id:String,val context:String,val fingerprint:String,
     }
     fun progress():Pair<Int,Int>?=progressKeys?.let { keys->keys.count { setComplete(it) } to keys.size }
     fun setFeedback(key:String)=setFeedbackDrafts[key] ?: sets[key]?.note.orEmpty()
+    fun isRequiredFeedbackKey(key:String):Boolean {
+        val slots=effectiveFeedbackSlots.orEmpty()
+        return key in FeedbackWorkflow.requiredKeys(slots,slots.filter { videoFor(it.key)!=null }.map { it.key }.toSet(),
+            slots.filter { setFeedback(it.key).isNotBlank() }.map { it.key }.toSet(),
+            slots.filter { it.key !in reopenedKeys && (it.key in sets || it.actual!=null) }.map { it.key }.toSet())
+    }
     fun feedbackEditorSlots(name:String):List<FeedbackSlot> {
         val source=effectiveFeedbackSlots.orEmpty()
         val sourceKeys=source.map { it.key }.toSet()

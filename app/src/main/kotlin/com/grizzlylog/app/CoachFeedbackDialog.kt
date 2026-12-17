@@ -14,8 +14,8 @@ import androidx.compose.ui.unit.dp
  * independent; editing a note never creates an actual or marks a set done. */
 @Composable
 fun CoachFeedbackDialog(session:LocalSession,name:String?,review:Boolean,allowLater:Boolean,saving:Boolean,
-                       onClose:()->Unit,onSave:(LocalSession)->Unit) {
-    val slots=remember(session,name) { name?.let(session::feedbackEditorSlots).orEmpty() }
+                       onClose:()->Unit,onSave:(LocalSession)->Unit,singleKey:String?=null) {
+    val slots=remember(session,name,singleKey) { name?.let(session::feedbackEditorSlots).orEmpty().filter { singleKey==null || it.key==singleKey } }
     val keys=slots.map { it.key }
     val initial=if(name==null) session.notes else session.exerciseNotes[name].orEmpty()
     var overall by rememberSaveable(session.id,name) { mutableStateOf(initial) }
@@ -46,7 +46,7 @@ fun CoachFeedbackDialog(session:LocalSession,name:String?,review:Boolean,allowLa
                         modifier=Modifier.fillMaxWidth(),enabled=!saving,minLines=1)
                 }
             }
-            OutlinedTextField(overall,{overall=it.take(10000)},modifier=Modifier.fillMaxWidth(),enabled=!saving,
+            if(singleKey==null) OutlinedTextField(overall,{overall=it.take(10000)},modifier=Modifier.fillMaxWidth(),enabled=!saving,
                 label=if(name!=null) ({Text(stringResource(R.string.exercise_feedback))}) else null,minLines=if(name==null) 4 else 2)
             if(review && allowLater) TextButton(onClick={persist("later")},enabled=!saving) {Text(stringResource(R.string.feedback_later))}
             if(review && !hasText) TextButton(onClick={persist("declined")},enabled=!saving) {Text(stringResource(R.string.feedback_decline))}
@@ -54,5 +54,5 @@ fun CoachFeedbackDialog(session:LocalSession,name:String?,review:Boolean,allowLa
         confirmButton={TextButton(enabled=!saving && (!review || hasText),onClick={persist(if(review) "confirmed" else null)}) {
             Text(stringResource(R.string.save_local))
         }},
-        dismissButton={if(!review || !allowLater) TextButton(enabled=!saving,onClick=onClose) {Text(stringResource(android.R.string.cancel))}})
+        dismissButton={if(!review || !allowLater) TextButton(enabled=!saving,onClick={if(singleKey==null) onClose() else persist(null)}) {Text(stringResource(if(singleKey!=null) R.string.feedback_later else android.R.string.cancel))}})
 }

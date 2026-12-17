@@ -84,7 +84,7 @@ private fun NumericCell(value:String,onChange:(String)->Unit,label:String,target
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSession,saving:Boolean,
-                      onSave:(LocalSession,(Boolean)->Unit)->Unit,onRest:()->Unit,
+                      onSave:(LocalSession,(Boolean)->Unit)->Unit,onRest:()->Unit,onRequired:(String)->Unit,
                       onVideo:(LocalSession,String)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
                       onEvent:(String)->Unit,priorActual:Actual?=null,priorSuppressed:Boolean=false,compact:Boolean=false) {
     val k=setKey(e,s)
@@ -107,6 +107,12 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
     val green=weekStatusColor(WeekStatus.COMPLETE)
     val old=plan.prior(e)?.takeIf { ExerciseNames.sameExercise(it.name,e.name) && it.layout==e.layout && !it.countMismatch && !e.countMismatch && plan.exercises.count { x->ExerciseNames.sameExercise(x.name,e.name) }==1 && plan.previous.count { x->ExerciseNames.sameExercise(x.name,e.name) }==1 }
     val prev=old?.sets?.getOrNull(s.index-1)
+    val history=if(priorSuppressed) null else priorActual ?: prev?.actual
+    val evidence=prev?.measurement?.takeIf { !priorSuppressed && history==null && !it.durationLoad }
+    val lastReps=history?.reps ?: evidence?.reps?.toInt()
+    val lastRpe=history?.rpe ?: evidence?.rpe
+    val anchorReps=if(initial!=null || reps!=initialReps) RepNotation.parse(reps)?.whole else lastReps
+    val anchorRpe=if(initial!=null || rpe!=initialRpe) rpe else decimalText(lastRpe)
     val before=if(priorSuppressed) "" else (priorActual ?: prev?.actual)?.let { "${it.repsText} × ${decimalText(it.kg)} kg @ ${decimalText(it.rpe).ifBlank { "—" }}" } ?: prev?.measurement?.takeIf { it.hasKnownValues }?.display().orEmpty()
     if(s.index>1 || !compact) HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
     val video=session.videoFor(k)
@@ -157,6 +163,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
         }
     }
     if(!compact) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        WeekChangeIcon(plan.weekChange(e,s))
         Box(Modifier.weight(1f)) {
             Text(setLabel,style=MaterialTheme.typography.titleSmall,modifier=Modifier.fillMaxWidth()
                 .combinedClickable(onClickLabel=menuLabel,onLongClickLabel=menuLabel,onClick={setMenu=true},onLongClick={setMenu=true}).padding(vertical=10.dp))
@@ -170,7 +177,10 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
                 Box(Modifier.fillMaxWidth().heightIn(min=if(videoAction) 24.dp else 48.dp)
                     .combinedClickable(onClickLabel=menuLabel,onLongClickLabel=menuLabel,onClick={setMenu=true},onLongClick={setMenu=true})
                     .semantics { contentDescription=setLabel },contentAlignment=Alignment.Center) {
-                    Text(s.index.toString(),style=MaterialTheme.typography.labelLarge)
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        WeekChangeIcon(plan.weekChange(e,s))
+                        Text(s.index.toString(),style=MaterialTheme.typography.labelLarge)
+                    }
                 }
                 Camera()
             }
@@ -178,9 +188,9 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
         }
         val editable=!saving && !checked
         val emptyChecked=checked && initial==null && sourceMarker==null && session.checked(k)
-        PickerCell(reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(reps),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact,repGestures=true)
+        PickerCell(reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(maxOf(RepNotation.parse(reps)?.whole ?: 0,anchorReps ?: 0,s.repsRange?.high?.toInt() ?: 0).toString()),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact,repGestures=true,previous=anchorReps?.toString().orEmpty())
         NumericCell(if(emptyChecked) "" else kg,{kg=it},"kg",s.targetKg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),compact,bodyweight=bodyweight)
-        PickerCell(if(emptyChecked) "" else rpe,{rpe=it},"RPE",s.rpe,TrainingInputs.rpeChoices,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact)
+        PickerCell(if(emptyChecked) "" else rpe,{rpe=it},"RPE",s.rpe,TrainingInputs.rpeChoices,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact,previous=anchorRpe)
         FilledIconButton(onClick={
             if(checked) {
                 onSave(session.reopenSet(k,e.name)) { ok->if(ok) onEvent("set_reopened") }
@@ -188,7 +198,10 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
                 val actual=candidate
                 if(actual==null && !canCheckEmpty) return@FilledIconButton
                 val v=actual?.let { LocalSet(k,e.name,s.index,e.sets.size,it,local?.note.orEmpty(),session.videoFor(k),false) }
-                onSave(session.confirmSet(k,v,e.name)) { ok ->
+                val updated=session.confirmSet(k,v,e.name)
+                onSave(updated) { ok ->
+                    if(ok && required && session.timing.running && !session.finished &&
+                        e.name !in updated.pendingExerciseFeedback() && updated.isRequiredFeedbackKey(k)) onRequired(k)
                     if(ok) { onEvent("set_saved");if(!session.finished) onRest() }
                 }
             }
@@ -225,6 +238,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     var historyRow by rememberSaveable(session.id) { mutableStateOf<Int?>(null) }
     var entireHistory by rememberSaveable(session.id) { mutableStateOf(false) }
     var noteHistoryName by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
+    var singleKey by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var feedbackReview by rememberSaveable(session.id) { mutableStateOf(false) }
     var prompted by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     val restHidden=session.restHiddenFor!=null && session.restHiddenFor==session.timing.startedAt
@@ -327,7 +341,10 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                         Surface(color=MaterialTheme.colorScheme.primary.copy(alpha=.09f),modifier=Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(horizontal=8.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(0.dp)) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(e.label.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+                                    Row(verticalAlignment=Alignment.CenterVertically) {
+                                        WeekChangeIcon(plan.weekChange(e))
+                                        Text(e.label.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+                                    }
                                     if(e.label.detail.isNotBlank()) Text(e.label.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                     if(e.warmup) Text(stringResource(R.string.warmup),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -399,7 +416,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                                 }
                                 for(s in e.sets) key(session.id,e.row,s.index) {
                                     SetEditor(plan,e,s,session,saving,onSaveResult,
-                                        {if(canStartRest) { deadline=SystemClock.elapsedRealtime()+duration*1000L;onEvent("timer_started") }},onVideo,onShare,onCopy,onEvent,priorActuals[setKey(e,s)],setKey(e,s) in priorActuals && priorActuals[setKey(e,s)]==null,compact)
+                                        {if(canStartRest) { deadline=SystemClock.elapsedRealtime()+duration*1000L;onEvent("timer_started") }}, { k->singleKey=k;feedbackReview=false;feedback=e.name },onVideo,onShare,onCopy,onEvent,priorActuals[setKey(e,s)],setKey(e,s) in priorActuals && priorActuals[setKey(e,s)]==null,compact)
                                 }
                             }
                         }
@@ -487,8 +504,8 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     }
     feedback?.let { name ->
         CoachFeedbackDialog(session,name.takeIf { it.isNotBlank() },feedbackReview,allowLater=true,saving=saving,
-            onClose={feedback=null;feedbackReview=false},onSave={ updated->
-                onSaveResult(updated) { if(it){feedback=null;feedbackReview=false;onEvent("feedback_saved")} }
+            singleKey=singleKey,onClose={singleKey=null;feedback=null;feedbackReview=false},onSave={ updated->
+                onSaveResult(updated) { if(it){singleKey=null;feedback=null;feedbackReview=false;onEvent("feedback_saved")} }
             })
     }
     if(finish) {

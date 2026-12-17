@@ -50,7 +50,7 @@ fun FilmIcon(grouped:Boolean) {
  * only; the existing explicit set-save button is still required. */
 @Composable
 fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,choices:List<String>,
-               enabled:Boolean,modifier:Modifier=Modifier,allowBlank:Boolean=false,compact:Boolean=false,repGestures:Boolean=false) {
+               enabled:Boolean,modifier:Modifier=Modifier,allowBlank:Boolean=false,compact:Boolean=false,repGestures:Boolean=false,previous:String="") {
     var open by rememberSaveable { mutableStateOf(false) }
     val colors=MaterialTheme.colorScheme
     val currentValue by rememberUpdatedState(value)
@@ -98,7 +98,7 @@ fun PickerCell(value:String,onChange:(String)->Unit,label:String,target:String,c
                 (choices+numericValue).sortedBy { PlanParser.decimal(it) }
             else choices
         }
-        val index=TrainingInputs.pickerStartIndex(options,target,numericValue)
+        val index=TrainingInputs.pickerStartIndex(options,target,numericValue,previous,repGestures)
         val state=rememberLazyListState((index-2).coerceIn(0,(options.size-5).coerceAtLeast(0)))
         Dialog(onDismissRequest={open=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
             Surface(modifier=Modifier.padding(horizontal=16.dp).widthIn(max=224.dp).fillMaxWidth(),

@@ -115,3 +115,5 @@ Build 82 candidate: GL-008 usability refinement, no priority change. Central Hel
 Build 83 combines Build 82 settings change with P1 correction per owner: reserve set-RPE column for coach targets, verified Ist-Kg result conversion for prefilled scalar and fixed reps, old split results read-only. Same copy acceptance and GL-009 remain pending; no main release.
 
 Build 84 candidate: P1 owner-approved narrow Ziel-Kg preservation on actual weight deviation from a prefilled scalar Ist-Kg, only a paired verified empty target write. No historical RPE repair, no priority deviation. Disposable-copy and device acceptance/GL-009 remain pending.
+
+Build 85 training refinements. White playback cursor scoped to the visible trim window. Start picker at last week's matching set, rep range midpoint first, leave prescribed and recorded fields intact. Required set feedback after successful save using effective film assignments, combined final review on last set. Adjacent published week markers in preview and workout for new/replaced exercises and additional sets. No changes to Sheets transport or result format. P1 acceptance continues, no priority change or main release.

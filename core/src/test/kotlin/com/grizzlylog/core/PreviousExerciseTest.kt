@@ -39,4 +39,31 @@ class PreviousExerciseTest {
         val duplicate=day.copy(weeks=day.weeks.mapIndexed{i,w->if(i==1) w.copy(number=3) else w})
         assertNull(PreviousExercises.find(grid,duplicate,duplicate.weeks[2],2,mapOf((2 to 10) to "Low Bar")))
     }
+
+    @Test fun markOnlyChangesFromAnAvailablePreviousWeek() {
+        val grid=fixture()
+        val day=GridDiscovery.discover(grid).days.single()
+        val plan=PlanParser.day(grid,day,day.weeks[1])
+        val e=plan.exercises.single()
+        assertNull(plan.weekChange(e))
+        assertNull(plan.copy(previous=emptyList()).weekChange(e.copy(name="Bench")))
+        assertEquals(WeekChange.REPLACED,plan.weekChange(e.copy(name="Bench")))
+        assertEquals(WeekChange.ADDED,plan.weekChange(e.copy(name="Bench",row=9)))
+        val extra=plan.copy(previous=listOf(e.copy(count=2,sets=e.sets.take(2))))
+        assertNull(extra.weekChange(e,e.sets[1]))
+        assertEquals(WeekChange.EXTRA_SET,extra.weekChange(e,e.sets[2]))
+    }
+    @Test fun previousPickerAndRangePriority() {
+        val reps=TrainingInputs.repsChoices("")
+        assertEquals(9,TrainingInputs.pickerStartIndex(reps,"5","5","9",true))
+        assertEquals(10,TrainingInputs.pickerStartIndex(reps,"8-12","","9",true))
+        assertEquals(5,TrainingInputs.pickerStartIndex(reps,"5","","",true))
+        assertEquals(17,TrainingInputs.pickerStartIndex(TrainingInputs.rpeChoices,"6-7","6","8,5"))
+    }
+    @Test fun playheadTracksVisibleWindow() {
+        val w=VideoTimelineWindow(2000L,4000L)
+        assertEquals(0f,w.fraction(0L))
+        assertEquals(.5f,w.fraction(3000L))
+        assertEquals(1f,w.fraction(5000L))
+    }
 }

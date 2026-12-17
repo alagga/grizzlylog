@@ -25,3 +25,14 @@ object PreviousExercises {
             !ExerciseNames.sameExercise(currentName,oldName))
     }
 }
+
+enum class WeekChange { ADDED, REPLACED, EXTRA_SET }
+
+fun PlannedDay.weekChange(e:PlanExercise,set:PlanSet?=null):WeekChange? {
+    if(week.legacy || e.warmup || e.countMismatch || previous.none { !it.warmup }) return null
+    val old=prior(e)
+    if(old==null) return if(set==null && previous.none { ExerciseNames.sameExercise(it.name,e.name) }) WeekChange.ADDED else null
+    if(old.countMismatch) return null
+    if(!ExerciseNames.sameExercise(old.name,e.name)) return if(set==null) WeekChange.REPLACED else null
+    return if(set!=null && set.index>old.count) WeekChange.EXTRA_SET else null
+}

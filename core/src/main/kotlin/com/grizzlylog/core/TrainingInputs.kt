@@ -26,9 +26,10 @@ object TrainingInputs {
     fun repsChoices(current:String):List<String> = (0..maxOf(50,RepNotation.parse(current)?.whole ?: 0)).map(Int::toString)
     /** Scroll to a numeric prescription, or the midpoint of an explicit range.
      * Text/unknown prescriptions fall back to the current editor value. Never change selection. */
-    fun pickerStartIndex(choices:List<String>,target:String,current:String):Int {
+    fun pickerStartIndex(choices:List<String>,target:String,current:String,previous:String="",reps:Boolean=false):Int {
         val range=NumericInterval.parse(target,BigDecimal.ZERO,BigDecimal("1000"))
-        val anchor=numeric(target) ?: range?.let { it.low.add(it.high).divide(BigDecimal("2")) } ?: numeric(current) ?: return 0
+        val middle=range?.let { it.low.add(it.high).divide(BigDecimal("2")) }
+        val anchor=(if(reps) middle else null) ?: numeric(previous) ?: numeric(target) ?: middle ?: numeric(current) ?: return 0
         return choices.indices.mapNotNull { i->numeric(choices[i])?.let { n->i to n.subtract(anchor).abs() } }
             .minByOrNull { it.second }?.first ?: 0
     }

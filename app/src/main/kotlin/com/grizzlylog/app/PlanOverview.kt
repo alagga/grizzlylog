@@ -133,7 +133,10 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
             items(item.plan.exercises,key={it.row}) { e->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                        Text(e.label.title,style=MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            WeekChangeIcon(item.plan.weekChange(e))
+                            Text(e.label.title,style=MaterialTheme.typography.titleMedium)
+                        }
                         if(e.label.detail.isNotBlank()) Text(e.label.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         if(e.warmup) Row(verticalAlignment=Alignment.CenterVertically) {
                             Text(stringResource(R.string.warmup),modifier=Modifier.weight(1f))
@@ -143,6 +146,7 @@ fun PlanDayDetail(item:TrainingDayItem,saving:Boolean,otherRunning:Boolean,onSta
                         if(e.prescriptionText.isNotBlank()) Text(stringResource(R.string.source_prescription,e.prescriptionText),style=MaterialTheme.typography.bodyMedium)
                         for(s in e.sets) {
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                WeekChangeIcon(item.plan.weekChange(e,s))
                                 Text(stringResource(R.string.set_number,s.index),style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f))
                                 Text(stringResource(if(s.durationSeconds!=null) R.string.targets_duration else R.string.targets,s.reps.ifBlank{"—"},s.targetKg.ifBlank{"—"},s.rpe.ifBlank{"—"}),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(2f))
                                 Box(Modifier.width(20.dp)) { if(s.film) FilmIcon(e.layout==Layout.GROUPED) }
@@ -205,4 +209,16 @@ fun PlanRootHeader(block:String,planTitle:String,newBlocks:Int=0,onOpenLibrary:(
             style=MaterialTheme.typography.labelMedium)
         Text(stringResource(R.string.week_overview),style=MaterialTheme.typography.titleMedium)
     }
+}
+
+@Composable
+internal fun WeekChangeIcon(change:WeekChange?) {
+    val label=when(change) {
+        WeekChange.ADDED->R.string.week_added
+        WeekChange.REPLACED->R.string.week_replaced
+        WeekChange.EXTRA_SET->R.string.week_extra_set
+        null->return
+    }
+    Icon(painterResource(R.drawable.ic_review_warning),stringResource(label),
+        modifier=Modifier.padding(end=3.dp).size(16.dp),tint=weekStatusColor(WeekStatus.IN_PROGRESS))
 }
