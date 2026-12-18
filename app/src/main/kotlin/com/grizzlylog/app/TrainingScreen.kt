@@ -190,7 +190,7 @@ private fun SetEditor(plan:PlannedDay,e:PlanExercise,s:PlanSet,session:LocalSess
         val emptyChecked=checked && initial==null && sourceMarker==null && session.checked(k)
         PickerCell(reps,{reps=it},stringResource(R.string.reps_short),s.reps,TrainingInputs.repsChoices(maxOf(RepNotation.parse(reps)?.whole ?: 0,anchorReps ?: 0,s.repsRange?.high?.toInt() ?: 0).toString()),editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact,repGestures=true,previous=anchorReps?.toString().orEmpty())
         NumericCell(if(emptyChecked) "" else kg,{kg=it},"kg",s.targetKg,false,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),compact,bodyweight=bodyweight)
-        PickerCell(if(emptyChecked) "" else rpe,{rpe=it},"RPE",s.rpe,TrainingInputs.rpeChoices,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact,previous=anchorRpe)
+        PickerCell(if(emptyChecked) "" else rpe,{rpe=it},"RPE",s.rpe,TrainingInputs.rpeChoices,editable,Modifier.weight(1f).alpha(if(checked) .68f else 1f),allowBlank=true,compact=compact,previous=anchorRpe,rpeWheel=true)
         FilledIconButton(onClick={
             if(checked) {
                 onSave(session.reopenSet(k,e.name)) { ok->if(ok) onEvent("set_reopened") }
@@ -515,7 +515,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.finish_info),style=MaterialTheme.typography.bodySmall)
                 if(completed<total) Text(stringResource(R.string.incomplete_session),color=MaterialTheme.colorScheme.error)
-                PickerCell(rpe,{rpe=it},"Session RPE","",TrainingInputs.rpeChoices,!saving,Modifier.fillMaxWidth())
+                PickerCell(rpe,{rpe=it},"Session RPE","",TrainingInputs.rpeChoices,!saving,Modifier.fillMaxWidth(),rpeWheel=true)
             }
         },confirmButton={TextButton(enabled=valid&&!saving,onClick={
             onFinishResult(session.copy(rpe=rpe,finished=true,timing=session.timing.finish(System.currentTimeMillis()))) { if(it){finish=false;onEvent("session_finished");onFinished()} }

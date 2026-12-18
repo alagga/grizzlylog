@@ -651,7 +651,7 @@
     <string name="help_train_values_title">Enter actual values</string>
     <string name="help_train_values_body">• Reps: performed repetitions; kg: actual load (BW means no added weight); RPE: effort (10 = maximum).\n• The small target and previous week value remain visible. A fixed coach weight is a target, not a completed set.</string>
     <string name="help_train_reps_title">Repetition selection</string>
-    <string name="help_train_reps_body">Scroll numbers through the highlighted centre row. Tap a number to select it; tap ~ (imperfect) or ,5 (half) beside the centre, or swipe the centre right for ~ or left for ,5. Only one modifier is possible. Selecting it again removes it. Not entered clears the field.\nReps and RPE open at the same set’s value from last week. A rep range opens at its midpoint.</string>
+    <string name="help_train_reps_body">Scroll reps and RPE vertically and tap a value. The wheel snaps to the centre. RPE includes half steps such as 7.5.\nSwipe any rep row left for ,5 or right for ~ (imperfect). Swipe back to remove the modifier. Tap the number or centred symbol to confirm. You can also tap either symbol directly.\nThe same set from last week is the starting value. Rep ranges start at the midpoint. Not entered clears the field.</string>
     <string name="help_train_record_title">Confirm a set</string>
     <string name="help_train_record_body">Tap the check to save or reopen a set. A check without measurements records completion only; prescribed repetitions stay visible. Finish with Session RPE. Completed days show the saved score.</string>
     <string name="help_train_history_title">History and notes</string>

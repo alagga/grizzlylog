@@ -121,3 +121,5 @@ Build 85 training refinements. White playback cursor scoped to the visible trim 
 Build 86 (#111) — feature/trim-scrub-resume into integration/feature-testing. P1 usability. Plain centred play/pause resumes in place. Upper playhead lane seeks inside the zoomed clip, preserving paused/playing intent. Lower left handle and completion rewind. No export or sync changes. Device validation pending.
 
 Build 87 (#112) — feature/compact-clip-controls into integration/feature-testing. P1 usability. Reset icon alongside centred playback restores the full draft. Apply confirms it, Later preserves the old trim. Removed direct original action. Preview uses remaining height after controls, with a scroll fallback on short screens.
+
+Build 88 (#113) — feature/rep-row-rpe-wheel into integration/feature-testing. P1 picker usability. Set and session RPE share the snapping wheel, with decimal choices and no horizontal gestures. Drag an individual rep row one step left for half, right for rough, back for whole. Tap to accept, cancel discards. Existing set save, storage and history rules unchanged.
