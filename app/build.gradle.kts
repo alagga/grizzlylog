@@ -25,7 +25,7 @@ android {
         applicationId = "com.grizzlylog.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 85
+        versionCode = 86
         buildConfigField("String","PROJECTION_REVISION","\"$projectionRevision\"")
         versionName = "0.2.2-workout-preview"
     }

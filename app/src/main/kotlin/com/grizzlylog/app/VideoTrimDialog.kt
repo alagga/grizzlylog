@@ -1,6 +1,16 @@
 package com.grizzlylog.app
 
 import android.net.Uri
+import android.media.MediaPlayer
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.progressSemantics
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.*
+import kotlin.math.abs
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -31,7 +41,7 @@ import kotlin.math.roundToLong
 
 private fun videoTime(ms:Long):String {
     val safe=ms.coerceAtLeast(0)
-    return String.format(Locale.ROOT,"%d:%02d.%01d",safe/60000,(safe/1000)%60,(safe/100)%10)
+    return String.format(Locale.getDefault(),"%02d:%02d.%01d",safe/60000,(safe/1000)%60,(safe/100)%10)
 }
 
 /** The preview and handles are always in the original's timeline. */
@@ -49,14 +59,43 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
     var position by remember(original,prior) { mutableLongStateOf(start) }
     var playing by remember(original) { mutableStateOf(false) }
     var view by remember(original) { mutableStateOf<VideoView?>(null) }
-    DisposableEffect(original) { onDispose { view?.stopPlayback() } }
-    LaunchedEffect(playing,view,start,end) {
-        while(playing) {
+    var player by remember(original) { mutableStateOf<MediaPlayer?>(null) }
+    var seeking by remember(original) { mutableStateOf(false) }
+    var issued by remember(original) { mutableLongStateOf(-1L) }
+    var scrubbing by remember(original) { mutableStateOf(false) }
+
+    var leftTap by remember(original) { mutableStateOf(false) }
+    fun pause() {
+        playing=false
+        view?.pause()
+    }
+    // Only one decoder seek at a time. Coalesce moves to the newest frame.
+    fun seek(target:Long) {
+        position=target
+        val media=player ?: return
+        if(seeking) return
+        seeking=true
+        issued=target
+        media.seekTo(target,MediaPlayer.SEEK_CLOSEST)
+    }
+    fun play() {
+        playing=true
+        if(!seeking) view?.start()
+    }
+    fun rewind() {
+        pause()
+        seek(start)
+    }
+    DisposableEffect(original) { onDispose { player=null;view?.stopPlayback() } }
+    LaunchedEffect(playing,seeking,view,start,end) {
+        while(playing && !seeking) {
             val video=view ?: break
-            position=video.currentPosition.toLong().coerceIn(start,end)
-            if(position>=end || !video.isPlaying) {
-                video.pause();position=start;video.seekTo(start.toInt());playing=false;break
+            val now=video.currentPosition.toLong()
+            if(now>=end) {
+                rewind()
+                break
             }
+            if(video.isPlaying) position=now.coerceIn(start,end)
             delay(33)
         }
     }
@@ -65,7 +104,7 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
         properties=DialogProperties(usePlatformDefaultWidth=false),
         title={Row(verticalAlignment=Alignment.CenterVertically) {
             Text(stringResource(R.string.video_trim_title),modifier=Modifier.weight(1f))
-            IconButton(onClick={view?.pause();playing=false;help=true}) {
+            IconButton(onClick={pause();help=true}) {
                 Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title))
             }
         }},
@@ -73,17 +112,26 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
             if(!failed) AndroidView(factory={
                 VideoView(context).also { v->
                     view=v
-                    v.setOnPreparedListener { player->
-                        duration=player.duration.toLong().coerceAtLeast(0)
+                    v.setOnPreparedListener { media->
+                        player=media
+                        seeking=false
+                        media.setOnSeekCompleteListener { ready->
+                            if(ready===player) {
+                                seeking=false
+                                if(position!=issued) seek(position)
+                                else if(playing) v.start()
+                            }
+                        }
+                        duration=media.duration.toLong().coerceAtLeast(0)
                         start=start.coerceIn(0,(duration-1).coerceAtLeast(0))
                         end=if(end<=start || end>duration) duration else end
                         if(duration>0) {
                             if(VideoTimelineWindow.full(duration).shouldZoom(start,end)) zoom=VideoTimelineWindow.around(duration,start,end)
-                            position=start;v.seekTo(start.toInt())
+                            seek(position.coerceIn(start,end-1))
                         } else failed=true
                     }
-                    v.setOnErrorListener { _,_,_->failed=true;playing=false;true }
-                    v.setOnCompletionListener { playing=false;position=start;v.seekTo(start.toInt()) }
+                    v.setOnErrorListener { _,_,_->player=null;failed=true;playing=false;true }
+                    v.setOnCompletionListener { if(!seeking && playing) rewind() }
                     v.setVideoURI(Uri.parse(original))
                 }
             },modifier=Modifier.fillMaxWidth().height(previewHeight),onReset=null,onRelease={it.stopPlayback()})
@@ -96,25 +144,115 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
                     Text(videoTime(end),style=MaterialTheme.typography.labelLarge)
                 }
                 val window=zoom ?: VideoTimelineWindow.full(duration)
-                Box(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth()) {
+                val seekLabel=stringResource(R.string.video_position)
+                val headColor=MaterialTheme.colorScheme.onSurfaceVariant
+                Box(Modifier.fillMaxWidth().height(48.dp)
+                    .semantics {
+                        contentDescription=seekLabel
+                        if(busy) disabled() else setProgress { value->
+                            val resume=playing
+                            pause()
+                            seek(value.roundToLong().coerceIn(start,end-1))
+                            if(resume) play()
+                            true
+                        }
+                    }
+                    .progressSemantics(position.toFloat(),start.toFloat()..end.toFloat())
+                    .pointerInput(window,start,end,busy) {
+                        if(busy) return@pointerInput
+                        val inset=2.dp.toPx()
+                        val rtl=layoutDirection==LayoutDirection.Rtl
+                        fun move(x:Float) {
+                            val f=(x-inset)/(size.width-2*inset).coerceAtLeast(1f)
+                            seek(window.scrub(if(rtl) 1f-f else f,start,end))
+                        }
+                        awaitEachGesture {
+                            val down=awaitFirstDown()
+                            val resume=playing
+                            pause()
+                            scrubbing=true
+                            down.consume()
+                            try {
+                                move(down.position.x)
+                                while(true) {
+                                    val change=awaitPointerEvent().changes.firstOrNull { it.id==down.id } ?: break
+                                    if(change.isConsumed) break
+                                    if(change.position!=change.previousPosition) move(change.position.x)
+                                    change.consume()
+                                    if(!change.pressed) break
+                                }
+                            } finally {
+                                scrubbing=false
+                            }
+                            if(resume) play()
+                        }
+                    }) {
+                    Text(videoTime(position)+" / "+videoTime(duration),Modifier.align(Alignment.TopCenter),
+                        style=MaterialTheme.typography.labelMedium,
+                        color=if(scrubbing) MaterialTheme.colorScheme.primary else headColor)
+                    Canvas(Modifier.matchParentSize().padding(horizontal=2.dp)) {
+                        val f=window.fraction(position)
+                        val x=size.width*(if(layoutDirection==LayoutDirection.Rtl) 1f-f else f)
+                        val w=7.dp.toPx()
+                        val y=size.height-12.dp.toPx()
+                        val base=x.coerceIn(w,size.width.coerceAtLeast(2*w)-w)
+                        val marker=Path().apply { moveTo(base-w,y);lineTo(base+w,y);lineTo(x,size.height);close() }
+                        drawPath(marker,Color.Black.copy(alpha=.65f),style=Stroke(3.dp.toPx()))
+                        drawPath(marker,Color.White)
+                    }
+                }
+                Box(Modifier.fillMaxWidth().pointerInput(window,busy) {
+                    if(busy) return@pointerInput
+                    awaitEachGesture {
+                        val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                        val x=if(layoutDirection==LayoutDirection.Rtl) size.width-down.position.x else down.position.x
+                        val left=2.dp.toPx()+(size.width-4.dp.toPx())*window.fraction(start)
+                        val right=2.dp.toPx()+(size.width-4.dp.toPx())*window.fraction(end)
+                        leftTap=abs(x-left)<=minOf(20.dp.toPx(),abs(x-right))
+                        if(leftTap) {
+                            rewind()
+                            try {
+                                while(true) {
+                                    val change=awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id==down.id } ?: break
+                                    if(abs(change.position.x-down.position.x)>viewConfiguration.touchSlop) leftTap=false
+                                    if(!change.pressed) {
+                                        awaitPointerEvent(PointerEventPass.Final)
+                                        break
+                                    }
+                                }
+                            } finally { leftTap=false }
+                        }
+                    }
+                }) {
                 RangeSlider(value=start.toFloat()..end.toFloat(),valueRange=window.startMs.toFloat()..window.endMs.toFloat(),
                     onValueChange={ range->
                         val oldStart=start
                         val newStart=range.start.roundToLong().coerceIn(0,duration-1)
                         val newEnd=range.endInclusive.roundToLong().coerceIn(newStart+1,duration)
-                        view?.pause();playing=false;start=newStart;end=newEnd
-                        position=if(oldStart!=start) start else (end-1).coerceAtLeast(start)
-                        view?.seekTo(position.toInt())
+                        if(!leftTap && (newStart!=start || newEnd!=end)) {
+                            pause()
+                            start=newStart;end=newEnd
+                            seek(if(oldStart!=start) start else end-1)
+                        }
                     },onValueChangeFinished={
-                        if(window.shouldZoom(start,end)) zoom=VideoTimelineWindow.around(duration,start,end)
+                        if(!leftTap && window.shouldZoom(start,end)) zoom=VideoTimelineWindow.around(duration,start,end)
                     },enabled=!busy)
                 Canvas(Modifier.matchParentSize().padding(horizontal=2.dp)) {
                     val f=window.fraction(position)
                     val x=size.width*(if(layoutDirection==LayoutDirection.Rtl) 1f-f else f)
-                    val top=Offset(x,center.y-13.dp.toPx())
+                    val top=Offset(x,0f)
                     val bottom=Offset(x,center.y+13.dp.toPx())
                     drawLine(Color.Black.copy(alpha=.65f),top,bottom,4.dp.toPx())
                     drawLine(Color.White,top,bottom,2.dp.toPx())
+                }
+                }
+                Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                    IconButton(enabled=!busy && !scrubbing,onClick={ if(playing) pause() else play() }) {
+                        Icon(painterResource(if(playing) R.drawable.ic_trim_pause else R.drawable.ic_trim_play),
+                            stringResource(if(playing) R.string.video_trim_pause else R.string.video_trim_play),
+                            modifier=Modifier.size(28.dp))
+                    }
                 }
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
@@ -127,12 +265,8 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
                     Text(videoTime(window.endMs),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    OutlinedButton(onClick={
-                        val v=view ?: return@OutlinedButton
-                        if(playing) {v.pause();position=v.currentPosition.toLong().coerceIn(start,end);playing=false} else {position=start;v.seekTo(start.toInt());v.start();playing=true}
-                    },enabled=!busy) {Text(stringResource(if(playing) R.string.video_trim_pause else R.string.video_trim_play))}
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick={view?.pause();playing=false;start=0;position=0;end=duration;zoom=null;view?.seekTo(0)},enabled=!busy) {
+                    TextButton(onClick={pause();start=0;end=duration;zoom=null;seek(0)},enabled=!busy) {
                         Text(stringResource(R.string.video_trim_reset))
                     }
                 }

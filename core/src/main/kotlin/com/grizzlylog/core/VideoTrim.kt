@@ -15,6 +15,12 @@ data class VideoTimelineWindow(val startMs:Long,val endMs:Long) {
     val span get()=endMs-startMs
     init { require(startMs>=0 && endMs>startMs) }
     fun fraction(position:Long)=(position.coerceIn(startMs,endMs)-startMs).toFloat()/span
+    /** Convert a pointer in this zoom window to an absolute, playable clip position. */
+    fun scrub(fraction:Float,start:Long,end:Long):Long {
+        require(start>=0 && end>start)
+        val offset=Math.round(span.toDouble()*fraction.coerceIn(0f,1f))
+        return (startMs+offset).coerceIn(start,end-1)
+    }
     fun shouldZoom(start:Long,end:Long)=end-start < span*.40 && span>500
     companion object {
         fun full(duration:Long)=VideoTimelineWindow(0,duration)
