@@ -711,12 +711,11 @@
     <string name="help_stats_formula_title">How e1RM is calculated</string>
     <string name="help_stats_formula_body">RPE-adjusted Epley: weight × (1 + (reps + 10 − RPE) / 30). Only positive clean sets; a maximal single equals the load. Half or imperfect reps do not count for e1RM.</string>
     <string name="video_trim_title">Trim video</string>
-    <string name="video_trim_help">Tap the upper strip or drag the white triangle. Playback resumes on release only if it was playing. Time shows position and full duration.\nDrag the lower handles to trim. Tap or move the left handle to return to the start. Move the right handle to preview the end. Short clips zoom automatically. Full video keeps the trim.\nThe icon below pauses or resumes. Playback returns to the start after the clip ends. Apply saves the trim, Later keeps the previous edit. Use original removes the trim.</string>
+    <string name="video_trim_help">Tap the upper strip or drag the white triangle. Playback resumes on release only if it was playing. Time shows position and full duration.\nDrag the lower handles to trim. Tap or move the left handle to return to the start. Move the right handle to preview the end. Short clips zoom automatically. Full video keeps the trim.\nThe centre icon pauses or resumes. Playback returns to the start after the clip ends. Apply saves the trim, Later keeps the previous edit. The arrow on the right resets the trim. Tap Apply to use the original.</string>
     <string name="video_trim_pause">Pause</string>
     <string name="video_trim_play">Play</string>
     <string name="video_position">Video position</string>
     <string name="video_trim_reset">Reset</string>
-    <string name="video_use_original">Use original</string>
     <string name="video_trim_apply">Apply</string>
     <string name="video_trim_later">Later</string>
     <string name="video_settings">Videos</string>

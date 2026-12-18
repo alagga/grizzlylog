@@ -26,7 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.res.stringResource
@@ -50,7 +50,6 @@ private fun videoTime(ms:Long):String {
 @Composable
 fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(VideoTrim?)->Unit,onLater:()->Unit) {
     val context=LocalContext.current
-    val previewHeight=(LocalConfiguration.current.screenHeightDp.dp*.48f).coerceIn(220.dp,440.dp)
     var help by remember(original) { mutableStateOf(false) }
     var duration by remember(original) { mutableLongStateOf(0L) }
     var start by remember(original,prior) { mutableLongStateOf(prior?.startMs ?: 0L) }
@@ -109,7 +108,7 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
                 Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title))
             }
         }},
-        text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        text={TrimContent(preview={
             if(!failed) AndroidView(factory={
                 VideoView(context).also { v->
                     view=v
@@ -135,7 +134,8 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
                     v.setOnCompletionListener { if(!seeking && playing) rewind() }
                     v.setVideoURI(Uri.parse(original))
                 }
-            },modifier=Modifier.fillMaxWidth().height(previewHeight),onReset=null,onRelease={it.stopPlayback()})
+            },modifier=Modifier.fillMaxSize(),onReset=null,onRelease={it.stopPlayback()})
+        }) {
             if(failed) Text(stringResource(R.string.video_error),color=MaterialTheme.colorScheme.error)
             else if(duration==0L) LinearProgressIndicator(Modifier.fillMaxWidth())
             else {
@@ -249,6 +249,12 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
                 }
                 }
                 Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                    IconButton(modifier=Modifier.align(Alignment.CenterEnd),
+                        enabled=!busy && !scrubbing,
+                        onClick={pause();start=0;end=duration;zoom=null;seek(0)}) {
+                        Icon(painterResource(R.drawable.ic_trim_reset),stringResource(R.string.video_trim_reset),
+                            modifier=Modifier.size(22.dp))
+                    }
                     IconButton(enabled=!busy && !scrubbing,onClick={ if(playing) pause() else play() }) {
                         Icon(painterResource(if(playing) R.drawable.ic_trim_pause else R.drawable.ic_trim_play),
                             stringResource(if(playing) R.string.video_trim_pause else R.string.video_trim_play),
@@ -265,14 +271,7 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
                     }
                     Text(videoTime(window.endMs),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick={pause();start=0;end=duration;zoom=null;seek(0)},enabled=!busy) {
-                        Text(stringResource(R.string.video_trim_reset))
-                    }
-                }
             }
-            TextButton(onClick={onApply(null)},enabled=!busy,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.video_use_original))}
         }},
         confirmButton={TextButton(enabled=!busy&&!failed&&duration>0&&end>start,onClick={
             view?.pause();playing=false
@@ -280,6 +279,29 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
         }){Text(stringResource(R.string.video_trim_apply))}},
         dismissButton={TextButton(onClick=onLater,enabled=!busy){Text(stringResource(R.string.video_trim_later))}})
     if(help) GrizzlyHelpDialog(overview=R.string.video_trim_help,onClose={help=false})
+}
+
+/** Reserve the measured controls first, then fit the preview to the actual dialog body.
+ * Scroll only when the controls plus a usable preview cannot fit together. */
+@Composable
+private fun TrimContent(preview:@Composable ()->Unit,controls:@Composable ()->Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val available=constraints.maxHeight
+        Layout(modifier=Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),content={
+            Box(contentAlignment=Alignment.Center) { preview() }
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp)) { controls() }
+        }) { children,limits->
+            val panel=children[1].measure(limits.copy(minHeight=0))
+            val gap=6.dp.roundToPx()
+            val height=(available-panel.height-gap).coerceIn(112.dp.roundToPx(),440.dp.roundToPx())
+            val video=children[0].measure(limits.copy(minHeight=0,maxHeight=height))
+            val offset=if(video.height==0) 0 else video.height+gap
+            layout(limits.maxWidth,offset+panel.height) {
+                video.placeRelative(0,0)
+                panel.placeRelative(0,offset)
+            }
+        }
+    }
 }
 
 @Composable

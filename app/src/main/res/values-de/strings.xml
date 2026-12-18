@@ -711,12 +711,11 @@
     <string name="help_stats_formula_title">Wie wird e1RM berechnet?</string>
     <string name="help_stats_formula_body">RPE-adjustierte Epley-Schätzung: Gewicht × (1 + (Wdh. + 10 − RPE) / 30). Nur saubere positive Sätze; ein maximaler Single entspricht dem Gewicht. Halbe oder unsaubere Wdh. zählen nicht zum e1RM.</string>
     <string name="video_trim_title">Video zuschneiden</string>
-    <string name="video_trim_help">Oben tippen oder das weiße Dreieck ziehen. Nach dem Loslassen läuft das Video weiter, wenn es vorher lief. Die Zeit zeigt Position und Gesamtdauer.\nUnten die Schnittgriffe ziehen. Links tippen oder ziehen springt zum Anfang, rechts ziehen zeigt das Ende. Kurze Ausschnitte werden automatisch vergrößert. Gesamtes Video behält den Schnitt bei.\nDas Symbol unter der Leiste pausiert oder spielt weiter. Am Ende springt die Vorschau zum Schnittanfang. Übernehmen speichert den Schnitt, Später lässt ihn unverändert. Original verwenden entfernt ihn.</string>
+    <string name="video_trim_help">Oben tippen oder das weiße Dreieck ziehen. Nach dem Loslassen läuft das Video weiter, wenn es vorher lief. Die Zeit zeigt Position und Gesamtdauer.\nUnten die Schnittgriffe ziehen. Links tippen oder ziehen springt zum Anfang, rechts ziehen zeigt das Ende. Kurze Ausschnitte werden automatisch vergrößert. Gesamtes Video behält den Schnitt bei.\nDas mittlere Symbol pausiert oder spielt weiter. Am Ende springt die Vorschau zum Schnittanfang. Übernehmen speichert den Schnitt, Später lässt ihn unverändert. Der Pfeil rechts setzt den Ausschnitt zurück. Mit Übernehmen verwendest du wieder das Original.</string>
     <string name="video_trim_pause">Pause</string>
     <string name="video_trim_play">Abspielen</string>
     <string name="video_position">Videoposition</string>
     <string name="video_trim_reset">Zurücksetzen</string>
-    <string name="video_use_original">Original verwenden</string>
     <string name="video_trim_apply">Übernehmen</string>
     <string name="video_trim_later">Später</string>
     <string name="video_settings">Videos</string>
