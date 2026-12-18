@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.DialogProperties
@@ -144,6 +145,7 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
                     Text(videoTime(end),style=MaterialTheme.typography.labelLarge)
                 }
                 val window=zoom ?: VideoTimelineWindow.full(duration)
+                val rtl=LocalLayoutDirection.current==LayoutDirection.Rtl
                 Column(Modifier.fillMaxWidth()) {
                 val seekLabel=stringResource(R.string.video_position)
                 val headColor=MaterialTheme.colorScheme.onSurfaceVariant
@@ -159,10 +161,9 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
                         }
                     }
                     .progressSemantics(position.toFloat(),start.toFloat()..end.toFloat())
-                    .pointerInput(window,start,end,busy) {
+                    .pointerInput(window,start,end,busy,rtl) {
                         if(busy) return@pointerInput
                         val inset=2.dp.toPx()
-                        val rtl=layoutDirection==LayoutDirection.Rtl
                         fun move(x:Float) {
                             val f=(x-inset)/(size.width-2*inset).coerceAtLeast(1f)
                             seek(window.scrub(if(rtl) 1f-f else f,start,end))
@@ -202,11 +203,11 @@ fun VideoTrimDialog(original:String,prior:VideoTrim?,busy:Boolean,onApply:(Video
                         drawPath(marker,Color.White)
                     }
                 }
-                Box(Modifier.fillMaxWidth().pointerInput(window,busy) {
+                Box(Modifier.fillMaxWidth().pointerInput(window,busy,rtl) {
                     if(busy) return@pointerInput
                     awaitEachGesture {
                         val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
-                        val x=if(layoutDirection==LayoutDirection.Rtl) size.width-down.position.x else down.position.x
+                        val x=if(rtl) size.width-down.position.x else down.position.x
                         val left=2.dp.toPx()+(size.width-4.dp.toPx())*window.fraction(start)
                         val right=2.dp.toPx()+(size.width-4.dp.toPx())*window.fraction(end)
                         leftTap=abs(x-left)<=minOf(20.dp.toPx(),abs(x-right))
