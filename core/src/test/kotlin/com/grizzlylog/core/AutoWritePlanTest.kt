@@ -13,6 +13,16 @@ class AutoWritePlanTest {
         return g to PlanParser.day(g,d,d.weeks.single())
     }
     private val a=Actual(10,BigDecimal("50"),BigDecimal("8"))
+    @Test fun conflictLocationNeverBecomesWritePermission() {
+        assertEquals("AA10",SyncIssue.address(9,26))
+        assertEquals("ZZ1",SyncIssue.address(0,701))
+        val (g,p)=fixture()
+        val out=AutoWritePlan.build(p,g.copy(hiddenColumns=setOf(5)),mapOf("3:1" to a),emptySet(),emptySet(),emptyMap(),emptyMap())
+        assertTrue(out.changes.isEmpty())
+        assertEquals("F4",out.issues.single().range)
+        assertEquals("Row",out.issues.single().exercise)
+        assertEquals("destination",out.issues.single().reason)
+    }
     @Test fun partialGroupsArePositionalAndOnlyConfirmed() {
         val (g,p)=fixture()
         val out=AutoWritePlan.build(p,g,mapOf("3:1" to a),setOf("2:0"),emptySet(),emptyMap(),emptyMap())

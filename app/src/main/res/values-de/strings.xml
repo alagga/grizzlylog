@@ -4,10 +4,8 @@
     <string name="dev_title">Trainingsplan</string>
     <string name="dev_body">Bestätigte Einträge können mit dem verbundenen Plan synchronisiert werden.</string>
     <string name="status">Lokale Trainingsvorschau</string>
-    <string name="sheet_link">Sheets-Link (optional)</string>
     <string name="connect">Verbinden / aktualisieren</string>
     <string name="auth_error">Google-Anmeldung fehlgeschlagen. Prüfe das Konto und öffne unter Hilfe die häufigen Fragen.</string>
-    <string name="link_error">Bitte einen gültigen Google-Sheets-Link eingeben.</string>
     <string name="access_error">Wähle den Plan mit dem passenden Konto erneut in Drive aus. Prüfe die Freigabe in Sheets.</string>
     <string name="network_error">Tabelle konnte nicht geladen werden. Verbindung prüfen und erneut versuchen.</string>
     <string name="no_tabs">Keine sichtbaren Tabellenblätter.</string>
@@ -394,11 +392,11 @@
     <string name="auto_sync_disable">Automatisches Schreiben deaktivieren</string>
     <string name="auto_sync_consent">Automatisches Schreiben für den verbundenen Plan aktivieren? Auch zuvor bestätigte passende Einträge können übertragen werden.</string>
     <string name="auto_sync_now">Jetzt synchronisieren</string>
-    <string name="auto_sync_retry_info">Bitte prüfe die betroffenen Zellen in Sheets und aktualisiere den Plan bei Änderungen. Bestätige erst dann einen neuen Versuch. Fremde Messwerte bleiben geschützt.</string>
+    <string name="auto_sync_retry_info">Deine Eingaben bleiben lokal gespeichert. Lass Coach-Vorgaben unverändert. Aktualisiere nach Änderungen den Plan und versuche es erst nach dem Vergleich erneut.</string>
     <string name="auto_sync_pending">Schreibsync: lokale Änderungen warten</string>
     <string name="auto_sync_running">Schreibsync: prüfen, übertragen und rücklesen</string>
     <string name="auto_sync_idle">Schreibsync: aktiv · keine übertragbaren Änderungen offen</string>
-    <string name="auto_sync_conflict">Schreibsync: Konflikt oder unklarer Schreibstand · Sheets prüfen</string>
+    <string name="auto_sync_conflict">Synchronisierung unvollständig · Details anzeigen</string>
     <string name="auto_sync_offline">Schreibsync: offline · Eingaben lokal gespeichert</string>
     <string name="auto_sync_wait">Schreibsync: Verbindung gestört · erneuter Versuch folgt</string>
     <string name="auto_sync_auth">Schreibsync: Schreibberechtigung nötig · Jetzt synchronisieren</string>
@@ -550,7 +548,7 @@
     <string name="plan_library_archived">Lokale Archivpläne</string>
     <string name="plan_library_saved">Lokal gespeichert · eingeblendet</string>
     <string name="plan_library_hidden">Lokal gespeichert · ausgeblendet</string>
-    <string name="plan_library_switch_info">Gib den Link zu deinem neuen Google-Sheets-Plan ein.</string>
+    <string name="plan_library_switch_info">Wähle deinen neuen Plan in Google Drive aus.</string>
     <string name="plan_library_busy">Beende zuerst das laufende Training oder die Synchronisierung.</string>
     <string name="backup_working">Sicherung wird verarbeitet</string>
     <string name="backup_restore_confirm">Fehlende Daten werden ergänzt. Vorhandene Trainings und der aktuelle Plan bleiben erhalten. Nach dem Import ist der Sync pausiert. Prüfe deinen Plan, bevor du ihn wieder aktivierst.</string>
@@ -580,7 +578,6 @@
     <string name="xlsx_duplicate">Diese Arbeitsmappe wurde bereits importiert. Vorhandene Daten und Korrekturen bleiben erhalten.</string>
     <string name="xlsx_google_failed">Excel-Export fehlgeschlagen. Prüfe die Dateifreigabe und dein Konto.</string>
     <string name="xlsx_legacy_migration_required">Für dieses ältere Archiv fehlt noch die lokale Arbeitsmappe. Lade einmalig das Original über die vorhandene Plankarte nach. Danach ist die Prüfung offline möglich.</string>
-    <string name="plan_link_clear">Tabellenlink leeren</string>
     <string name="stats_fullscreen_failed">Querformat-Diagramm konnte nicht geöffnet werden.</string>
     <string name="xlsx_drive_api_disabled">Die Google Drive API ist im Cloud-Projekt der App nicht aktiviert. Aktiviere sie und versuche es erneut oder lade den bisherigen Plan manuell herunter.</string>
     <string name="xlsx_drive_scope">Wähle den bisherigen Plan zuerst erneut in Drive aus, damit der Export möglich ist.</string>
@@ -618,7 +615,7 @@
     <string name="progress_remove_plan">Plan wird entfernt</string>
     <string name="help_backup">Bewahre eine private Kopie deiner Trainingsdaten auf.</string>
     <string name="help_plan_connect_title">Plan wechseln</string>
-    <string name="help_plan_connect_body">Beende die Einheit und wähle den Plan in Drive aus. Ein Link ist optional. Bei einem Wechsel muss auch der alte Plan für den Export freigegeben sein. Wähle ihn bei Bedarf zuerst erneut aus.</string>
+    <string name="help_plan_connect_body">Beende die Einheit und wähle den Plan in Drive aus. Bei einem Wechsel muss auch der alte Plan für den Export freigegeben sein. Wähle ihn bei Bedarf zuerst erneut aus.</string>
     <string name="help_plan_import_title">Ältere Pläne hinzufügen</string>
     <string name="help_plan_import_body">1. Lade deinen alten Plan in Google Sheets als Microsoft Excel (.xlsx) herunter.\n2. Tippe auf Excel importieren und wähle die Datei.\nBereits importierte Dateien werden nicht erneut hinzugefügt.</string>
     <string name="help_plan_manage_title">Gespeicherte Pläne verwalten</string>
@@ -661,7 +658,7 @@
     <string name="help_train_timer_title">Timer und Abschluss</string>
     <string name="help_train_timer_body">Nach Zustimmung startet der Pausentimer beim Bestätigen eines Satzes. Wegwischen oder in den Einstellungen ausschalten. Trainingszeit pausieren oder stoppen; gespeicherte Sätze bleiben. Beende mit Session RPE.</string>
     <string name="help_train_sync_title">Synchronisierung und Sicherheit</string>
-    <string name="help_train_sync_body">Bestätigte Sätze, Notizen und die Session RPE beim Trainingsabschluss synchronisieren bei aktivem Sync. Satz-RPE steht im Ist-Gewicht (z. B. 145@8); bei abweichenden Wdh. auch die Wdh. davor. Bei einem abweichenden Ist-Gewicht bleibt das vorgegebene Gewicht im leeren Ziel-Kg-Feld erhalten. Die RPE-Spalte bleibt dem Coach vorbehalten. Offline oder bei Konflikten bleiben Einträge lokal. Warnsymbol oder Jetzt synchronisieren nutzen; vor erneutem Versuch Sheets prüfen und aktualisieren. Feedback bleibt lokal.</string>
+    <string name="help_train_sync_body">Bestätigte Sätze, Notizen und die Session RPE beim Trainingsabschluss synchronisieren bei aktivem Sync. Satz-RPE steht im Ist-Gewicht (z. B. 145@8); bei abweichenden Wdh. auch die Wdh. davor. Bei einem abweichenden Ist-Gewicht bleibt das vorgegebene Gewicht im leeren Ziel-Kg-Feld erhalten. Die RPE-Spalte bleibt dem Coach vorbehalten. Offline oder bei Konflikten bleiben Einträge lokal. Tippe auf das Warnsymbol für den Grund und verfügbare Zelllinks. Vergleiche die Werte, aktualisiere den Plan und versuche es erneut. Feedback bleibt lokal.</string>
     <string name="help_feedback_edit_title">Feedback bearbeiten</string>
     <string name="help_feedback_edit_body">Coach Feedback bietet je Pflicht- oder gefilmtem Satz ein Textfeld und allgemeines Übungsfeedback. Letzteres wird mit dem letzten Pflichtsatz verschickt, sonst mit dem letzten Video. Satzfeedback ist optional; Kein Feedback hebt die Videopflicht nicht auf. Kamera: auswählen/ersetzen. Schere: Original zuschneiden. Stift: Feedback bearbeiten.</string>
     <string name="help_feedback_send_title">Mit dem Coach teilen</string>
@@ -808,6 +805,20 @@
     <string name="faq_backup_q">Was brauche ich beim Handywechsel?</string>
     <string name="faq_backup_a">Erstelle unter Einstellungen eine vollständige Sicherung und übertrage deine Originalvideos separat. Stelle die Sicherung auf dem neuen Gerät wieder her und verbinde dein Google-Konto erneut.</string>
     <string name="picker_drive">In Drive auswählen</string>
-    <string name="picker_drive_hint">Wähle genau einen Google-Sheets-Plan. Beim ersten Start nach dem Update bitte zuerst den bisherigen Plan erneut auswählen. Ein Link grenzt die Auswahl ein.</string>
+    <string name="picker_drive_hint">Wähle genau einen Plan in Drive aus. Bei fehlendem Zugriff wähle zuerst deinen bisherigen Plan erneut aus.</string>
     <string name="picker_drive_failed">Keine eindeutige Dateifreigabe. Versuche es ohne Link und prüfe dein Google-Konto.</string>
+    <string name="sync_details">Was wurde nicht synchronisiert?</string>
+    <string name="sync_set_number">· Satz %1$s</string>
+    <string name="sync_open_range">%1$s in Sheets öffnen ↗</string>
+    <string name="sync_duration">Die Vorgabe ist eine Dauer. Der Satz bleibt lokal. Vergleiche die Sekunden mit deiner Eingabe. Erneutes Senden allein hilft hier nicht.</string>
+    <string name="sync_ambiguous">Die Wiederholungen sind unklar. Prüfe, ob die Vorgabe eine Zahl oder einen Bereich wie 8–12 enthält.</string>
+    <string name="sync_prescription">Die Spalte für das Ergebnis ist unklar. Prüfe in dieser Zeile die Vorgaben für Wiederholungen und Gewicht. Überschreibe keine Vorgabe.</string>
+    <string name="sync_format">Das Satzformat lässt sich nicht sicher übertragen. Vergleiche Wiederholungen, Gewicht und RPE mit dem Satz in der App.</string>
+    <string name="sync_weight">Die Zielgewichtszelle ist belegt oder geschützt. Lass das vorgegebene Gewicht stehen.</string>
+    <string name="sync_group">Die Zelle enthält weitere Sätze. Vergleiche alle Sätze der Übung in ihrer Reihenfolge.</string>
+    <string name="sync_score">Prüfe die Session-RPE in der Kopfzeile des Tages. Fehlt das Feld oder steht dort bereits ein anderer Wert?</string>
+    <string name="sync_note">Die Notiz lässt sich nicht sicher zuordnen. Vergleiche den Notiztext mit deiner lokalen Fassung.</string>
+    <string name="sync_layout">Die Zuordnung ist unklar. Prüfe, ob Übungen oder Satzzahlen im Block geändert wurden.</string>
+    <string name="sync_destination">Vergleiche das Feld mit deinem Eintrag. Ein abweichender Wert, eine ausgeblendete Zeile oder eine gesperrte Zelle kann das Schreiben verhindern.</string>
+    <string name="sync_unknown">Der Schreibstand ist unklar. Vergleiche die zuletzt bearbeiteten Sätze mit dem Plan. Aktualisiere ihn vor einem neuen Versuch.</string>
 </resources>

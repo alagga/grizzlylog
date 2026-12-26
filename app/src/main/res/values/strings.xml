@@ -4,10 +4,8 @@
     <string name="dev_title">Training plan</string>
     <string name="dev_body">Confirmed entries can sync with the connected plan.</string>
     <string name="status">Local training preview</string>
-    <string name="sheet_link">Sheets link (optional)</string>
     <string name="connect">Connect / refresh</string>
     <string name="auth_error">Google sign-in failed. Check the account and open the FAQ in Help.</string>
-    <string name="link_error">Enter a valid Google Sheets link.</string>
     <string name="access_error">Select the plan again in Drive with the correct account. Check sharing in Sheets.</string>
     <string name="network_error">Could not load sheet. Check connection and try again.</string>
     <string name="no_tabs">No visible spreadsheet tabs.</string>
@@ -394,11 +392,11 @@
     <string name="auto_sync_disable">Disable automatic writes</string>
     <string name="auto_sync_consent">Enable automatic writes for the connected plan? Previously confirmed matching entries may also upload.</string>
     <string name="auto_sync_now">Sync now</string>
-    <string name="auto_sync_retry_info">Check the affected cells in Sheets and refresh the plan if they changed. Only then confirm a new attempt. External measured values remain protected.</string>
+    <string name="auto_sync_retry_info">Your entries are saved locally. Keep coach targets intact. Refresh after changes and retry only after comparing.</string>
     <string name="auto_sync_pending">Write sync: local changes pending</string>
     <string name="auto_sync_running">Write sync: checking, sending and reading back</string>
     <string name="auto_sync_idle">Write sync: enabled · no eligible changes pending</string>
-    <string name="auto_sync_conflict">Write sync: conflict or uncertain result · check Sheets</string>
+    <string name="auto_sync_conflict">Sync incomplete · Show details</string>
     <string name="auto_sync_offline">Write sync: offline · entries saved locally</string>
     <string name="auto_sync_wait">Write sync: connection issue · will retry</string>
     <string name="auto_sync_auth">Write sync: authorization required · Sync now</string>
@@ -550,7 +548,7 @@
     <string name="plan_library_archived">Local archived training plans</string>
     <string name="plan_library_saved">Saved locally · included</string>
     <string name="plan_library_hidden">Saved locally · hidden</string>
-    <string name="plan_library_switch_info">Enter the link to your new Google Sheets plan.</string>
+    <string name="plan_library_switch_info">Select your new plan in Google Drive.</string>
     <string name="plan_library_busy">Finish the current workout or synchronization first.</string>
     <string name="backup_working">Processing backup</string>
     <string name="backup_restore_confirm">Missing data will be added; existing workouts and the current plan stay unchanged. Sync is paused after restoring. Check your plan before enabling it again.</string>
@@ -580,7 +578,6 @@
     <string name="xlsx_duplicate">This workbook is already imported. Existing data and corrections were kept.</string>
     <string name="xlsx_google_failed">Excel export failed. Check file access and your account.</string>
     <string name="xlsx_legacy_migration_required">This older archive has no local workbook yet. Download its original from the existing plan card once, then review it offline.</string>
-    <string name="plan_link_clear">Clear spreadsheet link</string>
     <string name="stats_fullscreen_failed">Could not open the landscape chart.</string>
     <string name="xlsx_drive_api_disabled">Google Drive API is not enabled for this app’s Cloud project. Enable it and retry, or download the outgoing workbook manually.</string>
     <string name="xlsx_drive_scope">Select the current plan in Drive again before exporting.</string>
@@ -618,7 +615,7 @@
     <string name="progress_remove_plan">Removing plan</string>
     <string name="help_backup">Keep a private copy of your training data.</string>
     <string name="help_plan_connect_title">Change plan</string>
-    <string name="help_plan_connect_body">Finish your workout and select the sheet in Drive. A link is optional. Before switching, grant access to the old plan for export by selecting it again if needed.</string>
+    <string name="help_plan_connect_body">Finish your workout and select the sheet in Drive. Before switching, grant access to the old plan for export by selecting it again if needed.</string>
     <string name="help_plan_import_title">Add older plans</string>
     <string name="help_plan_import_body">1. In Google Sheets, download your old plan as Microsoft Excel (.xlsx).\n2. Tap Import Excel and select the file.\nAlready imported files are skipped.</string>
     <string name="help_plan_manage_title">Use or remove saved plans</string>
@@ -661,7 +658,7 @@
     <string name="help_train_timer_title">Timer and finish</string>
     <string name="help_train_timer_body">After consent, the rest timer starts when a set is confirmed. Swipe it away or disable it in Settings. Pause or stop the workout timer; saved sets remain. Finish with Session RPE.</string>
     <string name="help_train_sync_title">Synchronization and safety</string>
-    <string name="help_train_sync_body">Confirmed sets, notes and the Session RPE on workout completion sync when enabled. Set RPE goes with actual weight (e.g. 145@8); include reps if they differ. If you change a prefilled actual weight, the original moves to the empty target-weight cell. The RPE column stays reserved for the coach. Offline or conflicting entries stay local. Tap the warning icon or Sync now; check Sheets and refresh before retrying. Feedback stays local.</string>
+    <string name="help_train_sync_body">Confirmed sets, notes and the Session RPE on workout completion sync when enabled. Set RPE goes with actual weight (e.g. 145@8); include reps if they differ. If you change a prefilled actual weight, the original moves to the empty target-weight cell. The RPE column stays reserved for the coach. Offline or conflicting entries stay local. Tap the warning for the reason and available cell links. Compare the entries, refresh the plan and retry. Feedback stays local.</string>
     <string name="help_feedback_edit_title">Edit feedback</string>
     <string name="help_feedback_edit_body">Coach feedback has separate fields for required or attached sets and an overall exercise note. The overall note goes with the last required set, or last video if no set is required. Set notes are optional; No feedback does not waive videos. Camera: select/replace. Scissors: trim the original. Pencil: edit feedback.</string>
     <string name="help_feedback_send_title">Share with your coach</string>
@@ -808,6 +805,20 @@
     <string name="faq_backup_q">What do I need on a new phone?</string>
     <string name="faq_backup_a">Export a full backup in Settings and transfer original videos separately. Restore the backup on the new phone and reconnect your Google account.</string>
     <string name="picker_drive">Choose in Drive</string>
-    <string name="picker_drive_hint">Select one Google Sheet. After updating, first select your existing plan again. A link narrows the selection.</string>
+    <string name="picker_drive_hint">Select one spreadsheet in Drive. If access is missing, select your current plan again first.</string>
     <string name="picker_drive_failed">No single file granted. Try without a link and check your Google account.</string>
+    <string name="sync_details">What did not sync?</string>
+    <string name="sync_set_number">· Set %1$s</string>
+    <string name="sync_open_range">Open %1$s in Sheets ↗</string>
+    <string name="sync_duration">The plan specifies a duration. This set stays local. Compare the seconds with your entry. Retrying alone cannot resolve this.</string>
+    <string name="sync_ambiguous">Reps are unclear. Check whether the prescription is a number or a range like 8–12.</string>
+    <string name="sync_prescription">The result column is unclear. Check the prescribed reps and weight in this row. Keep coach targets intact.</string>
+    <string name="sync_format">The set format cannot be saved safely. Compare reps, weight and RPE with your set in the app.</string>
+    <string name="sync_weight">The target weight cell is occupied or protected. Leave the prescribed weight intact.</string>
+    <string name="sync_group">The cell contains other sets. Compare every set of this exercise in order.</string>
+    <string name="sync_score">Check the session RPE in the day header. Is the field missing or does it contain a different score?</string>
+    <string name="sync_note">The note cannot be matched safely. Compare the sheet note with your local version.</string>
+    <string name="sync_layout">The layout cannot be matched. Check whether the exercises or set counts changed in this block.</string>
+    <string name="sync_destination">Compare this field with your entry. A changed value, hidden row or protected cell can prevent writing.</string>
+    <string name="sync_unknown">Write status is uncertain. Compare recent edits with the plan. Refresh before retrying.</string>
 </resources>
