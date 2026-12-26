@@ -538,3 +538,5 @@ The owner requested publication on main. Candidate 44656bca8bdc14c3884df3262c79c
 ## Build 92 · per-file authorization trial (#115)
 
 Only drive.file is requested, excluding previously granted scopes. Use the Android Google Picker for exactly one native Sheet. The optional link filters choices and never grants access. Reselect the connected file before switching or exporting. Keep the same account. Existing grants are not revoked by updating. Enable Google Picker API, Sheets API and Drive API in the same project. Keep the production beta unchanged pending acceptance. Test cancellation, existing connection, cold restart, read, guarded write and export with a disposable copy. No fallback to broad scopes.
+
+Verified Build 92 at 4489413b681861c7dc5b8f20e871eb3bfba30afe. Feature 52019449983 and integration 52019919819 passed core tests, assembly, lint and pinned signing. Artifact 17940490130, archive digest, CRC and certificate verified. Standalone APK SHA256 f4e9c88621bb8f248f11cabea1cd2b502d20d4b998a51747b62286dbf12e7baf. Android OAuth and device acceptance still pending per #115. No public release.
