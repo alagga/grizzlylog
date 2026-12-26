@@ -9,17 +9,21 @@ def shell(*args):
 
 def find(label, tap=True):
     labels = []
-    for _ in range(5):
+    for _ in range(8):
         time.sleep(.6)
-        shell("uiautomator", "dump", "/sdcard/window.xml")
-        root = ET.fromstring(shell("cat", "/sdcard/window.xml"))
+        try:
+            shell("rm","-f","/sdcard/window.xml")
+            shell("uiautomator", "dump", "/sdcard/window.xml")
+            root = ET.fromstring(shell("cat", "/sdcard/window.xml"))
+        except (subprocess.CalledProcessError, ET.ParseError):
+            continue
         labels = []
         matches = []
         for node in root.iter("node"):
             name = node.get("text") or node.get("content-desc")
             if name:
                 labels.append(name[:50])
-            if name == label:
+            if name and label in name.split("\n"):
                 matches.append(list(map(int, re.findall(r"\d+", node.get("bounds")))))
         if matches:
             print("Found", label, flush=True)
