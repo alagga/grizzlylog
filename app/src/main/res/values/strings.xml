@@ -4,11 +4,11 @@
     <string name="dev_title">Training plan</string>
     <string name="dev_body">Confirmed entries can sync with the connected plan.</string>
     <string name="status">Local training preview</string>
-    <string name="sheet_link">Google Sheets link</string>
+    <string name="sheet_link">Sheets link (optional)</string>
     <string name="connect">Connect / refresh</string>
     <string name="auth_error">Google sign-in failed. Check the account and open the FAQ in Help.</string>
     <string name="link_error">Enter a valid Google Sheets link.</string>
-    <string name="access_error">Open the link in Google Sheets with the same account and check access.</string>
+    <string name="access_error">Select the plan again in Drive with the correct account. Check sharing in Sheets.</string>
     <string name="network_error">Could not load sheet. Check connection and try again.</string>
     <string name="no_tabs">No visible spreadsheet tabs.</string>
     <string name="choose_block">Select training block</string>
@@ -141,7 +141,7 @@
     <string name="reconnect_needed">Google connection needs attention. Reconnect in Plan options.</string>
     <string name="offline_sync">Offline — showing the last saved plan.</string>
     <string name="no_plan">No training plan</string>
-    <string name="add_plan_info">Add the Google Sheets link. Automatic writes are on by default. Pause them in Settings → Training.</string>
+    <string name="add_plan_info">Select your plan in Google Drive. Automatic writes are on by default. Pause them in Settings → Training.</string>
     <string name="add_plan">Add training plan</string>
     <string name="auto_latest_block">Automatically select newest block</string>
     <string name="new_block_notice">%1$d new training block(s)</string>
@@ -578,12 +578,12 @@
     <string name="xlsx_google_edits_kept">Local corrections saved</string>
     <string name="xlsx_download_google">Recover original for this legacy archive</string>
     <string name="xlsx_duplicate">This workbook is already imported. Existing data and corrections were kept.</string>
-    <string name="xlsx_google_failed">Google XLSX export failed. Check Drive read permission, Drive API activation and download access. Existing plans are retained.</string>
+    <string name="xlsx_google_failed">Excel export failed. Check file access and your account.</string>
     <string name="xlsx_legacy_migration_required">This older archive has no local workbook yet. Download its original from the existing plan card once, then review it offline.</string>
     <string name="plan_link_clear">Clear spreadsheet link</string>
     <string name="stats_fullscreen_failed">Could not open the landscape chart.</string>
     <string name="xlsx_drive_api_disabled">Google Drive API is not enabled for this app’s Cloud project. Enable it and retry, or download the outgoing workbook manually.</string>
-    <string name="xlsx_drive_scope">Google denied the Drive read scope. Check authorization and the Cloud project’s OAuth Data Access settings.</string>
+    <string name="xlsx_drive_scope">Select the current plan in Drive again before exporting.</string>
     <string name="xlsx_drive_restricted">Google does not allow this workbook to be downloaded with the current access.</string>
     <string name="xlsx_drive_limit">Google’s automatic XLSX export exceeds its size limit.</string>
     <string name="xlsx_manual_mismatch">The selected XLSX does not match the current outgoing plan. Download a fresh copy of the old plan and select that file.</string>
@@ -618,7 +618,7 @@
     <string name="progress_remove_plan">Removing plan</string>
     <string name="help_backup">Keep a private copy of your training data.</string>
     <string name="help_plan_connect_title">Change plan</string>
-    <string name="help_plan_connect_body">Finish the current workout and paste the link. X clears the field. If switching fails, your previous plan stays connected. Google may request Drive read access for export.</string>
+    <string name="help_plan_connect_body">Finish your workout and select the sheet in Drive. A link is optional. Before switching, grant access to the old plan for export by selecting it again if needed.</string>
     <string name="help_plan_import_title">Add older plans</string>
     <string name="help_plan_import_body">1. In Google Sheets, download your old plan as Microsoft Excel (.xlsx).\n2. Tap Import Excel and select the file.\nAlready imported files are skipped.</string>
     <string name="help_plan_manage_title">Use or remove saved plans</string>
@@ -790,7 +790,7 @@
     <string name="faq_search">Search questions and answers</string>
     <string name="faq_empty">No matches. Try a shorter search term.</string>
     <string name="faq_access_q">Why did Google deny access?</string>
-    <string name="faq_access_a">Choose the account that can open the link in Sheets. A test-user restriction requires action by the app publisher. The official APK needs no personal cloud project.</string>
+    <string name="faq_access_a">Choose the plan again in Google Drive under Training plans. Writing requires editor access. Only the publisher can lift a test-user restriction.</string>
     <string name="faq_write_q">When does GrizzlyLog write to my plan?</string>
     <string name="faq_write_a">Automatic sync is on by default. To try the app locally, turn it off in Settings → Training before connecting. Turning it back on can also upload matching entries you confirmed earlier.</string>
     <string name="faq_offline_q">How do I resolve a conflict?</string>
@@ -807,4 +807,7 @@
     <string name="faq_stats_a">Check the source, period and exercise variant. Only eligible clean sets count towards e1RM. Switch to blocks if dates are missing.</string>
     <string name="faq_backup_q">What do I need on a new phone?</string>
     <string name="faq_backup_a">Export a full backup in Settings and transfer original videos separately. Restore the backup on the new phone and reconnect your Google account.</string>
+    <string name="picker_drive">Choose in Drive</string>
+    <string name="picker_drive_hint">Select one Google Sheet. After updating, first select your existing plan again. A link narrows the selection.</string>
+    <string name="picker_drive_failed">No single file granted. Try without a link and check your Google account.</string>
 </resources>

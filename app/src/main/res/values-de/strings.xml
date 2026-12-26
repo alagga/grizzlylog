@@ -4,11 +4,11 @@
     <string name="dev_title">Trainingsplan</string>
     <string name="dev_body">Bestätigte Einträge können mit dem verbundenen Plan synchronisiert werden.</string>
     <string name="status">Lokale Trainingsvorschau</string>
-    <string name="sheet_link">Google-Sheets-Link</string>
+    <string name="sheet_link">Sheets-Link (optional)</string>
     <string name="connect">Verbinden / aktualisieren</string>
     <string name="auth_error">Google-Anmeldung fehlgeschlagen. Prüfe das Konto und öffne unter Hilfe die häufigen Fragen.</string>
     <string name="link_error">Bitte einen gültigen Google-Sheets-Link eingeben.</string>
-    <string name="access_error">Öffne den Link mit demselben Konto in Google Sheets und prüfe deine Zugriffsrechte.</string>
+    <string name="access_error">Wähle den Plan mit dem passenden Konto erneut in Drive aus. Prüfe die Freigabe in Sheets.</string>
     <string name="network_error">Tabelle konnte nicht geladen werden. Verbindung prüfen und erneut versuchen.</string>
     <string name="no_tabs">Keine sichtbaren Tabellenblätter.</string>
     <string name="choose_block">Trainingsblock auswählen</string>
@@ -141,7 +141,7 @@
     <string name="reconnect_needed">Google-Verbindung benötigt Aufmerksamkeit. In den Planoptionen erneut verbinden.</string>
     <string name="offline_sync">Offline – zuletzt gespeicherter Plan wird angezeigt.</string>
     <string name="no_plan">Kein Trainingsplan</string>
-    <string name="add_plan_info">Füge den Google-Sheets-Link ein. Automatisches Schreiben ist standardmäßig aktiv. Du kannst es unter Einstellungen → Training pausieren.</string>
+    <string name="add_plan_info">Wähle deinen Plan in Google Drive. Automatisches Schreiben ist standardmäßig aktiv. Unter Einstellungen → Training kannst du es pausieren.</string>
     <string name="add_plan">Trainingsplan hinzufügen</string>
     <string name="auto_latest_block">Automatisch neuesten Block auswählen</string>
     <string name="new_block_notice">%1$d neue Trainingsblöcke</string>
@@ -578,12 +578,12 @@
     <string name="xlsx_google_edits_kept">Lokale Korrekturen gespeichert</string>
     <string name="xlsx_download_google">Original dieses Altarchivs nachladen</string>
     <string name="xlsx_duplicate">Diese Arbeitsmappe wurde bereits importiert. Vorhandene Daten und Korrekturen bleiben erhalten.</string>
-    <string name="xlsx_google_failed">Google-XLSX-Export fehlgeschlagen. Prüfe Drive-Leseberechtigung, aktivierte Drive API und Downloadzugriff. Vorhandene Pläne bleiben erhalten.</string>
+    <string name="xlsx_google_failed">Excel-Export fehlgeschlagen. Prüfe die Dateifreigabe und dein Konto.</string>
     <string name="xlsx_legacy_migration_required">Für dieses ältere Archiv fehlt noch die lokale Arbeitsmappe. Lade einmalig das Original über die vorhandene Plankarte nach. Danach ist die Prüfung offline möglich.</string>
     <string name="plan_link_clear">Tabellenlink leeren</string>
     <string name="stats_fullscreen_failed">Querformat-Diagramm konnte nicht geöffnet werden.</string>
     <string name="xlsx_drive_api_disabled">Die Google Drive API ist im Cloud-Projekt der App nicht aktiviert. Aktiviere sie und versuche es erneut oder lade den bisherigen Plan manuell herunter.</string>
-    <string name="xlsx_drive_scope">Google verweigert den Drive-Lesezugriff. Prüfe die Autorisierung und die OAuth-Datenzugriffs-Einstellungen im Cloud-Projekt.</string>
+    <string name="xlsx_drive_scope">Wähle den bisherigen Plan zuerst erneut in Drive aus, damit der Export möglich ist.</string>
     <string name="xlsx_drive_restricted">Google erlaubt mit dem aktuellen Zugriff keinen Download dieser Arbeitsmappe.</string>
     <string name="xlsx_drive_limit">Der automatische XLSX-Export überschreitet Googles Größenlimit.</string>
     <string name="xlsx_manual_mismatch">Die ausgewählte XLSX stimmt nicht mit dem bisher verbundenen Plan überein. Lade den alten Plan frisch herunter und wähle diese Datei aus.</string>
@@ -618,7 +618,7 @@
     <string name="progress_remove_plan">Plan wird entfernt</string>
     <string name="help_backup">Bewahre eine private Kopie deiner Trainingsdaten auf.</string>
     <string name="help_plan_connect_title">Plan wechseln</string>
-    <string name="help_plan_connect_body">Beende die laufende Einheit und füge den Link ein. X leert das Feld. Scheitert der Wechsel, bleibt dein bisheriger Plan verbunden. Für den Export kann Google nach Drive-Lesezugriff fragen.</string>
+    <string name="help_plan_connect_body">Beende die Einheit und wähle den Plan in Drive aus. Ein Link ist optional. Bei einem Wechsel muss auch der alte Plan für den Export freigegeben sein. Wähle ihn bei Bedarf zuerst erneut aus.</string>
     <string name="help_plan_import_title">Ältere Pläne hinzufügen</string>
     <string name="help_plan_import_body">1. Lade deinen alten Plan in Google Sheets als Microsoft Excel (.xlsx) herunter.\n2. Tippe auf Excel importieren und wähle die Datei.\nBereits importierte Dateien werden nicht erneut hinzugefügt.</string>
     <string name="help_plan_manage_title">Gespeicherte Pläne verwalten</string>
@@ -790,7 +790,7 @@
     <string name="faq_search">Fragen und Antworten durchsuchen</string>
     <string name="faq_empty">Keine Treffer. Versuche ein kürzeres Suchwort.</string>
     <string name="faq_access_q">Warum lehnt Google die Anmeldung ab?</string>
-    <string name="faq_access_a">Wähle das Konto mit Zugriff auf den Plan. Öffne den Link damit in Sheets. Meldet Google eine Beschränkung auf Testnutzer, liegt die Freigabe beim App-Anbieter. Ein eigenes Cloud-Projekt brauchst du für die offizielle APK nicht.</string>
+    <string name="faq_access_a">Wähle den Plan unter Trainingspläne erneut in Google Drive aus. Zum Schreiben brauchst du Bearbeitungsrechte. Eine Sperre für Testnutzer kann nur der App-Anbieter ändern.</string>
     <string name="faq_write_q">Wann schreibt GrizzlyLog in den Plan?</string>
     <string name="faq_write_a">Automatische Synchronisierung ist standardmäßig aktiv. Für einen ersten Test kannst du sie vor dem Verbinden unter Einstellungen → Training ausschalten. Beim Einschalten können auch zuvor bestätigte passende Einträge übertragen werden.</string>
     <string name="faq_offline_q">Was mache ich bei einem Konflikt?</string>
@@ -807,4 +807,7 @@
     <string name="faq_stats_a">Prüfe Quelle, Zeitraum und Übungsvariante. Für e1RM zählen nur geeignete saubere Sätze. Wechsle bei fehlenden Datumsangaben zur Blockansicht.</string>
     <string name="faq_backup_q">Was brauche ich beim Handywechsel?</string>
     <string name="faq_backup_a">Erstelle unter Einstellungen eine vollständige Sicherung und übertrage deine Originalvideos separat. Stelle die Sicherung auf dem neuen Gerät wieder her und verbinde dein Google-Konto erneut.</string>
+    <string name="picker_drive">In Drive auswählen</string>
+    <string name="picker_drive_hint">Wähle genau einen Google-Sheets-Plan. Beim ersten Start nach dem Update bitte zuerst den bisherigen Plan erneut auswählen. Ein Link grenzt die Auswahl ein.</string>
+    <string name="picker_drive_failed">Keine eindeutige Dateifreigabe. Versuche es ohne Link und prüfe dein Google-Konto.</string>
 </resources>

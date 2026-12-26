@@ -54,7 +54,7 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                         currentArchive?.let { ArchiveSummary(it) }
                         OutlinedButton(onClick=onCurrentReview,enabled=!loading&&!importing&&!reviewLoading,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.review_title)) }
                     }
-                    Button(onClick={connectLink=link;connectOpen=true},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
+                    Button(onClick={connectLink="";connectOpen=true},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
                         Text(stringResource(if(currentSheet==null) R.string.connect else R.string.plan_library_switch))
                     }
                 }
@@ -111,12 +111,13 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
     if(connectOpen) AlertDialog(onDismissRequest={connectOpen=false},title={FeatureTitle(stringResource(R.string.plan_connection),R.string.help_archives)},
         text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.faq_write_a),style=MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.picker_drive_hint),style=MaterialTheme.typography.bodySmall)
             OutlinedTextField(connectLink,{connectLink=it.take(1000)},label={Text(stringResource(R.string.sheet_link))},singleLine=true,
                 modifier=Modifier.fillMaxWidth(),trailingIcon={
                     if(connectLink.isNotEmpty()) IconButton(onClick={connectLink=""}) {
                         Icon(painterResource(R.drawable.ic_workout_close),stringResource(R.string.plan_link_clear))
                     }
                 })
-        }},confirmButton={TextButton(enabled=enabled&&SpreadsheetLink.parse(connectLink)!=null,onClick={connectOpen=false;onConnect(connectLink)}) { Text(stringResource(R.string.connect)) }},
+        }},confirmButton={TextButton(enabled=enabled&&(connectLink.isBlank() || SpreadsheetLink.parse(connectLink)!=null),onClick={connectOpen=false;onConnect(connectLink)}) { Text(stringResource(R.string.picker_drive)) }},
         dismissButton={TextButton(onClick={connectOpen=false}) { Text(stringResource(android.R.string.cancel)) }})
 }

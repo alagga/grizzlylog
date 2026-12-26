@@ -421,7 +421,7 @@ class MainActivity : ComponentActivity() {
         val current:AutoJob=job
         autoJob=current;autoWriting=true;autoStatus=R.string.auto_sync_running
         diagnostics.event("auto_sync_requested",current.batch.changes.size)
-        val auth=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets"))).build()
+        val auth=fileAuthorization()
         // Non-Activity-scoped listeners allow a final flush on leaving the screen.
         Identity.getAuthorizationClient(this).authorize(auth).addOnSuccessListener { result->
             runOnUiThread {
@@ -571,7 +571,7 @@ class MainActivity : ComponentActivity() {
         supersedeBackgroundRead();pauseArchiveForWrite()
         pendingWrite=req;busy=true
         diagnostics.event("write_test_requested")
-        val auth=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets"))).build()
+        val auth=fileAuthorization()
         Identity.getAuthorizationClient(this).authorize(auth).addOnSuccessListener(this) { result->
             if(isDestroyed || pendingWrite!==req) return@addOnSuccessListener
             if(result.hasResolution()) {
@@ -1150,8 +1150,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun authorizeStatistics(req:StatisticsRequest) {
         statisticsRequest=req;statisticsImporting=true;statisticsOperation=OperationProgress(R.string.progress_authorize)
-        val scopes=listOf(Scope("https://www.googleapis.com/auth/spreadsheets.readonly"),Scope(DriveWorkbookExport.SCOPE))
-        val auth=AuthorizationRequest.builder().setRequestedScopes(scopes).build()
+        val auth=fileAuthorization()
         Identity.getAuthorizationClient(this).authorize(auth).addOnSuccessListener { result->
             runOnUiThread {
                 if(isDestroyed || statisticsRequest!==req) return@runOnUiThread
@@ -1244,7 +1243,7 @@ class MainActivity : ComponentActivity() {
             reviewRecheck=ReviewRecheck(sheet,tabId,message=message)
             diagnostics.event("review_recheck_failed")
         }
-        val req=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets.readonly"))).build()
+        val req=fileAuthorization()
         Identity.getAuthorizationClient(this).authorize(req).addOnSuccessListener(this) { result ->
             val access=result.accessToken
             if(result.hasResolution() || access.isNullOrBlank()) { failed(R.string.reconnect_needed);return@addOnSuccessListener }
@@ -1499,6 +1498,66 @@ class MainActivity : ComponentActivity() {
     private fun cacheArchive(p:CachedPlan) {
         runCatching { archive.save(p) }.onFailure { diagnostics.event("archive_cache_failed") }
     }
+    private fun fileAuthorization(picker:Boolean=false,id:String?=null):AuthorizationRequest {
+        val builder=AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope(DriveWorkbookExport.SCOPE)))
+            .setOptOutIncludingGrantedScopes(true)
+        if(picker) {
+            builder.setPrompt(AuthorizationRequest.Prompt.CONSENT)
+                .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_OAUTH_TRIGGER,"true")
+                .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_MIMETYPES,
+                    "application/vnd.google-apps.spreadsheet")
+            if(id!=null) builder.addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_FILE_IDS,id)
+        }
+        return builder.build()
+    }
+
+    private var picking=false
+    private var pickerFilter:String?=null
+    private fun endPick(error:Boolean=false) {
+        if(!picking) return
+        picking=false;pickerFilter=null;busy=false
+        if(error) toast(R.string.picker_drive_failed)
+    }
+    private fun acceptPick(result:com.google.android.gms.auth.api.identity.AuthorizationResult) {
+        if(!picking || isDestroyed) return
+        val id=result.tokenResponseParams?.getString("picked_file_ids")
+        val access=result.accessToken
+        if(id.isNullOrBlank() || access.isNullOrBlank() ||
+            SpreadsheetLink.parse(id)!=id || id.contains('/') || (pickerFilter!=null && pickerFilter!=id)) {
+            endPick(true);return
+        }
+        endPick()
+        if(!backupAllowed) { toast(R.string.plan_library_busy);return }
+        refresh("https://docs.google.com/spreadsheets/d/"+id+"/edit",true,pickedAccess=access)
+    }
+    private val pickerLauncher=registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result->
+        if(picking) {
+            val data=result.data
+            if(result.resultCode!=RESULT_OK || data==null) endPick()
+            else runCatching { acceptPick(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data)) }
+                .onFailure { endPick(true) }
+        }
+    }
+    private fun pickSpreadsheet(linkFilter:String) {
+        if(!backupAllowed || picking) { toast(R.string.plan_library_busy);return }
+        if(!online()) { toast(R.string.offline_sync);return }
+        val filter=SpreadsheetLink.parse(linkFilter)
+        if(linkFilter.isNotBlank() && filter==null) { toast(R.string.link_error);return }
+        pickerFilter=filter;picking=true;busy=true
+        runCatching {
+            Identity.getAuthorizationClient(this).authorize(fileAuthorization(true,filter))
+                .addOnSuccessListener { result->
+                    if(!isDestroyed && picking) runCatching {
+                        if(result.hasResolution()) {
+                            val intent=requireNotNull(result.pendingIntent)
+                            pickerLauncher.launch(IntentSenderRequest.Builder(intent.intentSender).build())
+                        } else acceptPick(result)
+                    }.onFailure { endPick(true) }
+                }.addOnFailureListener { if(!isDestroyed) endPick(true) }
+        }.onFailure { endPick(true) }
+    }
+
     private val authLauncher=registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         try {
             val data=result.data
@@ -1631,7 +1690,7 @@ class MainActivity : ComponentActivity() {
         busy=false;request=null;token=null;fullArchiveRequested=false;switchProgress=null;status=message;offline=imported!=null && !online()
         diagnostics.event("refresh_failed")
     }
-    private fun refresh(url:String=link,interactive:Boolean=false,target:Int?=null,manualExport:ByteArray?=null) {
+    private fun refresh(url:String=link,interactive:Boolean=false,target:Int?=null,manualExport:ByteArray?=null,pickedAccess:String?=null) {
         if(backupBusy || !cacheReady || actionsBlocked || saving || url.isBlank()) return
         if(autoWriting || busy && !interactive) return
         // The archive already uses the network; automatic polling must not compete for quota.
@@ -1668,10 +1727,8 @@ class MainActivity : ComponentActivity() {
         diagnostics.event(if(interactive) "connect_requested" else "auto_refresh_requested")
         busy=true;status=null
         if(interactive && (replacing || priorId==null)) switchProgress=OperationProgress(R.string.progress_authorize)
-        val scope=if(interactive && !autoPaused) "https://www.googleapis.com/auth/spreadsheets" else "https://www.googleapis.com/auth/spreadsheets.readonly"
-        val scopes=mutableListOf(Scope(scope))
-        if(read.driveExport && read.manualExport==null) scopes.add(Scope(DriveWorkbookExport.SCOPE))
-        val req=AuthorizationRequest.builder().setRequestedScopes(scopes).build()
+        if(pickedAccess!=null) { authorized(pickedAccess);return }
+        val req=fileAuthorization()
         Identity.getAuthorizationClient(this).authorize(req)
             .addOnSuccessListener(this) { result ->
                 if(request!==read || isDestroyed) return@addOnSuccessListener
@@ -2357,7 +2414,7 @@ class MainActivity : ComponentActivity() {
                     ::openDetachedReview,Modifier.fillMaxSize(),
                     currentTitle=connectedTitle,currentBlock=chosen?.name,link=link,hidden=hiddenPlans,onVisible=::setPlanVisible,
                     currentArchive=archiveState.takeIf { it.sheet==sheetId },
-                    onConnect={url->refresh(url,true)},onCurrentReview={activeReview=true},
+                    onConnect=::pickSpreadsheet,onCurrentReview={activeReview=true},
                     onImportXlsx={importXlsx.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/octet-stream"))},
                      onExportCurrent={sheetId?.let { downloadGoogleOriginal(it,connectedTitle.ifBlank { getString(R.string.plan_library_current) },true) }},
                     onDownloadOriginal={source->downloadGoogleOriginal(source.id,source.title)},onRemove=::removeArchivedPlan)

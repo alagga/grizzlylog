@@ -9,7 +9,7 @@ Powerlifting-Training auf Android mit einem Google-Sheets-Plan. Dein Coach pfleg
 1. Installiere **GrizzlyLog-0.3.0-beta.1.apk** ab Android 8.0. Bei einem Update der offiziell signierten Testversion kannst du die App-Daten behalten. Erstelle vorher eine vollständige Sicherung.
 2. Probiere die Einführung mit Beispieldaten aus. Sie benötigt kein Google-Konto. Die Einführung und die durchsuchbare FAQ findest du unter **Einstellungen → Hilfe**.
 3. Verwende zuerst eine Kopie deines Plans. **Automatisches Schreiben ist standardmäßig aktiv.** Für lokale Eingaben kannst du es vor dem Verbinden unter **Einstellungen → Training** pausieren. Beim Fortsetzen können bisher gespeicherte passende Einträge übertragen werden.
-4. Füge im Tab Plan den Sheets-Link hinzu und wähle das passende Google-Konto. Prüfe Block, Woche und Importhinweise. Die App erwartet ein [unterstütztes Tabellenlayout](docs/SHEET_CONTRACT.md). Frei aufgebaute Tabellen können unvollständig erkannt werden.
+4. Wähle im Testbuild 92 deinen bisherigen Plan erneut in Drive aus (öffentliche Beta 1 bis Build 91 nutzt den Sheets-Link) und wähle das passende Google-Konto. Prüfe Block, Woche und Importhinweise. Die App erwartet ein [unterstütztes Tabellenlayout](docs/SHEET_CONTRACT.md). Frei aufgebaute Tabellen können unvollständig erkannt werden.
 5. Öffne einen Trainingstag, starte die Einheit und bestätige jeden Satz. Vergleiche beim ersten Sync die Zielzellen in Sheets. Vermeide gleichzeitige Änderungen derselben Zelle.
 
 **Google-Zugang**  
