@@ -26,3 +26,7 @@ Scope is the first public Android beta requested by the maintainer. The tested G
 ## Verification
 
 Run the debug workflow and the public beta workflow. The latter builds the release variant, runs core tests and lint, validates the signing certificate and exercises the signed app on Android 13 using scripts/beta_smoke.py. The main release job requires the smoke job. No independent hardware battery, memory, frame-time or live network measurements were made. Full TalkBack, German compact text, real Google grant/revocation and offline-to-online recovery on a second account remain field checks. A public download does not establish Google availability. Do not claim stable production acceptance from CI alone.
+
+### Emulator regression
+
+The first release build lacked the signing configuration and was rejected before upload. After linking the existing pinned configuration the release passed all 172 core tests. The initial emulator run could not locate its AVD. With a shared AVD directory, Android 13 reached all six demo steps and FAQ but opened Training without a connected plan on relaunch. Build 91 routes an empty installation to Plan after successful local restore. Recheck with night mode and 130% font scale. The test also searches the FAQ for a conflict.

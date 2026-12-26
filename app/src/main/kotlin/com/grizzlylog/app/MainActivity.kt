@@ -1590,6 +1590,9 @@ class MainActivity : ComponentActivity() {
                 val existingData=link.isNotBlank() || cached!=null || sessions.isNotEmpty() || hasArchives
                 val seen=TourPreferences.seen(this,AppIntroPolicy.DESTINATION,AppIntroPolicy.VERSION)
                 val safeLoad=saved.isSuccess && cachedResult.isSuccess
+                // After a skipped or finished demo, first-time users still need
+                // the connection action. Keep the training default for existing data.
+                if(safeLoad && !existingData && screen==1 && !workoutOpen) screen=0
                 if(safeLoad && canOpenAppIntro()) {
                     if(resumeIntro) openAppIntro(resumeInitial)
                     else if(AppIntroPolicy.shouldAutoStart(seen,true,existingData,sessions.any { it.timing.running })) openAppIntro(true)
