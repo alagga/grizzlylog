@@ -543,3 +543,5 @@ Verified Build 92 at 4489413b681861c7dc5b8f20e871eb3bfba30afe. Feature 520194499
 
 ## Build 93 · #116 · feature/drive-sync-details from d134c7eb1fe947fa6b214efb75260da36dd9c7d7
 Owner confirmed reauthorization after revocation. Remove the link filter. Show contextual sync blockers with read-only diagnostic locations and direct Sheets navigation. Same guarded writes and drive.file only. Check both locales and test cell links on Android with a disposable plan after CI. No main release.
+
+Verified #117 at integration/feature-testing 72e18b015e9aa39500dfa4978f1f8ab669cdef81. CI 52025232900 passed core tests, assembly, lint and pinned signing. Artifact 17941159216 ZIP SHA, CRC and APK certificate checked. APK SHA256 7269057bb3b94325d806f5b9f329659802d8cad25275607285a36581de55ebf0. DE/EN 810 keys each. Device checks remain open for conflict navigation and large type.
