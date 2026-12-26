@@ -25,7 +25,7 @@ android {
         applicationId = "com.grizzlylog.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 89
+        versionCode = 90
         buildConfigField("String","PROJECTION_REVISION","\"$projectionRevision\"")
         versionName = "0.3.0-beta.1"
     }
@@ -36,6 +36,10 @@ android {
             storePassword = requireNotNull(System.getenv("GRIZZLYLOG_STORE_PASSWORD"))
             keyAlias = requireNotNull(System.getenv("GRIZZLYLOG_KEY_ALIAS"))
             keyPassword = requireNotNull(System.getenv("GRIZZLYLOG_KEY_PASSWORD"))
+        }
+        buildTypes.getByName("release").apply {
+            signingConfig = signingConfigs.getByName("stablePreview")
+            isDebuggable = false
         }
         buildTypes.getByName("debug").apply {
             signingConfig = signingConfigs.getByName("stablePreview")

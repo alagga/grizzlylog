@@ -1,3 +1,17 @@
+# Google access for the official Android beta
+
+For maintainers only. End users of the signed APK do not create OAuth clients.
+
+1. Select the existing project in [Google Auth Platform → Audience](https://console.cloud.google.com/auth/audience). Check that its Android client matches the app package and the stable certificate in config/signing-cert.json. Confirm the Sheets and Drive APIs are enabled.
+2. For users outside an organization, choose **External**. If the project is in Testing, use **Publish app** and confirm **In production**. This removes the individual tester list. This is separate from uploading a GitHub release.
+3. Set public support and developer contacts, branding, an authorized homepage and privacy page on a domain you control. Review [the app data inventory](PRIVACY.md) before publishing the policy. Supply verification evidence through the Verification Center, including a demonstration and the purpose of each requested scope.
+4. Review the actual scopes in Data Access. Plan reads use spreadsheets.readonly and confirmed writes use spreadsheets. Drive export requests drive.readonly, a restricted permission. Publishing does not waive verification, consent or unverified-user limits. A future move to drive.file needs a per-file authorization flow for the existing spreadsheets. Pasting arbitrary links alone is insufficient.
+5. Test the signed APK with an independent account outside the project on a disposable sheet. Check read permission, declined writes, one approved update, export, revocation and reconnection. Never publish secrets, account names or private sheet links.
+
+[Audience and user cap](https://support.google.com/cloud/answer/15549945) · [Sheets scopes](https://developers.google.com/workspace/sheets/api/scopes) · [Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
+
+## Earlier setup notes and implementation history
+
 # Google setup (maintainer only)
 End users simply authorize their Google account and paste a spreadsheet link. A single maintainer-owned Google Cloud project serves all users; never ask each athlete to create one.
 1. Enable Sheets API, set up consent/audience and register Android OAuth client for com.grizzlylog.app + stable signer SHA-1. Add test users during testing; public distribution may require verification.

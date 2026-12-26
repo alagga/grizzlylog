@@ -223,7 +223,7 @@
     <string name="write_test_verified">Write test successful. Cell value verified.</string>
     <string name="write_test_conflict">Write blocked: cell or plan changed, or is not safe to write.</string>
     <string name="write_test_failed">Preflight failed. No write sent.</string>
-    <string name="write_test_unconfirmed">Write result unconfirmed. Check the test copy before trying again.</string>
+    <string name="write_test_unconfirmed">Write unconfirmed. Check the value in Sheets before retrying.</string>
     <string name="archive_refresh">Sync all blocks</string>
     <string name="archive_progress">%1$d / %2$d blocks cached · import overview</string>
     <plurals name="archive_incomplete">
@@ -392,7 +392,7 @@
     <string name="auto_sync_title">Automatic sync</string>
     <string name="auto_sync_enable">Enable automatic writes</string>
     <string name="auto_sync_disable">Disable automatic writes</string>
-    <string name="auto_sync_consent">Enable only for the currently connected test plan? Confirmed local sets and exercise notes for the selected block will sync automatically, including existing matching sessions. Sync after 15 seconds of inactivity, at most 60 seconds, and on leaving or finishing. Offline entries remain local. Other spreadsheets stay read-only. Conflicts and uncertain results require review.</string>
+    <string name="auto_sync_consent">Enable automatic writes for the connected plan? Previously confirmed matching entries may also upload.</string>
     <string name="auto_sync_now">Sync now</string>
     <string name="auto_sync_retry_info">Check the affected cells in Sheets and refresh the plan if they changed. Only then confirm a new attempt. External measured values remain protected.</string>
     <string name="auto_sync_pending">Write sync: local changes pending</string>
@@ -618,7 +618,7 @@
     <string name="progress_remove_plan">Removing plan</string>
     <string name="help_backup">Keep a private copy of your training data.</string>
     <string name="help_plan_connect_title">Change plan</string>
-    <string name="help_plan_connect_body">Paste the new link; X clears it. Finish any workout first. If switching fails, your old plan stays connected.</string>
+    <string name="help_plan_connect_body">Finish the current workout and paste the link. X clears the field. If switching fails, your previous plan stays connected. Google may request Drive read access for export.</string>
     <string name="help_plan_import_title">Add older plans</string>
     <string name="help_plan_import_body">1. In Google Sheets, download your old plan as Microsoft Excel (.xlsx).\n2. Tap Import Excel and select the file.\nAlready imported files are skipped.</string>
     <string name="help_plan_manage_title">Use or remove saved plans</string>
@@ -693,7 +693,7 @@
     <string name="help_settings_data_title">Your data</string>
     <string name="help_settings_data_body">Backup saves workouts, plans and settings. Diagnostics records logs. Developer tools are intended for troubleshooting.</string>
     <string name="help_settings_sync_title">Automatic sync</string>
-    <string name="help_settings_sync_body">On by default. Pause to keep confirmed entries local; resume to sync matching entries. For prescribed reps, set RPE is written after actual weight. Coach targets stay protected. If conflicts occur, review the warning.</string>
+    <string name="help_settings_sync_body">On by default. Pause to keep confirmed entries local. Resume to upload matching entries. Plan downloads can still run.\nIf a conflict occurs, inspect the affected cell in Sheets first.</string>
     <string name="help_settings_browser_title">Exercise links</string>
     <string name="help_settings_browser_body">Off by default: external browser. On: browser tab inside GrizzlyLog.</string>
     <string name="help_diagnostics_record_title">Recording</string>
@@ -709,7 +709,7 @@
     <string name="help_developer">Tools for setup and troubleshooting.</string>
     <string name="diagnostics_share_summary">Review logs before sharing.</string>
     <string name="help_stats_formula_title">How e1RM is calculated</string>
-    <string name="help_stats_formula_body">RPE-adjusted Epley: weight × (1 + (reps + 10 − RPE) / 30). Only positive clean sets; a maximal single equals the load. Half or imperfect reps do not count for e1RM.</string>
+    <string name="help_stats_formula_body">Load × (1 + (reps + 10 − RPE) / 30). A single at RPE 10 counts at the actual load. Requires clean whole reps, RPE 6–10 and up to 10 effective reps. Bodyweight and timed exercises are excluded.</string>
     <string name="video_trim_title">Trim video</string>
     <string name="video_trim_help">Tap the upper strip or drag the white triangle. Playback resumes on release only if it was playing. Time shows position and full duration.\nDrag the lower handles to trim. Tap or move the left handle to return to the start. Move the right handle to preview the end. Short clips zoom automatically. Full video keeps the trim.\nThe centre icon pauses or resumes. Playback returns to the start after the clip ends. Apply saves the trim, Later keeps the previous edit. The arrow on the right resets the trim. Tap Apply to use the original.</string>
     <string name="video_trim_pause">Pause</string>

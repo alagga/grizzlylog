@@ -350,7 +350,7 @@ fun ImportReviewDialog(state:ArchiveState,recheck:ReviewRecheck?,onRecheck:(Revi
                             }
                         }
                     }
-                    if(inlineDemo && gesture!=null) item(key="tour-gesture-example") {
+                    if(inlineDemo) item(key="tour-gesture-example") {
                         ReviewTourSample(gesture,Modifier.padding(horizontal=GrizzlyLayout.pageInset).tourAnchor(anchors,"gesture-card"))
                     }
                     if(fixed!=null) item(key="review_fixed") {

@@ -440,7 +440,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
         val currentBaseline=exercise?.let { e->noteGrid?.let { NoteWritePreview.capture(plan,e,it) } }
         val openedBaseline=remember(session.id,name) { currentBaseline }
         var content by rememberSaveable(name) { mutableStateOf(merged.first) }
-        AlertDialog(onDismissRequest={personal=null},title={Text(stringResource(R.string.personal_notes)+" · "+name)},
+        AlertDialog(onDismissRequest={personal=null},title={FeatureTitle(stringResource(R.string.personal_notes)+" · "+name,R.string.help_train_history_body)},
             text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(content,{content=it.take(10000)},modifier=Modifier.fillMaxWidth(),minLines=4)
             }},confirmButton={TextButton(enabled=!saving,onClick={
@@ -511,7 +511,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     if(finish) {
         var rpe by rememberSaveable(session.id) { mutableStateOf(session.rpe) }
         val valid=SessionDraft(session.id,session.dayNumber,sessionRpe=PlanParser.decimal(rpe)).canFinish()
-        AlertDialog(onDismissRequest={finish=false},title={Text(stringResource(R.string.finish_session))},text={
+        AlertDialog(onDismissRequest={finish=false},title={FeatureTitle(stringResource(R.string.finish_session),R.string.help_training)},text={
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.finish_info),style=MaterialTheme.typography.bodySmall)
                 if(completed<total) Text(stringResource(R.string.incomplete_session),color=MaterialTheme.colorScheme.error)

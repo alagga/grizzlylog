@@ -243,7 +243,7 @@ private fun StatisticsDashboard(sessions:List<LocalSession>,sheet:String?,select
             }
         }
     }
-    if(info) AlertDialog(onDismissRequest={closeCoverage(false)},title={Text(stringResource(R.string.stats_data_info))},text={
+    if(info) AlertDialog(onDismissRequest={closeCoverage(false)},title={FeatureTitle(stringResource(R.string.stats_data_info),R.string.help_statistics)},text={
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(stringResource(if(incomplete) R.string.stats_coverage_notice else R.string.stats_coverage_ok))
             if(currentIncomplete) Text(stringResource(R.string.stats_blocks,blocks.size,archive.total))

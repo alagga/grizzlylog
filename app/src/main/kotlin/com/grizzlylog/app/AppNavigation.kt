@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 
 enum class SettingsSection { ROOT, TRAINING, GENERAL, ARCHIVES, DIAGNOSTICS, BACKUP, HELP, DEVELOPER }
@@ -92,6 +93,8 @@ fun GrizzlyChipStrip(state:LazyListState=rememberLazyListState(),modifier:Modifi
 private fun helpSections(topic:Int):List<Pair<Int,Int>> = when(topic) {
         R.string.help_plan -> listOf(R.string.help_plan_blocks_title to R.string.help_plan_blocks_body,
             R.string.help_plan_refresh_title to R.string.help_plan_refresh_body,
+            R.string.faq_archive_q to R.string.faq_archive_a,
+            R.string.faq_write_q to R.string.faq_write_a,
             R.string.help_plan_library_title to R.string.help_plan_library_body)
         R.string.help_training -> listOf(R.string.help_train_values_title to R.string.help_train_values_body,
             R.string.help_train_reps_title to R.string.help_train_reps_body,
@@ -121,7 +124,8 @@ private fun helpSections(topic:Int):List<Pair<Int,Int>> = when(topic) {
             R.string.help_video_settings_title to R.string.help_video_settings_body,
             R.string.help_train_sync_title to R.string.help_train_sync_body)
         R.string.help_settings_general -> listOf(R.string.help_settings_browser_title to R.string.help_settings_browser_body)
-        R.string.help_settings_help -> listOf(R.string.intro_title to R.string.help_settings_intro_body,
+        R.string.help_settings_help -> listOf(R.string.faq_title to R.string.faq_summary,
+            R.string.intro_title to R.string.help_settings_intro_body,
             R.string.settings_notice_reset_title to R.string.help_settings_notice_reset_body)
         R.string.diagnostics_info -> listOf(R.string.help_diagnostics_record_title to R.string.help_diagnostics_record_body,
             R.string.help_diagnostics_share_title to R.string.help_diagnostics_share_body,
@@ -129,6 +133,8 @@ private fun helpSections(topic:Int):List<Pair<Int,Int>> = when(topic) {
         R.string.help_developer -> listOf(R.string.help_developer_buffer_title to R.string.help_developer_buffer_body,
             R.string.help_developer_signing_title to R.string.help_developer_signing_body)
         R.string.help_archives -> listOf(R.string.help_plan_connect_title to R.string.help_plan_connect_body,
+            R.string.faq_access_q to R.string.faq_access_a,
+            R.string.faq_write_q to R.string.faq_write_a,
             R.string.help_plan_import_title to R.string.help_plan_import_body,
             R.string.help_plan_manage_title to R.string.help_plan_manage_body,
             R.string.help_plan_sync_title to R.string.help_plan_sync_body)
@@ -146,7 +152,7 @@ private fun helpSections(topic:Int):List<Pair<Int,Int>> = when(topic) {
 @Composable
 private fun HelpSection(heading:Int,body:Int) {
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        Text(stringResource(heading),style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurface)
+        Text(stringResource(heading),modifier=Modifier.semantics { this.heading() },style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurface)
         Text(stringResource(body),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -228,4 +234,16 @@ fun FrequentlyAskedQuestions(onClose:()->Unit) {
             }
         },
         confirmButton={ TextButton(onClick=onClose) { Text(stringResource(android.R.string.ok)) } })
+}
+
+@Composable
+internal fun FeatureTitle(label:String,@StringRes topic:Int) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        Text(label,Modifier.weight(1f))
+        IconButton(onClick={open=true}) {
+            Icon(painterResource(R.drawable.ic_help),stringResource(R.string.help_title))
+        }
+    }
+    if(open) GrizzlyHelpDialog(overview=topic,onClose={open=false})
 }

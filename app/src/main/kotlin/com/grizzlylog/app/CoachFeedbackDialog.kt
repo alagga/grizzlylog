@@ -32,7 +32,7 @@ fun CoachFeedbackDialog(session:LocalSession,name:String?,review:Boolean,allowLa
     AlertDialog(onDismissRequest={if(!saving && (!review || !allowLater)) onClose()},
         title={
             Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                Text(name ?: stringResource(R.string.day_feedback))
+                FeatureTitle(name ?: stringResource(R.string.day_feedback),R.string.help_feedback)
                 if(name!=null) Text(stringResource(R.string.coach_feedback),
                     style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }

@@ -1,6 +1,8 @@
 package com.grizzlylog.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -106,8 +108,9 @@ fun ArchiveSettingsScreen(sources:List<StatisticsSource>,currentSheet:String?,lo
                 Text(stringResource(R.string.plan_remove),color=MaterialTheme.colorScheme.error)
             }},dismissButton={TextButton(onClick={removeId=null}) { Text(stringResource(android.R.string.cancel)) }})
     }
-    if(connectOpen) AlertDialog(onDismissRequest={connectOpen=false},title={Text(stringResource(R.string.plan_connection))},
-        text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    if(connectOpen) AlertDialog(onDismissRequest={connectOpen=false},title={FeatureTitle(stringResource(R.string.plan_connection),R.string.help_archives)},
+        text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.faq_write_a),style=MaterialTheme.typography.bodySmall)
             OutlinedTextField(connectLink,{connectLink=it.take(1000)},label={Text(stringResource(R.string.sheet_link))},singleLine=true,
                 modifier=Modifier.fillMaxWidth(),trailingIcon={
                     if(connectLink.isNotEmpty()) IconButton(onClick={connectLink=""}) {

@@ -526,3 +526,7 @@ Build 87 verified on integration/feature-testing at a94a917aba4e508e404e17a23117
 Build 88 (#113) — feature/rep-row-rpe-wheel into integration/feature-testing. P1 picker usability. Set and session RPE share the snapping wheel, with decimal choices and no horizontal gestures. Drag an individual rep row one step left for half, right for rough, back for whole. Tap to accept, cancel discards. Existing set save, storage and history rules unchanged.
 
 Build 88 verified on integration/feature-testing at 31f1a6692cdc89ce90f02b541f64712db52f0cdf. Feature CI 50385895673 and integration CI 50386684329 passed core tests, assembleDebug, lintDebug and signing. Integration artifact 17265633429 SHA-256 verified, archive and APK CRC, manifest, dex and signer pin checked. GrizzlyLog-0.2.2-build88.apk SHA-256 22a839c0f93100819aecc7acd801399019345452ee7c427e09c38fcad8707b6f. DE/EN 774 matching string keys. Next P1 device checks per docs/audits/2026-12-18-build88.md. No main release.
+
+## 2026-12-26 · Public beta 0.3.0-beta.1
+
+Owner requested a public release on main. P1 usability and GL-009 review. See [audit](audits/2026-12-26-public-beta.md). This entry supersedes the former daily archive policy. Valid matching historical blocks persist until explicit refresh or invalidation. The selected coach block remains current via foreground checks. Six demo steps, searchable FAQ, dialog help, DE/EN sync and recovery guidance. See [Google access](GOOGLE_SETUP.md) for the separate audience and verification steps. Google production status has not been confirmed.

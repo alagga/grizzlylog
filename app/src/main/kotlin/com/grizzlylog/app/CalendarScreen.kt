@@ -219,7 +219,7 @@ fun CalendarScreen(sessions:List<LocalSession>,meets:List<Competition>?,busy:Boo
         })
     }.getOrNull() }
     AlertDialog(onDismissRequest={if(!busy) onClose()},
-        title={Text(stringResource(if(existing==null) R.string.meet_add else R.string.meet_edit))},
+        title={FeatureTitle(stringResource(if(existing==null) R.string.meet_add else R.string.meet_edit),R.string.help_calendar)},
         text={
             Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {

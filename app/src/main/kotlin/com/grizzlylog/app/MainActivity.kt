@@ -1258,7 +1258,7 @@ class MainActivity : ComponentActivity() {
                     val row=finding?.row;val col=finding?.column
                     val windows=if(old!=null && finding!=null && oldBlock!=null) ReviewRange.windows(old.data.grid,oldBlock.projection.days.map { it.second },finding) else null
                     // If the exercise was renamed after recording, prefer the existing full read path.
-                    val partial=if(old!=null && windows!=null && row!=null && col!=null && finding!=null) {
+                    val partial=if(old!=null && windows!=null && row!=null && col!=null) {
                         diagnostics.event("review_requested_cells",windows.sumOf { (it.lastRow-it.firstRow)*(it.lastColumn-it.firstColumn) })
                         val fresh=try { reader.grid(sheet,tab,reviewWindows=windows) }
                             catch(_:IllegalStateException) { null }
@@ -2087,7 +2087,7 @@ class MainActivity : ComponentActivity() {
                 if(finishing!=null) {
                     var rpe by remember(finishing.id) { mutableStateOf(finishing.rpe) }
                     val valid=SessionDraft(finishing.id,finishing.dayNumber,sessionRpe=PlanParser.decimal(rpe)).canFinish()
-                    AlertDialog(onDismissRequest={finishTarget=null},title={Text(stringResource(R.string.finish_session))},
+                    AlertDialog(onDismissRequest={finishTarget=null},title={FeatureTitle(stringResource(R.string.finish_session),R.string.help_training)},
                         text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             val progress=allItems.firstOrNull { it.session?.id==finishing.id }?.let { it.recorded to it.total } ?: finishing.progress()
                             if(progress!=null && progress.first<progress.second) Text(stringResource(R.string.incomplete_session),color=MaterialTheme.colorScheme.error)
@@ -2100,7 +2100,7 @@ class MainActivity : ComponentActivity() {
                         dismissButton={TextButton(onClick={finishTarget=null}){Text(stringResource(android.R.string.cancel))}})
                 }
                 if(autoRetry) {
-                    AlertDialog(onDismissRequest={autoRetry=false},title={Text(stringResource(R.string.auto_sync_now))},
+                    AlertDialog(onDismissRequest={autoRetry=false},title={FeatureTitle(stringResource(R.string.auto_sync_now),R.string.help_train_sync_body)},
                         text={Text(stringResource(R.string.auto_sync_retry_info))},
                         confirmButton={TextButton(enabled=!autoWriting && !actionsBlocked && !saving,onClick={autoRetry=false;retryAutoSync()}) {
                             Text(stringResource(R.string.auto_sync_now))
@@ -2136,7 +2136,7 @@ class MainActivity : ComponentActivity() {
                     val readIssue=status?.takeUnless { it==R.string.offline_sync && offlineSubtitle }
                         ?: R.string.offline_sync.takeIf { offline && !offlineSubtitle }
                     readNotice?.let { message ->
-                        AlertDialog(onDismissRequest={readNotice=null},title={Text(stringResource(R.string.plan_connection))},
+                        AlertDialog(onDismissRequest={readNotice=null},title={FeatureTitle(stringResource(R.string.plan_connection),R.string.help_archives)},
                             text={Text(stringResource(message))},
                             confirmButton={TextButton(onClick={readNotice=null}) { Text(stringResource(android.R.string.ok)) }})
                     }
@@ -2286,7 +2286,7 @@ class MainActivity : ComponentActivity() {
         var activeReview by rememberSaveable { mutableStateOf(false) }
         var restoreConfirm by rememberSaveable { mutableStateOf(false) }
         switchRecovery?.takeIf { settingsSection==SettingsSection.ARCHIVES && !busy && !backupBusy }?.let { recovery->
-            AlertDialog(onDismissRequest={switchRecovery=null},title={Text(stringResource(R.string.plan_switch_export_error))},
+            AlertDialog(onDismissRequest={switchRecovery=null},title={FeatureTitle(stringResource(R.string.plan_switch_export_error),R.string.help_archives)},
                 text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(recovery.message))
                     Text(stringResource(R.string.plan_switch_manual_help))
@@ -2344,9 +2344,9 @@ class MainActivity : ComponentActivity() {
                 item { SettingsDestination(stringResource(R.string.nav_training),stringResource(R.string.settings_training_summary),R.drawable.ic_nav_training) { settingsSection=SettingsSection.TRAINING } }
                 item { SettingsDestination(stringResource(R.string.settings_general),stringResource(R.string.settings_general_summary),R.drawable.ic_external_link) { settingsSection=SettingsSection.GENERAL } }
                 item { SettingsDestination(stringResource(R.string.settings_archives),stringResource(R.string.settings_archives_summary),R.drawable.ic_layers) { plansOpenedFromPlan=false;settingsSection=SettingsSection.ARCHIVES } }
+                item { SettingsDestination(stringResource(R.string.help_title),stringResource(R.string.settings_help_summary),R.drawable.ic_help) { settingsSection=SettingsSection.HELP } }
                 item { SettingsDestination(stringResource(R.string.diagnostics),stringResource(R.string.settings_diagnostics_summary),R.drawable.ic_nav_feedback) { settingsSection=SettingsSection.DIAGNOSTICS } }
                 item { SettingsDestination(stringResource(R.string.backup_title),stringResource(R.string.settings_backup_summary),R.drawable.ic_nav_plan) { settingsSection=SettingsSection.BACKUP } }
-                item { SettingsDestination(stringResource(R.string.help_title),stringResource(R.string.settings_help_summary),R.drawable.ic_help) { settingsSection=SettingsSection.HELP } }
                 item { SettingsDestination(stringResource(R.string.developer_settings),stringResource(R.string.settings_developer_summary),R.drawable.ic_settings) { settingsSection=SettingsSection.DEVELOPER } }
             } else if(settingsSection==SettingsSection.ARCHIVES) {
                 val canImport=backupAllowed
@@ -2365,7 +2365,7 @@ class MainActivity : ComponentActivity() {
                 }
                 localCellEdit?.let { edit->
                     var text by remember(edit) { mutableStateOf(edit.before) }
-                    AlertDialog(onDismissRequest={localCellEdit=null},title={Text(stringResource(R.string.xlsx_edit_cell,edit.target.finding?.cell.orEmpty()))},
+                    AlertDialog(onDismissRequest={localCellEdit=null},title={FeatureTitle(stringResource(R.string.xlsx_edit_cell,edit.target.finding?.cell.orEmpty()),R.string.help_xlsx_review)},
                         text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             Text(stringResource(R.string.xlsx_edit_info))
                             Text(stringResource(R.string.xlsx_original_value,edit.before))

@@ -126,7 +126,7 @@ fun GuidedTourOverlay(step:GuidedStep,index:Int,count:Int,root:Rect?,anchor:Rect
                     Text(pane,style=MaterialTheme.typography.labelLarge,color=accent,modifier=Modifier.weight(1f))
                     TextButton(onClick=onSkip) { Text(stringResource(R.string.tour_skip)) }
                 }
-                LinearProgressIndicator(progress=(index+1).toFloat()/count,modifier=Modifier.fillMaxWidth(),
+                LinearProgressIndicator(progress={ (index+1).toFloat()/count },modifier=Modifier.fillMaxWidth(),
                     color=accent,trackColor=MaterialTheme.colorScheme.surfaceVariant)
                 Text(title,style=MaterialTheme.typography.headlineSmall,modifier=Modifier.semantics { heading() })
                 Text(stringResource(step.text),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)

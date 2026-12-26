@@ -312,7 +312,7 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
         }
     }
     val selectedPart=q.parts.firstOrNull { it.id==choosePart }
-    if(selectedPart!=null) AlertDialog(onDismissRequest={choosePart=null},title={Text(stringResource(R.string.feedback_choose_required_set))},
+    if(selectedPart!=null) AlertDialog(onDismissRequest={choosePart=null},title={FeatureTitle(stringResource(R.string.feedback_choose_required_set),R.string.help_feedback)},
         text={Column(Modifier.verticalScroll(rememberScrollState())) {
             FeedbackPresentation.repairSlots(selectedPart,slots).forEach { s->
                 TextButton(onClick={choosePart=null;repair(s,!selectedPart.missing)},enabled=!saving,modifier=Modifier.fillMaxWidth()) {
@@ -331,7 +331,7 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
             var rpe by rememberSaveable(session.id,slot.key) { mutableStateOf(initial?.rpe?.stripTrailingZeros()?.toPlainString()?.replace('.',',').orEmpty()) }
             val note=old?.note.orEmpty()
             val value=TrainingInputs.actual(reps,kg,rpe)
-            AlertDialog(onDismissRequest={setEditor=null;pickAfterRepair=false},title={Text(slot.exercise+" · "+slot.index)},
+            AlertDialog(onDismissRequest={setEditor=null;pickAfterRepair=false},title={FeatureTitle(slot.exercise+" · "+slot.index,R.string.help_feedback)},
                 text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     if(slot.film) Text(stringResource(if(slot.grouped) R.string.feedback_group_requirement else R.string.feedback_film_required),color=MaterialTheme.colorScheme.error)
                     if(old==null || slot.key in session.reopenedKeys) {
@@ -353,7 +353,7 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
         }
         val warning=queue.parts.firstOrNull { it.id==warningPart && it.signature==warningSignature && it.missingVideo && !it.missing }
         if(warning!=null) AlertDialog(onDismissRequest={warningPart=null;warningSignature=null},
-            title={Text(stringResource(R.string.feedback_video_missing))},
+            title={FeatureTitle(stringResource(R.string.feedback_video_missing),R.string.help_feedback)},
             text={Text(stringResource(if(warningMarkOnly) R.string.feedback_waive_mark_info else R.string.feedback_waive_share_info))},
             confirmButton={TextButton(enabled=!saving,onClick={
                 if(warningMarkOnly) {

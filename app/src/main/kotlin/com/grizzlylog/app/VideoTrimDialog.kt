@@ -335,7 +335,7 @@ fun VideoSetupDialog(initial:VideoOptions,onSave:(VideoOptions)->Unit,onLater:()
     var offer by rememberSaveable { mutableStateOf(initial.offer) }
     var prepare by rememberSaveable { mutableStateOf(initial.prepare) }
     var days by rememberSaveable { mutableIntStateOf(initial.days) }
-    AlertDialog(onDismissRequest=onLater,title={Text(stringResource(R.string.video_setup_title))},
+    AlertDialog(onDismissRequest=onLater,title={FeatureTitle(stringResource(R.string.video_setup_title),R.string.help_settings_training)},
         text={Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             VideoPreferenceControls(offer,prepare,days,{offer=it},{prepare=it},{days=it})
             Text(stringResource(R.string.video_setup_settings_hint),style=MaterialTheme.typography.bodySmall,

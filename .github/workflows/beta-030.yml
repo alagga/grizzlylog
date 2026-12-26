@@ -18,11 +18,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - run: python3 scripts/check_help.py
       - name: Configure pinned stable signing
         env:
           GRIZZLYLOG_SIGNING_BUNDLE: ${{ secrets.GRIZZLYLOG_SIGNING_BUNDLE }}
         run: python3 scripts/configure_signing.py
       - run: gradle --no-daemon :core:test :app:assembleRelease :app:lintRelease
+      - name: Count core test results
+        run: |
+          python3 - <<'PY'
+          import glob,xml.etree.ElementTree as ET
+          suites=[ET.parse(p).getroot() for p in glob.glob('core/build/test-results/test/TEST-*.xml')]
+          assert suites
+          print("Core results", {field:sum(int(s.get(field,0)) for s in suites) for field in ['tests','failures','errors','skipped']})
+          PY
       - name: Verify APK certificate
         shell: bash
         run: |

@@ -223,7 +223,7 @@
     <string name="write_test_verified">Schreibtest erfolgreich. Zellwert rückgelesen und bestätigt.</string>
     <string name="write_test_conflict">Schreiben blockiert: Zelle oder Plan geändert oder nicht sicher beschreibbar.</string>
     <string name="write_test_failed">Vorprüfung fehlgeschlagen. Kein Schreibvorgang gesendet.</string>
-    <string name="write_test_unconfirmed">Schreibergebnis nicht bestätigt. Prüfe die Testkopie vor einem erneuten Versuch.</string>
+    <string name="write_test_unconfirmed">Schreibvorgang unbestätigt. Prüfe vor einem neuen Versuch den Wert in Sheets.</string>
     <string name="archive_refresh">Alle Blöcke synchronisieren</string>
     <string name="archive_progress">%1$d / %2$d Blöcke gespeichert · Importübersicht</string>
     <plurals name="archive_incomplete">
@@ -392,7 +392,7 @@
     <string name="auto_sync_title">Automatische Synchronisierung</string>
     <string name="auto_sync_enable">Automatisches Schreiben aktivieren</string>
     <string name="auto_sync_disable">Automatisches Schreiben deaktivieren</string>
-    <string name="auto_sync_consent">Nur für den aktuell verbundenen Testplan aktivieren? Bestätigte lokale Sätze und Übungsnotizen des ausgewählten Blocks werden automatisch übertragen, auch bereits gespeicherte passende Einheiten. Nach 15 Sekunden Ruhe, spätestens nach 60 Sekunden, und beim Verlassen oder Beenden wird synchronisiert. Offline bleiben Eingaben lokal gespeichert. Andere Tabellen bleiben schreibgeschützt. Konflikte und unklare Ergebnisse müssen geprüft werden.</string>
+    <string name="auto_sync_consent">Automatisches Schreiben für den verbundenen Plan aktivieren? Auch zuvor bestätigte passende Einträge können übertragen werden.</string>
     <string name="auto_sync_now">Jetzt synchronisieren</string>
     <string name="auto_sync_retry_info">Bitte prüfe die betroffenen Zellen in Sheets und aktualisiere den Plan bei Änderungen. Bestätige erst dann einen neuen Versuch. Fremde Messwerte bleiben geschützt.</string>
     <string name="auto_sync_pending">Schreibsync: lokale Änderungen warten</string>
@@ -618,7 +618,7 @@
     <string name="progress_remove_plan">Plan wird entfernt</string>
     <string name="help_backup">Bewahre eine private Kopie deiner Trainingsdaten auf.</string>
     <string name="help_plan_connect_title">Plan wechseln</string>
-    <string name="help_plan_connect_body">Neuen Link einfügen; X leert das Feld. Beende vorher laufende Trainings. Scheitert der Wechsel, bleibt dein alter Plan verbunden.</string>
+    <string name="help_plan_connect_body">Beende die laufende Einheit und füge den Link ein. X leert das Feld. Scheitert der Wechsel, bleibt dein bisheriger Plan verbunden. Für den Export kann Google nach Drive-Lesezugriff fragen.</string>
     <string name="help_plan_import_title">Ältere Pläne hinzufügen</string>
     <string name="help_plan_import_body">1. Lade deinen alten Plan in Google Sheets als Microsoft Excel (.xlsx) herunter.\n2. Tippe auf Excel importieren und wähle die Datei.\nBereits importierte Dateien werden nicht erneut hinzugefügt.</string>
     <string name="help_plan_manage_title">Gespeicherte Pläne verwalten</string>
@@ -693,7 +693,7 @@
     <string name="help_settings_data_title">Deine Daten</string>
     <string name="help_settings_data_body">Vollsicherung sichert Trainings, Pläne und Einstellungen. Diagnose zeichnet Logs auf. Entwicklerwerkzeuge dienen der Fehlerbehebung.</string>
     <string name="help_settings_sync_title">Automatischer Sync</string>
-    <string name="help_settings_sync_body">Standardmäßig aktiv. Pausieren behält bestätigte Einträge lokal; Fortsetzen synchronisiert passende Einträge. Bei vorgegebenen Wdh. wird die Satz-RPE hinter das Ist-Gewicht geschrieben. Coach-Zielwerte bleiben geschützt. Bei Konflikten prüfe die Warnung.</string>
+    <string name="help_settings_sync_body">Standardmäßig aktiv. Beim Pausieren bleiben bestätigte Einträge lokal. Beim Fortsetzen werden passende Einträge übertragen. Der Plan kann weiterhin aktualisiert werden.\nPrüfe bei Konflikten zuerst die betroffene Zelle in Sheets.</string>
     <string name="help_settings_browser_title">Übungslinks</string>
     <string name="help_settings_browser_body">Standardmäßig aus: externer Browser. Ein: Browser-Tab innerhalb GrizzlyLog.</string>
     <string name="help_diagnostics_record_title">Aufzeichnung</string>
@@ -709,7 +709,7 @@
     <string name="help_developer">Werkzeuge für Einrichtung und Fehlerbehebung.</string>
     <string name="diagnostics_share_summary">Prüfe Logs vor dem Teilen.</string>
     <string name="help_stats_formula_title">Wie wird e1RM berechnet?</string>
-    <string name="help_stats_formula_body">RPE-adjustierte Epley-Schätzung: Gewicht × (1 + (Wdh. + 10 − RPE) / 30). Nur saubere positive Sätze; ein maximaler Single entspricht dem Gewicht. Halbe oder unsaubere Wdh. zählen nicht zum e1RM.</string>
+    <string name="help_stats_formula_body">Gewicht × (1 + (Wdh. + 10 − RPE) / 30). Bei einer Wiederholung mit RPE 10 zählt das verwendete Gewicht. Erforderlich sind saubere ganze Wiederholungen, RPE 6–10 und höchstens 10 effektive Wiederholungen. Übungen mit Körpergewicht und Zeitvorgaben sind ausgeschlossen.</string>
     <string name="video_trim_title">Video zuschneiden</string>
     <string name="video_trim_help">Oben tippen oder das weiße Dreieck ziehen. Nach dem Loslassen läuft das Video weiter, wenn es vorher lief. Die Zeit zeigt Position und Gesamtdauer.\nUnten die Schnittgriffe ziehen. Links tippen oder ziehen springt zum Anfang, rechts ziehen zeigt das Ende. Kurze Ausschnitte werden automatisch vergrößert. Gesamtes Video behält den Schnitt bei.\nDas mittlere Symbol pausiert oder spielt weiter. Am Ende springt die Vorschau zum Schnittanfang. Übernehmen speichert den Schnitt, Später lässt ihn unverändert. Der Pfeil rechts setzt den Ausschnitt zurück. Mit Übernehmen verwendest du wieder das Original.</string>
     <string name="video_trim_pause">Pause</string>

@@ -1,27 +1,43 @@
 # GrizzlyLog
 
-**Native Android-App für Powerlifting mit Google Sheets als Trainingsplan-Backend.**
+Powerlifting-Training auf Android mit einem Google-Sheets-Plan. Dein Coach pflegt den Plan in Sheets. Im Training erfasst du Sätze, vergleichst die Vorwoche und bereitest Feedback mit Videos vor.
 
-Dein Coach arbeitet weiterhin in Google Sheets; GrizzlyLog macht den Trainingsplan auf dem Smartphone übersichtlich und komfortabel nutzbar.
+**[Öffentliche Beta für Android herunterladen](https://github.com/alagga/grizzlylog/releases/tag/v0.3.0-beta.1)** · [Häufige Fragen](docs/FAQ.md) · [Daten und Berechtigungen](docs/PRIVACY.md) · [Änderungen](docs/releases/0.3.0-beta.1.md)
 
-## Funktionen im Entwicklungsstand
+## Erste Schritte
 
-- Trainingspläne importieren, Wochen und Trainingstage anzeigen.
-- Sätze mit Wiederholungen, Gewicht und RPE erfassen; Vorwochenwerte anzeigen.
-- Training lokal dokumentieren, Pausentimer und Session-RPE nutzen.
-- Übungsfeedback und Trainingsvideos für den Coach vorbereiten.
-- Statistik, Übungsverlauf, historische Pläne und Wettkampfkalender.
-- Google-Sheets-Synchronisierung mit Schutz der Coach-Vorgaben; automatische Synchronisierung des verbundenen Plans standardmäßig aktiv; Tests weiterhin nur mit einer Testkopie.
+1. Installiere **GrizzlyLog-0.3.0-beta.1.apk** ab Android 8.0. Bei einem Update der offiziell signierten Testversion kannst du die App-Daten behalten. Erstelle vorher eine vollständige Sicherung.
+2. Probiere die Einführung mit Beispieldaten aus. Sie benötigt kein Google-Konto. Die Einführung und die durchsuchbare FAQ findest du unter **Einstellungen → Hilfe**.
+3. Verwende zuerst eine Kopie deines Plans. **Automatisches Schreiben ist standardmäßig aktiv.** Für lokale Eingaben kannst du es vor dem Verbinden unter **Einstellungen → Training** pausieren. Beim Fortsetzen können bisher gespeicherte passende Einträge übertragen werden.
+4. Füge im Tab Plan den Sheets-Link hinzu und wähle das passende Google-Konto. Prüfe Block, Woche und Importhinweise. Die App erwartet ein [unterstütztes Tabellenlayout](docs/SHEET_CONTRACT.md). Frei aufgebaute Tabellen können unvollständig erkannt werden.
+5. Öffne einen Trainingstag, starte die Einheit und bestätige jeden Satz. Vergleiche beim ersten Sync die Zielzellen in Sheets. Vermeide gleichzeitige Änderungen derselben Zelle.
 
-## Entwicklungsstand / Development status
+**Google-Zugang**  
+Die APK ist öffentlich. Der Zugang zu Sheets hängt zusätzlich vom OAuth-Status des Google-Projekts ab. Bei einer Testnutzer-Sperre kann nur der Anbieter die Freigabe ändern. Für die offizielle APK brauchst du kein eigenes Cloud-Projekt. Für Schreibzugriff benötigst du Bearbeitungsrechte am Plan.
 
-**Aktiv in Entwicklung. Kein öffentlicher Produktionsrelease.** Die App und ihre Google-OAuth-Konfiguration sind noch nicht für die allgemeine Nutzung freigegeben. Nicht alle Funktionen sind auf realen Geräten und Tabellen vollständig geprüft.
+## Was die App kann
 
-Aktueller dokumentierter Teststand: Build 70 (0.2.2-workout-preview). [Prüfnachweise und offene Tests](docs/HANDOFF.md#verified-build-70).
+| Bereich | Funktionen |
+| --- | --- |
+| Plan | Blöcke und Wochen, Importprüfung, gespeicherte Pläne und XLSX-Archive |
+| Training | Vorwoche, Wiederholungen mit halben oder unsauberen Wiederholungen, Gewicht, RPE, Pausentimer und Session-RPE |
+| Feedback | Pflichtvideos, Zuschnitt, Satz- und Übungsfeedback zum manuellen Teilen |
+| Statistik | Last, Volumen, Intensität und geschätztes 1RM nach Übungsvariante |
+| Kalender | Lokale Trainings und Wettkämpfe mit Versuchen |
 
-[Google-Einrichtung](docs/GOOGLE_SETUP.md) · [Roadmap](docs/ROADMAP.md) · [Architektur](docs/ARCHITECTURE.md) · [Design-System](docs/DESIGN_SYSTEM.md) · [Hilfe und Einführung](docs/HELP_AND_ONBOARDING.md) · [Qualitäts- und Release-Audit](docs/AUDIT_PLAYBOOK.md).
+Der ausgewählte Block wird automatisch aktualisiert. Gespeicherte ältere Blöcke werden beim Start lokal geladen. Nach nachträglichen Änderungen in alten Wochen nutze **Plan → ⋮ → Alle Blöcke synchronisieren**. Offline gespeicherte Ergebnisse bleiben lokal, bis der Abgleich gelingt.
 
-Testversionen werden erst nach erfolgreichem Build bereitgestellt. Beiträge und Fehlerberichte sind willkommen; bitte keine echten Trainingsdaten, Tabellenlinks, Tokens oder Signaturschlüssel in Issues oder Pull Requests veröffentlichen.
+## Entwicklung und Fehlerberichte
+
+Nutze für Fehlerberichte die [Issues](https://github.com/alagga/grizzlylog/issues) mit Version, Android-Version und anonymisierten Schritten. Bitte keine echten Trainingsdaten, Sicherungen oder Tabellenlinks veröffentlichen.
+
+JDK 17, Gradle 8.9 und Android SDK 35. Für einen lokalen Build im Projektverzeichnis:
+
+```sh
+gradle --no-daemon :core:test :app:assembleDebug :app:lintDebug
+```
+
+Eigene Builds benötigen einen zum Zertifikat passenden OAuth-Client. [Google-Konfiguration](docs/GOOGLE_SETUP.md) · [Signatur](docs/SIGNING.md) · [Audit und Testgrenzen](docs/audits/2026-12-26-public-beta.md) · [Architektur](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md)
 
 ## Lizenz / License
 
@@ -33,4 +49,4 @@ Der Projektname und das Logo sind keine pauschale Markenlizenz. Unabhängige For
 
 GrizzlyLog's original code is licensed under GPL-3.0-only. Third-party components retain their respective licenses. Independent forks must not imply official affiliation or endorsement. See [LICENSE](LICENSE).
 
-AndroidX Media3 video trimming dependency: [third-party notices](THIRD_PARTY_NOTICES.md). Video trimming is a device-test preview, not a production release.
+AndroidX Media3 video trimming dependency: [third-party notices](THIRD_PARTY_NOTICES.md).
