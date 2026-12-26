@@ -25,9 +25,9 @@ android {
         applicationId = "com.grizzlylog.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 93
+        versionCode = 94
         buildConfigField("String","PROJECTION_REVISION","\"$projectionRevision\"")
-        versionName = "0.3.0-beta.1"
+        versionName = "0.3.0-beta.2"
     }
     val stableStore = System.getenv("GRIZZLYLOG_KEYSTORE")
     if (!stableStore.isNullOrBlank()) {

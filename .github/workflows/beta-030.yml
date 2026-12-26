@@ -1,8 +1,8 @@
 name: Public beta validation
 on:
   push:
-    branches: [feature/public-beta-audit, main]
-    paths: ['docs/releases/0.3.0-beta.1.md', '.github/workflows/beta-030.yml', 'scripts/beta_smoke.py']
+    branches: [feature/public-beta-2, main]
+    paths: ['docs/releases/0.3.0-beta.2.md', '.github/workflows/beta-030.yml', 'scripts/beta_smoke.py']
 permissions:
   contents: read
 jobs:
@@ -47,7 +47,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/grizzlylog-signing.jks"
       - uses: actions/upload-artifact@v4
         with:
-          name: GrizzlyLog-0.3.0-beta.1
+          name: GrizzlyLog-0.3.0-beta.2
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
@@ -61,7 +61,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: GrizzlyLog-0.3.0-beta.1
+          name: GrizzlyLog-0.3.0-beta.2
       - name: Android 13 cold start, intro, FAQ and restart
         run: |
           set -eu
@@ -97,7 +97,7 @@ jobs:
           adb install app-release.apk
           python3 scripts/beta_smoke.py
   publish:
-    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Publish GrizzlyLog 0.3.0-beta.1')
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Publish GrizzlyLog 0.3.0-beta.2')
     needs: smoke
     permissions:
       contents: write
@@ -108,13 +108,13 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: GrizzlyLog-0.3.0-beta.1
+          name: GrizzlyLog-0.3.0-beta.2
       - name: Publish signed public beta with checksums
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mv app-release.apk GrizzlyLog-0.3.0-beta.1.apk
-          sha256sum GrizzlyLog-0.3.0-beta.1.apk | tee SHA256SUMS.txt
-          gh release create v0.3.0-beta.1 GrizzlyLog-0.3.0-beta.1.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GrizzlyLog 0.3.0 Beta 1" --notes-file docs/releases/0.3.0-beta.1.md
-          gh release view v0.3.0-beta.1 --json url,isDraft,assets
+          mv app-release.apk GrizzlyLog-0.3.0-beta.2.apk
+          sha256sum GrizzlyLog-0.3.0-beta.2.apk | tee SHA256SUMS.txt
+          gh release create v0.3.0-beta.2 GrizzlyLog-0.3.0-beta.2.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GrizzlyLog 0.3.0 Beta 2" --notes-file docs/releases/0.3.0-beta.2.md
+          gh release view v0.3.0-beta.2 --json url,isDraft,isPrerelease,assets,tagName,targetCommitish
