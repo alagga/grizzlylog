@@ -15,6 +15,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -188,4 +192,40 @@ fun GrizzlyBottomNavigation(selected:Int,onSelect:(Int)->Unit,newBlocks:Int=0,
                     selectedTextColor=MaterialTheme.colorScheme.primary,indicatorColor=MaterialTheme.colorScheme.primary.copy(alpha=.12f)))
         }
     }
+}
+
+@Composable
+fun FrequentlyAskedQuestions(onClose:()->Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val questions=listOf(
+        R.string.faq_access_q to R.string.faq_access_a,
+        R.string.faq_write_q to R.string.faq_write_a,
+        R.string.faq_offline_q to R.string.faq_offline_a,
+        R.string.faq_archive_q to R.string.faq_archive_a,
+        R.string.faq_rep_q to R.string.faq_rep_a,
+        R.string.faq_video_q to R.string.faq_video_a,
+        R.string.faq_share_q to R.string.faq_share_a,
+        R.string.faq_stats_q to R.string.faq_stats_a,
+        R.string.faq_backup_q to R.string.faq_backup_a
+    )
+    AlertDialog(onDismissRequest=onClose,title={ Text(stringResource(R.string.faq_title)) },
+        text={
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(value=query,onValueChange={query=it.take(100)},singleLine=true,
+                    label={Text(stringResource(R.string.faq_search))},modifier=Modifier.fillMaxWidth())
+                androidx.compose.runtime.key(query) {
+                    Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                        var found=false
+                        for((q,a) in questions) {
+                            if(stringResource(q).contains(query.trim(),true) || stringResource(a).contains(query.trim(),true)) {
+                                HelpSection(q,a)
+                                found=true
+                            }
+                        }
+                        if(!found) Text(stringResource(R.string.faq_empty))
+                    }
+                }
+            }
+        },
+        confirmButton={ TextButton(onClick=onClose) { Text(stringResource(android.R.string.ok)) } })
 }

@@ -1,5 +1,7 @@
 package com.grizzlylog.app
 
+import androidx.compose.runtime.saveable.rememberSaveable
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -86,8 +88,8 @@ fun AppIntro(onClose:(connectRealPlan:Boolean)->Unit) {
     }
     // Only the sample plan add and the ordered tab navigation are interactive.
     // No training edits or archive import are needed to complete the overview.
-    var step by remember { mutableStateOf(AppIntroStep.PLAN) }
-    var planAdded by remember { mutableStateOf(false) }
+    var step by rememberSaveable { mutableStateOf(AppIntroStep.PLAN) }
+    var planAdded by rememberSaveable { mutableStateOf(false) }
     val anchors=remember { TourAnchors() }
     var root by remember { mutableStateOf<Rect?>(null) }
     val sessions=demo.initialSessions
@@ -174,7 +176,7 @@ fun AppIntro(onClose:(connectRealPlan:Boolean)->Unit) {
             }
             GrizzlyBottomNavigation(step.tab,onSelect={},anchors=anchors)
         }
-        AppIntroOverlay(guide,step.ordinal,AppIntroStep.entries.size,root,anchors[guide.anchor],
+        AppIntroOverlay(guide,if(planAdded) step.ordinal+1 else 0,AppIntroStep.entries.size+1,root,anchors[guide.anchor],
             actionLabel,tip,::advance,::previous,{onClose(false)},
             onConnect=if(step==AppIntroStep.CALENDAR) ({onClose(true)}) else null)
     }

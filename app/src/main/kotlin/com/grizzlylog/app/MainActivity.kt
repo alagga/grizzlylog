@@ -1315,13 +1315,26 @@ class MainActivity : ComponentActivity() {
         val priorFailures=if(archiveState.sheet==sheet) archiveState.failed.intersect(blocks.map { it.id }.toSet()) else emptySet()
         val retained=(if(archiveState.sheet==sheet) archiveState.blocks.filter { (id,b)->blocks.any { it.id==id && it==b.tab } } else emptyMap()).toMutableMap()
         if(activeSnapshot!=null) retained[activeSnapshot.tab.id]=activeSnapshot
-        if(!force && archiveState.sheet==sheet && archiveState.syncing && archiveJob?.isDone==false &&
-            archiveJobTabs==blocks && (accessToken==null || archiveJobNetwork)) {
+        if(!force && archiveState.sheet==sheet && archiveState.syncing && archiveJobTabs==blocks) {
             archiveState=archiveState.copy(blocks=retained)
+            // A foreground response can race the initial disk restore. Queue one
+            // continuation on the single archive executor after its final UI post.
+            if(accessToken!=null && !archiveJobNetwork) {
+                archiveJobNetwork=true
+                val expected=archiveGeneration
+                archiveExecutor.execute {
+                    runOnUiThread {
+                        if(!isDestroyed && expected==archiveGeneration && sheetId==sheet &&
+                            catalog(tabs)==blocks && !autoWriting) loadArchive(sheet,tabs,accessToken)
+                    }
+                }
+            }
             return
         }
-        if(!force && accessToken!=null && archiveState.sheet==sheet && blocks.all { tab->
-                tab.id==active?.id || (tab.id !in priorFailures && retained[tab.id]?.let { it.tab==tab && ArchiveRefresh.due(it.fetchedAt,System.currentTimeMillis()).not() }==true)
+        val now=System.currentTimeMillis()
+        if(!force && archiveState.sheet==sheet && blocks.all { tab->
+                (tab.id==activeSnapshot?.tab?.id) || !ArchiveRefresh.shouldFetch(false,
+                    tab.id in priorFailures,retained[tab.id]?.fetchedAt,now)
             }) {
             archiveState=archiveState.copy(blocks=retained,failed=emptySet(),total=blocks.size,syncing=false)
             archiveProgress=null
@@ -1336,12 +1349,11 @@ class MainActivity : ComponentActivity() {
         archiveProgress=null
         archiveJob=archiveExecutor.submit {
             val cacheStarted=SystemClock.elapsedRealtime()
-            diagnostics.event("archive_sync_started",blocks.size)
+            diagnostics.event(if(accessToken==null) "archive_restore_started" else "archive_sync_started",blocks.size)
             fun cancelled()=Thread.currentThread().isInterrupted || archiveGeneration!=generation
-            fun step(stage:Int,done:Int) = runOnUiThread {
-                if(!isDestroyed && archiveGeneration==generation && sheetId==sheet &&
-                    (stage!=R.string.progress_cache_blocks || SystemClock.elapsedRealtime()-cacheStarted>=400L))
-                    archiveProgress=OperationProgress(stage,done,blocks.size)
+            fun step(stage:Int,done:Int,total:Int) = runOnUiThread {
+                if(!isDestroyed && archiveGeneration==generation && sheetId==sheet)
+                    archiveProgress=OperationProgress(stage,done,total)
             }
             val results=retained.toMutableMap()
             val failed=priorFailures.toMutableSet()
@@ -1387,7 +1399,7 @@ class MainActivity : ComponentActivity() {
             try {
                 for((index,tab) in blocks.withIndex()) {
                     if(cancelled()) return@submit
-                    step(R.string.progress_cache_blocks,index)
+
                     if(tab.id==active?.id && activeProjection!=null) {
                         results[tab.id]=ArchivedBlock(tab,activeProjection,activeSnapshot?.fetchedAt ?: 0L)
                         continue
@@ -1399,23 +1411,24 @@ class MainActivity : ComponentActivity() {
                     } catch(e:OutOfMemoryError) { failure(tab,index+1,e) }
                       catch(e:Exception) { if(cancelled()) return@submit;failure(tab,index+1,e) }
                 }
-                step(R.string.progress_cache_blocks,blocks.size)
+
                 diagnostics.event("archive_cache_load_ms",(SystemClock.elapsedRealtime()-cacheStarted).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-                publish(true)
                 if(accessToken==null) return@submit
+                val at=System.currentTimeMillis()
+                val pending=blocks.withIndex().filter { (_,tab)->
+                    tab.id!=activeSnapshot?.tab?.id && ArchiveRefresh.shouldFetch(forceAll,
+                        tab.id in failed,results[tab.id]?.takeIf { it.tab==tab }?.fetchedAt,at)
+                }
+                activeSnapshot?.let { failed.remove(it.tab.id) }
+                diagnostics.event("archive_fetch_count",pending.size)
+                if(pending.isEmpty()) { traversed=true;return@submit }
+                publish(true)
                 val reader=SheetsReader(accessToken)
-                for((index,tab) in blocks.withIndex()) {
+                for((done,entry) in pending.withIndex()) {
+                    val (index,tab)=entry
                     if(cancelled()) return@submit
-                    step(R.string.progress_archive_blocks,index)
+                    step(R.string.progress_archive_blocks,done,pending.size)
                     val ordinal=index+1
-                    val current=results[tab.id]
-                    if(tab.id==active?.id && activeProjection!=null) {
-                        diagnostics.event("archive_block_number",PlanSelection.number(tab.name) ?: 0,ordinal)
-                        activeProjection.log(diagnostics,ordinal)
-                        failed.remove(tab.id)
-                        continue
-                    }
-                    if(!ArchiveRefresh.shouldFetch(forceAll,tab.id in failed,current?.takeIf { it.tab==tab }?.fetchedAt,System.currentTimeMillis())) continue
                     diagnostics.event("archive_block_number",PlanSelection.number(tab.name) ?: 0,ordinal)
                     val started=System.currentTimeMillis()
                     memory(ordinal)
@@ -1446,7 +1459,7 @@ class MainActivity : ComponentActivity() {
                     }
                     publish(true)
                 }
-                step(R.string.progress_archive_blocks,blocks.size)
+                step(R.string.progress_archive_blocks,pending.size,pending.size)
                 traversed=true
             } catch(e:OutOfMemoryError) {
                 diagnostics.event("archive_sync_oom",results.size)
@@ -2311,6 +2324,8 @@ class MainActivity : ComponentActivity() {
         }
         if(confirm==3) AlertDialog(onDismissRequest={confirm=0},title={Text(stringResource(R.string.new_recording_title))},text={Text(stringResource(R.string.new_recording_warning))},confirmButton={TextButton(onClick={diagnostics.recording(true);recording=true;confirm=0}) {Text(stringResource(R.string.start_recording))}},dismissButton={TextButton(onClick={confirm=0}) {Text(stringResource(android.R.string.cancel))}})
         if(confirm==1||confirm==2) AlertDialog(onDismissRequest={confirm=0},title={Text(stringResource(R.string.root_warning_title))},text={Text(stringResource(R.string.root_warning))},confirmButton={TextButton(onClick={val a=confirm;confirm=0;buffer(a)}){Text(stringResource(android.R.string.ok))}},dismissButton={TextButton(onClick={confirm=0}){Text(stringResource(android.R.string.cancel))}})
+        var faq by rememberSaveable { mutableStateOf(false) }
+        if(faq) FrequentlyAskedQuestions { faq=false }
         if(settingsHelp) GrizzlyHelpDialog(overview=when(settingsSection) { SettingsSection.ROOT->R.string.help_settings;SettingsSection.TRAINING->R.string.help_settings_training;SettingsSection.GENERAL->R.string.help_settings_general;SettingsSection.ARCHIVES->R.string.help_archives;SettingsSection.DIAGNOSTICS->R.string.diagnostics_info;SettingsSection.BACKUP->R.string.help_backup;SettingsSection.HELP->R.string.help_settings_help;SettingsSection.DEVELOPER->R.string.help_developer },onClose={settingsHelp=false})
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             GrizzlyTopBar(stringResource(when(settingsSection) {
@@ -2385,6 +2400,8 @@ class MainActivity : ComponentActivity() {
                         } }
                     }
                     SettingsSection.HELP -> {
+                        item { SettingsDestination(stringResource(R.string.faq_title),stringResource(R.string.faq_summary),
+                            R.drawable.ic_help) { faq=true } }
                         item { SettingsDestination(stringResource(R.string.intro_title),stringResource(R.string.settings_intro_summary),
                             R.drawable.ic_help,enabled=canOpenAppIntro()) { openAppIntro() } }
                         item { SettingsDestination(stringResource(R.string.settings_notice_reset_title),stringResource(R.string.settings_notice_reset_summary),
