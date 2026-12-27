@@ -1,4 +1,15 @@
 # Roadmap
+
+## Current priorities after 0.3.0 Beta 2
+
+- P1: preserve training history across plan changes (GL-030), verify sync and backup recovery (GL-031) and check feedback sharing on a phone (GL-032).
+- Quality: include device layout and cache measurements (GL-033) in GL-009 and GL-017. Retain the existing P0–P3 order for other work.
+- Track tasks and verification in [BACKLOG.md](BACKLOG.md). The [planning archive](ISSUE_ARCHIVE.md) maps former tickets to outcomes. GitHub Issues is for app users.
+
+## Historical planning notes
+
+The original milestone numbers and checkboxes below describe earlier plans. See the backlog for outstanding work and the handoff for build evidence.
+
 - [x] Concept approved and requirements recorded.
 - [ ] 0.1.0: domain codec (first implementation), grid parser with synthetic fixtures, read-only OAuth import, hidden rows, day/week release detection, ambiguous mapping diagnostics. Acceptance: compare real plan read-only and no writes.
 - [ ] 0.2.0: native plan/training UI, previous-week matching and suggestions, Room persistence, mandatory session RPE, rest timer. Acceptance: offline restart and local history tests.

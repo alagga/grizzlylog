@@ -2,6 +2,32 @@
 
 This is the canonical backlog for newly requested features. Keep stable IDs, acceptance criteria, implementation status and verification evidence here. Entries are proposals until implemented and tested. Do not remove pending requests during unrelated iterations.
 
+## Open follow-ups from the December 2026 issue review
+
+See the [migration record](ISSUE_ARCHIVE.md) for all former planning tickets, their outcomes and the original acceptance criteria. Update the entries here as evidence becomes available. Do not reopen planning tickets to track these checks.
+
+### GL-030 — Training history and recovery (P1, former #3)
+
+- [ ] Log three weeks, rename or replace an exercise in week four, refresh and restart offline. Earlier names, feedback and variant-specific PRs must survive. Never suggest a previous load across a replacement.
+- [ ] Keep a manual, non-destructive history correction as a later proposal. Preserve the original snapshot and require explicit confirmation. A storage migration is a separate design decision.
+
+### GL-031 — Sync and backup acceptance (P1, GL-024 / GL-027 / GL-028)
+
+- [ ] On a disposable copy, confirm a fixed-load deviation and grouped results offline. After reconnect, check both protected target handling and readback. Retry with changed cells. Reject unsafe edits and leave coach RPE untouched.
+- [ ] Cancel the picker and simulate a failed outgoing export. Keep the existing connection, original bytes and local edits. Verify a successful switch and reject duplicate imports.
+- [ ] Restore a full backup on a separate test installation. Compare sessions, variants, meets, notes, original and edited workbooks and visibility. Keep sync paused. Verify missing media is clearly identified. Confirm recovery after interruption.
+- [ ] Keep destructive reset deferred until a real restore round trip succeeds. Require explicit confirmation, preserve recoverable files and verify recovery before considering this complete.
+
+### GL-032 — Feedback and clip acceptance (P1, former #5, #100 and #109)
+
+- [ ] Check the zoomed playback cursor, trim handles, reset and resume on a phone. Confirm required-set feedback appears before final review and remains editable.
+- [ ] With sample media, verify caption, set order, copy fallback and cancellation in the WhatsApp share flow. Do not send automatically or count the share sheet opening as confirmed delivery.
+
+### GL-033 — Device regression checks (GL-009 / GL-017)
+
+- [ ] Check compact screens and enlarged text for navigation, picker defaults, week-change markers, warning details and chart rotation. Verify source, filters and chart selection on return.
+- [ ] Measure cold-start time, cache reuse, idle requests and offline retries with unchanged and changed plans. Check that Help replay and reset preserve training data, sync settings and ignored findings.
+
 ## GL-001 — Ongoing workout notification
 - [ ] Persistent Android notification whenever a workout is started but not ended. Silent, low importance, shows current training day and elapsed active training time with a chronometer. Tapping opens the correct workout.
 - [ ] Expandable actions: Pause, Resume (depending on state), End workout. End opens the existing completion flow with mandatory Session RPE, rather than silently finishing or discarding data.

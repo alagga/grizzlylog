@@ -1,5 +1,13 @@
 # Development handoff
 Read AGENTS.md, PRODUCT.md, SHEET_CONTRACT.md, DESIGN_SYSTEM.md, ARCHITECTURE.md, ROADMAP.md, GOOGLE_SETUP.md and this file before continuing in any chat.
+## 2026-12-27 · Current handoff
+
+The owner reserves GitHub Issues for app users. Keep internal work in [BACKLOG.md](BACKLOG.md), including GL-030 through GL-033. The [archive](ISSUE_ARCHIVE.md) preserves the scope of all 36 reviewed issues. Keep this workflow across branches. No app or CI changes in this documentation update.
+
+Public Beta 2 (94) shipped at 688f8cf59d30bae9316b1a8dd9924f8855f9c84f. [Release validation](https://github.com/alagga/grizzlylog/actions/runs/52029151437) passed with 173 tests, 810 matched string keys, pinned signing and Android 13 smoke checks. The user confirmed that the cell link helped resolve earlier incorrect sheet entries.
+
+## Historical handoffs
+
 Repository alagga/grizzylog (repository spelling differs from app name GrizzlyLog). main deliberately unchanged. Integration target integration/feature-testing. Foundation PR #1 merged following green CI (run 47644622291).
 Current feature/sheets-readonly: read-only Android authorization and spreadsheet metadata + single selected tab GET, basic current layout projection and exercise identity rules with synthetic tests. Both feature push CI run 47650345002 and PR CI run 47650362798 succeeded (unit tests, assembleDebug, lintDebug). PR #6 merged into integration at f46c202f08dc294f172f283eb077286e465e24cb. User granted writes to a disposable copy but no write code is enabled. Original export includes older distinct layouts; those are explicitly unsupported in preview. Grid projection currently shows exercise anchors only; continuation sets, merged cells, rich text, full history, persistent snapshots and robust publication detection are unfinished. Actual test-copy content has not been accessed by the development chat; user must provide access through app or connected Drive. Never include sheet URL or ID in source, docs, logs, tests or issues.
 Next: configure Google Cloud OAuth and validate import; then complete parser for continuation rows and grouped sets, fixed-weight input cases, per-set filming, previous week lookup, safe persistence. Update handoff with build SHA, test evidence, blockers and next action after each milestone. No production writes or main merge without approval.

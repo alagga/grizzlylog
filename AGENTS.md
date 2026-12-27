@@ -1,7 +1,10 @@
 # Development rules
 - Read README and docs before changes. Approved product decisions are in docs/PRODUCT.md.
 - Keep main stable; feature branches target integration/feature-testing. Build and test each integration commit; publish direct APK artifacts when verified. No main merge or release without explicit approval.
-- Small reviewable commits and issues with acceptance criteria and honest test results.
+- Keep commits small and reviewable. Record acceptance criteria and actual test results in the repository.
+- Reserve GitHub Issues for reports, questions and suggestions from people using GrizzlyLog. Do not create issues for internal work, chat requests, releases, audits, acceptance checks or reminders. Never require an issue number before starting work. Keep the public issue tracker enabled.
+- Use [docs/BACKLOG.md](docs/BACKLOG.md) for internal tasks with stable GL IDs, status, acceptance criteria and evidence. Update [docs/ROADMAP.md](docs/ROADMAP.md) for priorities and [docs/HANDOFF.md](docs/HANDOFF.md) for milestones and outstanding checks. Keep historical details out of this file. Older references to opening planning issues are superseded.
+- Reference GL IDs in commits and pull requests. Preserve external reports and their discussion. Link to a genuine user report when relevant and close it only when its resolution is supported by evidence. Do not publish private materials or send replies without authorization.
 - Never commit actual spreadsheets, IDs, personal notes, videos, tokens, local.properties or keystores. Synthetic fixtures only.
 - Read-only first. Writes only to verified athlete cells; never change formulas, coach prescriptions, formatting or hidden rows. Test against a disposable copy.
 - Preflight fresh read, compare value/type and identity, explicit conflicts, readback. Sheets has no atomic compare-and-swap.
