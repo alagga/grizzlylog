@@ -3,7 +3,19 @@ package com.grizzlylog.core
 import java.math.BigDecimal
 
 data class SyncCell(val cell:NoteCell,val after:String,val field:AthleteField)
-data class SyncPlan(val cells:List<SyncCell>,val conflicts:Int=0,val reasons:Map<String,Int> = emptyMap()) {
+/** Display only. Never use a diagnostic address to authorize a write. */
+data class SyncIssue(val reason:String,val exercise:String="",val setNumber:Int?=null,val range:String="") {
+    companion object {
+        fun address(row:Int,column:Int):String {
+            if(row<0 || column<0) return ""
+            var c=column+1
+            var letters=""
+            while(c>0) { c--;letters=('A'+c%26)+letters;c/=26 }
+            return letters+(row+1)
+        }
+    }
+}
+data class SyncPlan(val cells:List<SyncCell>,val conflicts:Int=0,val reasons:Map<String,Int> = emptyMap(),val issues:List<SyncIssue> = emptyList()) {
     val changes get()=cells.filter { it.cell.before!=it.after }
 }
 
@@ -18,9 +30,22 @@ object AutoWritePlan {
         val cells=mutableListOf<SyncCell>()
         val reasons=linkedMapOf<String,Int>()
         var conflicts=0
-        fun conflict(reason:String) { conflicts++;reasons[reason]=(reasons[reason] ?: 0)+1 }
+        val issues=mutableListOf<SyncIssue>()
+        var exerciseName=""
+        var setNumber:Int?=null
+        var row=plan.day.headerRow
+        var column:Int?=null
+        fun conflict(reason:String,detail:String=reason) {
+            conflicts++;reasons[reason]=(reasons[reason] ?: 0)+1
+            val start=plan.week.startColumn
+            val range=column?.let { SyncIssue.address(row,it) }
+                ?: (SyncIssue.address(row,start)+":"+SyncIssue.address(row,start+5))
+            issues.add(SyncIssue(detail,exerciseName,setNumber,range))
+        }
         fun raw(r:Int,c:Int)=grid.rows.getOrNull(r)?.getOrNull(c).orEmpty()
         fun add(r:Int,value:String,already:Boolean=false,offset:Int=2,fixed:Pair<PlanExercise,PlanSet>?=null) {
+            row=r
+            column=if(offset in 1..2) plan.week.startColumn+offset else null
             val field=when(offset) {
                 1 -> AthleteField.VARIABLE_REPS
                 2 -> if(fixed==null) AthleteField.ACTUAL else AthleteField.FIXED_WEIGHT_ACTUAL
@@ -38,7 +63,7 @@ object AutoWritePlan {
                     val targetCol=col+1;val target=r to targetCol
                     if(raw(r,targetCol).isNotEmpty() || targetCol in grid.hiddenColumns ||
                         target in grid.dateCells || target in owned || grid.merges.any { it.contains(r,targetCol) }) {
-                        conflict("destination");return
+                        column=targetCol;conflict("destination","target_weight");return
                     }
                     cells.add(SyncCell(NoteCell(r,targetCol,""),original,AthleteField.PRESERVE_TARGET_WEIGHT))
                 }
@@ -57,6 +82,7 @@ object AutoWritePlan {
         fun alternateRead(value:String,s:PlanSet,count:Int)=ImportMeasurements.fixedWeightResults(value,s.coachWeight,count,s.resultOffset==1,
             prescribedReps=s.target.reps,literalScalar=s.kg.isBlank())
         for(e in plan.exercises) {
+            exerciseName=e.name;setNumber=null;row=e.row;column=null
             val keys=if(e.warmup) listOf(WorkoutChecklist.key(e)) else e.sets.map { WorkoutChecklist.key(e,it) }
             if(keys.none { it !in reopened && (it in actuals || it in checks) }) continue
             if(e.warmup) {
@@ -67,6 +93,8 @@ object AutoWritePlan {
             if(e.countMismatch || e.sets.size!=e.count || e.sets.isEmpty()) { conflict("layout");continue }
             if(e.layout==Layout.INDIVIDUAL) {
                 for(s in e.sets) {
+                    setNumber=s.index;row=s.row
+                    column=if(s.resultOffset in 1..2) plan.week.startColumn+s.resultOffset else null
                     val k=WorkoutChecklist.key(e,s)
                     if(k in reopened) continue
                     val a=actuals[k]
@@ -94,7 +122,14 @@ object AutoWritePlan {
                 }
                 if(already) continue
                 if(offset !in listOf(1,2)) { conflict("prescription");continue }
-                if(e.sets.withIndex().any { (i,s)->actuals[keys[i]]!=null && (s.durationSeconds!=null || (s.ambiguousReps && !PlanParser.isRange(s.reps))) }) { conflict("prescription");continue }
+                column=plan.week.startColumn+offset
+                val unclear=e.sets.withIndex().firstOrNull { (i,s)->actuals[keys[i]]!=null && (s.durationSeconds!=null || (s.ambiguousReps && !PlanParser.isRange(s.reps))) }
+                if(unclear!=null) {
+                    setNumber=unclear.value.index
+                    column=plan.week.startColumn+1
+                    conflict("prescription",if(unclear.value.durationSeconds!=null) "duration" else "ambiguous")
+                    continue
+                }
                 // Do not remove any measured/marked remote slot, even in a previously owned cell.
                 if(e.sets.withIndex().any { (i,s)->slots[i]==null && s.measurement!=null }) { conflict("remote_slot");continue }
                 val allNumeric=slots.all { it!=null && it!=CompletionMarkers.CHECK }
@@ -117,6 +152,7 @@ object AutoWritePlan {
         // Never create a header or overwrite an external nonempty score.
         if(sessionRpe!=null) {
             val target=SessionRpeWrite.destination(plan,grid)
+            exerciseName="Session RPE";setNumber=null;row=plan.day.headerRow;column=target?.column
             val value=target?.let { SessionRpeWrite.format(it.before,sessionRpe) }
             if(target==null || value==null) conflict("session_rpe_destination")
             else {
@@ -132,6 +168,8 @@ object AutoWritePlan {
         for((key,n) in notes) {
             val (text,baseline)=n
             val exercise=plan.exercises.singleOrNull { it.row==baseline.exerciseRow && ExerciseNames.key(it.name)==key }
+            exerciseName=exercise?.name.orEmpty();setNumber=null
+            row=exercise?.row ?: plan.day.headerRow;column=exercise?.let { plan.week.startColumn+5 }
             if(exercise==null || baseline.fingerprint!=plan.fingerprint) { conflict("note");continue }
             val fresh=NoteWritePreview.capture(plan,exercise,grid)
             if(fresh==null) { conflict("note");continue }
@@ -151,7 +189,7 @@ object AutoWritePlan {
         }
         if(cells.map { it.cell.row to it.cell.column }.distinct().size!=cells.size) return SyncPlan(emptyList(),conflicts+1,reasons+("duplicate_destination" to 1))
         if(!FixedWeightActualWrite.validPairs(plan,cells)) return SyncPlan(emptyList(),conflicts+1,reasons+("invalid_target_pair" to 1))
-        return SyncPlan(cells,conflicts,reasons)
+        return SyncPlan(cells,conflicts,reasons,issues)
     }
 }
 

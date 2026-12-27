@@ -127,3 +127,7 @@ Build 88 (#113) — feature/rep-row-rpe-wheel into integration/feature-testing. 
 ## 2026-12-26 · Public beta 0.3.0-beta.1
 
 Owner requested a public release on main. P1 usability and GL-009 review. See [audit](audits/2026-12-26-public-beta.md). This entry supersedes the former daily archive policy. Valid matching historical blocks persist until explicit refresh or invalidation. The selected coach block remains current via foreground checks. Six demo steps, searchable FAQ, dialog help, DE/EN sync and recovery guidance. See [Google access](GOOGLE_SETUP.md) for the separate audience and verification steps. Google production status has not been confirmed.
+
+## Build 92 · per-file authorization trial (#115)
+
+Only drive.file is requested, excluding previously granted scopes. Use the Android Google Picker for exactly one native Sheet. The optional link filters choices and never grants access. Reselect the connected file before switching or exporting. Keep the same account. Existing grants are not revoked by updating. Enable Google Picker API, Sheets API and Drive API in the same project. Keep the production beta unchanged pending acceptance. Test cancellation, existing connection, cold restart, read, guarded write and export with a disposable copy. No fallback to broad scopes.

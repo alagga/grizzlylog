@@ -1,4 +1,14 @@
-# Google access for the official Android beta
+# Google access for GrizzlyLog 0.3.0 Beta 2
+
+Use the existing pinned Android client, Google Picker, Sheets and Drive APIs. Only drive.file is requested. The user selects a native Google Sheet in Drive. Reselect the existing plan before switching or exporting. Earlier grants can be revoked in Google Account connections. The owner reported publishing the external OAuth app and successfully reauthorizing. No independent review of the console or Google brand verification is claimed.
+
+## Historical implementation notes for Beta 1 and earlier
+
+The broad scopes below apply to legacy builds only. Do not add them to Beta 2.
+
+
+
+### Legacy access
 
 For maintainers only. End users of the signed APK do not create OAuth clients.
 

@@ -534,3 +534,17 @@ Owner requested a public release on main. P1 usability and GL-009 review. See [a
 ### Verified candidate · 0.3.0-beta.1 (91)
 
 The owner requested publication on main. Candidate 44656bca8bdc14c3884df3262c79c0809193b62a passed feature CI [52015095863](https://github.com/alagga/grizzlylog/actions/runs/52015095863), integration CI [52015122313](https://github.com/alagga/grizzlylog/actions/runs/52015122313) and [release validation 52015095855](https://github.com/alagga/grizzlylog/actions/runs/52015095855). The release run confirmed 172 core tests, zero skips or failures, 796 matching DE/EN string keys with format checks, release lint, APK assembly and stable signing. The Android 13 emulator exercised six demo steps, Settings → Help → Frequently asked questions, a search for conflict, then a cold restart in night mode at 1.3 font scale. The empty plan opened with its add button. The first restart assertion missed the literal plus prefix and was corrected before this passing run. No live Google account, coach plan or private data entered the emulator. External OAuth approval, hardware media and long-term field performance remain separate checks.
+
+## Build 92 · per-file authorization trial (#115)
+
+Only drive.file is requested, excluding previously granted scopes. Use the Android Google Picker for exactly one native Sheet. The optional link filters choices and never grants access. Reselect the connected file before switching or exporting. Keep the same account. Existing grants are not revoked by updating. Enable Google Picker API, Sheets API and Drive API in the same project. Keep the production beta unchanged pending acceptance. Test cancellation, existing connection, cold restart, read, guarded write and export with a disposable copy. No fallback to broad scopes.
+
+Verified Build 92 at 4489413b681861c7dc5b8f20e871eb3bfba30afe. Feature 52019449983 and integration 52019919819 passed core tests, assembly, lint and pinned signing. Artifact 17940490130, archive digest, CRC and certificate verified. Standalone APK SHA256 f4e9c88621bb8f248f11cabea1cd2b502d20d4b998a51747b62286dbf12e7baf. Android OAuth and device acceptance still pending per #115. No public release.
+
+## Build 93 · #116 · feature/drive-sync-details from d134c7eb1fe947fa6b214efb75260da36dd9c7d7
+Owner confirmed reauthorization after revocation. Remove the link filter. Show contextual sync blockers with read-only diagnostic locations and direct Sheets navigation. Same guarded writes and drive.file only. Check both locales and test cell links on Android with a disposable plan after CI. No main release.
+
+Verified #117 at integration/feature-testing 72e18b015e9aa39500dfa4978f1f8ab669cdef81. CI 52025232900 passed core tests, assembly, lint and pinned signing. Artifact 17941159216 ZIP SHA, CRC and APK certificate checked. APK SHA256 7269057bb3b94325d806f5b9f329659802d8cad25275607285a36581de55ebf0. DE/EN 810 keys each. Device checks remain open for conflict navigation and large type.
+
+## 0.3.0-beta.2 (94) · 2026-12-27
+Owner requested public GitHub prerelease from Build 93. User confirmed cell navigation helped resolve pre-existing sheet entries. Same app logic, new release identifiers, user documentation and beta workflow target. See [audit](audits/2026-12-27-beta-2.md). Keep the original Android CI. Confirm main release asset before updating Pages.

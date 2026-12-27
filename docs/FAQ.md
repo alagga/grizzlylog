@@ -1,8 +1,12 @@
 # Häufige Fragen
 
-## Warum lehnt Google die Anmeldung ab?
+## Wie verbinde ich den Plan nach dem Update?
 
-Wähle das Konto mit Zugriff auf den Plan. Öffne den Link damit in Sheets. Meldet Google eine Beschränkung auf Testnutzer, liegt die Freigabe beim App-Anbieter. Ein eigenes Cloud-Projekt brauchst du für die offizielle APK nicht.
+Wähle deinen bisherigen Plan einmal unter Trainingspläne in Google Drive aus. Nutze das Konto, mit dem du die Datei in Sheets bearbeiten kannst. Ein Link allein erteilt keine Berechtigung. Bei einem Planwechsel muss der bisherige Plan für den Export zugänglich sein.
+
+## Wie entferne ich frühere Google-Berechtigungen?
+
+Entferne GrizzlyLog in den [Google-Kontoverbindungen](https://myaccount.google.com/connections). Wähle danach deinen Plan in Beta 2 erneut aus. Die Datei bleibt in Drive erhalten.
 
 ## Wann schreibt GrizzlyLog in den Plan?
 
@@ -10,7 +14,7 @@ Automatische Synchronisierung ist standardmäßig aktiv. Für einen ersten Test 
 
 ## Was mache ich bei einem Konflikt?
 
-Prüfe zuerst die Zielzelle in Sheets. Aktualisiere den Plan und vergleiche die Werte. Erst dann erneut synchronisieren. Offline bleiben gespeicherte Sätze lokal. Lösche die App-Daten nicht.
+Tippe auf das Ausrufezeichen. Der Dialog erklärt den Grund und verlinkt, wenn möglich, die betroffene Zelle oder Zeile in Sheets. Lass die Vorgaben deines Coaches unverändert. Aktualisiere den Plan und vergleiche die Werte. Erst dann erneut synchronisieren. Offline bleiben gespeicherte Sätze lokal. Lösche die App-Daten nicht.
 
 ## Wie aktualisiere ich ältere Blöcke?
 

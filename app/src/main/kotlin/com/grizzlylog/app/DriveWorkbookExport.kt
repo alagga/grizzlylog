@@ -20,7 +20,7 @@ class DuplicateWorkbookException:Exception("Workbook already imported")
 /** Official Google export; only explicit, read-only requests, never token persistence,
  * redirects, archive reconstruction or remote mutation. */
 object DriveWorkbookExport {
-    const val SCOPE="https://www.googleapis.com/auth/drive.readonly"
+    const val SCOPE="https://www.googleapis.com/auth/drive.file"
     const val MIME="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     private const val LIMIT=10_000_000
     fun download(id:String,token:String):ByteArray {

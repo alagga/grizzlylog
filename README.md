@@ -1,52 +1,37 @@
-# GrizzlyLog
+<div align="center">
+  <img src="assets/grizzlylog.svg" width="92" alt="" />
+  <h1>GrizzlyLog</h1>
+  <p>Dein Powerlifting-Training auf Android. Dein Coach plant in Google Sheets,<br/>du protokollierst deine Sätze direkt im Gym.</p>
+  <a href="https://github.com/alagga/grizzlylog/releases/download/v0.3.0-beta.2/GrizzlyLog-0.3.0-beta.2.apk"><img src="assets/download.svg" width="268" alt="APK herunterladen · 0.3.0 Beta 2" /></a>
+  <p>Android ab 8.0 · Deutsch &amp; Englisch · <a href="https://github.com/alagga/grizzlylog/releases/tag/v0.3.0-beta.2">Was ist neu?</a></p>
+  <a href="https://github.com/alagga/grizzlylog/releases"><img alt="Downloads aller Versionen" src="https://img.shields.io/github/downloads/alagga/grizzlylog/total?label=Downloads&amp;color=f0c064&amp;labelColor=252525&amp;style=flat-square" /></a>
+</div>
 
-Powerlifting-Training auf Android mit einem Google-Sheets-Plan. Dein Coach pflegt den Plan in Sheets. Im Training erfasst du Sätze, vergleichst die Vorwoche und bereitest Feedback mit Videos vor.
+## Vom Plan zum Training
 
-**[Öffentliche Beta für Android herunterladen](https://github.com/alagga/grizzlylog/releases/tag/v0.3.0-beta.1)** · [Häufige Fragen](docs/FAQ.md) · [Daten und Berechtigungen](docs/PRIVACY.md) · [Änderungen](docs/releases/0.3.0-beta.1.md)
+- **Vor dem Training** wählst du Block und Woche aus und siehst, was du letzte Woche geschafft hast.
+- **Im Training** erfasst du Wiederholungen, Gewicht und RPE. Der Pausentimer läuft mit und du siehst, welche Sätze du filmen sollst.
+- **Danach** schneidest du Videos zu, teilst Feedback mit deinem Coach und verfolgst Volumen und geschätztes 1RM für jede Übungsvariante.
 
-## Erste Schritte
+## So startest du
 
-1. Installiere **GrizzlyLog-0.3.0-beta.1.apk** ab Android 8.0. Bei einem Update der offiziell signierten Testversion kannst du die App-Daten behalten. Erstelle vorher eine vollständige Sicherung.
-2. Probiere die Einführung mit Beispieldaten aus. Sie benötigt kein Google-Konto. Die Einführung und die durchsuchbare FAQ findest du unter **Einstellungen → Hilfe**.
-3. Verwende zuerst eine Kopie deines Plans. **Automatisches Schreiben ist standardmäßig aktiv.** Für lokale Eingaben kannst du es vor dem Verbinden unter **Einstellungen → Training** pausieren. Beim Fortsetzen können bisher gespeicherte passende Einträge übertragen werden.
-4. Füge im Tab Plan den Sheets-Link hinzu und wähle das passende Google-Konto. Prüfe Block, Woche und Importhinweise. Die App erwartet ein [unterstütztes Tabellenlayout](docs/SHEET_CONTRACT.md). Frei aufgebaute Tabellen können unvollständig erkannt werden.
-5. Öffne einen Trainingstag, starte die Einheit und bestätige jeden Satz. Vergleiche beim ersten Sync die Zielzellen in Sheets. Vermeide gleichzeitige Änderungen derselben Zelle.
+1. [APK herunterladen](https://github.com/alagga/grizzlylog/releases/download/v0.3.0-beta.2/GrizzlyLog-0.3.0-beta.2.apk) und installieren. Die Einführung mit Beispieldaten funktioniert ohne Anmeldung.
+2. Unter **Einstellungen → Trainingspläne** deinen Plan in Google Drive auswählen. GrizzlyLog erwartet einen Plan mit Trainingsblöcken, Wochen und Satzvorgaben. Für die Synchronisierung brauchst du Bearbeitungsrechte.
+3. Block und Woche prüfen, den Trainingstag öffnen und den ersten Satz eintragen. Offline bleiben deine Eingaben bis zum Abgleich auf dem Gerät.
 
-**Google-Zugang**  
-Die APK ist öffentlich. Der Zugang zu Sheets hängt zusätzlich vom OAuth-Status des Google-Projekts ab. Bei einer Testnutzer-Sperre kann nur der Anbieter die Freigabe ändern. Für die offizielle APK brauchst du kein eigenes Cloud-Projekt. Für Schreibzugriff benötigst du Bearbeitungsrechte am Plan.
+> [!IMPORTANT]
+> **GrizzlyLog schreibt bestätigte Ergebnisse automatisch in den Plan.** Teste zuerst mit einer Kopie oder pausiere die Synchronisierung vor dem Verbinden unter **Einstellungen → Training**.
 
-## Was die App kann
+**Update von Beta 1?** Erstelle eine Sicherung, installiere das Update über die vorhandene App und wähle deinen bisherigen Plan einmal in Drive aus. Einen Sheets-Link brauchst du nicht mehr.
 
-| Bereich | Funktionen |
-| --- | --- |
-| Plan | Blöcke und Wochen, Importprüfung, gespeicherte Pläne und XLSX-Archive |
-| Training | Vorwoche, Wiederholungen mit halben oder unsauberen Wiederholungen, Gewicht, RPE, Pausentimer und Session-RPE |
-| Feedback | Pflichtvideos, Zuschnitt, Satz- und Übungsfeedback zum manuellen Teilen |
-| Statistik | Last, Volumen, Intensität und geschätztes 1RM nach Übungsvariante |
-| Kalender | Lokale Trainings und Wettkämpfe mit Versuchen |
+## Hilfe
 
-Der ausgewählte Block wird automatisch aktualisiert. Gespeicherte ältere Blöcke werden beim Start lokal geladen. Nach nachträglichen Änderungen in alten Wochen nutze **Plan → ⋮ → Alle Blöcke synchronisieren**. Offline gespeicherte Ergebnisse bleiben lokal, bis der Abgleich gelingt.
+Tippe bei einem Sync-Problem auf das **Ausrufezeichen**. Wenn die App die Stelle zuordnen kann, öffnest du die betroffene Zelle direkt in Sheets.
 
-## Entwicklung und Fehlerberichte
+[Häufige Fragen](docs/FAQ.md) · [Datenschutz](https://alagga.github.io/grizzlylog/privacy.html) · [Fehler melden](https://github.com/alagga/grizzlylog/issues) · [Website](https://alagga.github.io/grizzlylog/)
 
-Nutze für Fehlerberichte die [Issues](https://github.com/alagga/grizzlylog/issues) mit Version, Android-Version und anonymisierten Schritten. Bitte keine echten Trainingsdaten, Sicherungen oder Tabellenlinks veröffentlichen.
+Bitte veröffentliche keine Tabellenlinks, Videos oder persönlichen Trainingsdaten in Fehlerberichten.
 
-JDK 17, Gradle 8.9 und Android SDK 35. Für einen lokalen Build im Projektverzeichnis:
+---
 
-```sh
-gradle --no-daemon :core:test :app:assembleDebug :app:lintDebug
-```
-
-Eigene Builds benötigen einen zum Zertifikat passenden OAuth-Client. [Google-Konfiguration](docs/GOOGLE_SETUP.md) · [Signatur](docs/SIGNING.md) · [Audit und Testgrenzen](docs/audits/2026-12-26-public-beta.md) · [Architektur](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md)
-
-## Lizenz / License
-
-Copyright © 2026 alagga and GrizzlyLog contributors.
-
-GrizzlyLogs eigener Quellcode steht unter der **GNU General Public License, Version 3 (GPL-3.0-only)**. Der vollständige Lizenztext befindet sich in [LICENSE](LICENSE). Nutzung, Änderungen und Weitergabe (auch kommerziell) sind nach den Bedingungen der GPL erlaubt. Insbesondere müssen bei Weitergabe die vorgeschriebenen Lizenz- und Copyright-Hinweise erhalten bleiben und der entsprechende Quellcode nach Maßgabe der GPL verfügbar sein. Drittanbieterbestandteile behalten ihre jeweiligen Lizenzen.
-
-Der Projektname und das Logo sind keine pauschale Markenlizenz. Unabhängige Forks dürfen keine offizielle Herkunft oder Unterstützung durch das GrizzlyLog-Projekt vortäuschen. Sachliche Bezugnahmen und Rechte aus der GPL bleiben unberührt; eine eingetragene Marke wird nicht behauptet.
-
-GrizzlyLog's original code is licensed under GPL-3.0-only. Third-party components retain their respective licenses. Independent forks must not imply official affiliation or endorsement. See [LICENSE](LICENSE).
-
-AndroidX Media3 video trimming dependency: [third-party notices](THIRD_PARTY_NOTICES.md).
+© 2026 alagga und GrizzlyLog-Mitwirkende · [GPL-3.0-only](LICENSE) · [Drittanbieter](THIRD_PARTY_NOTICES.md) · [Lizenz und Logo](docs/PROJECT.md)

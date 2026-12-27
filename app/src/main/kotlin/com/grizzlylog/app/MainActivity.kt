@@ -226,6 +226,10 @@ class MainActivity : ComponentActivity() {
     }
     private var autoPaused by mutableStateOf(false)
     private var autoWriting by mutableStateOf(false)
+    private data class SyncWarning(val sheet:String,val tab:SheetTab,val label:String,val issue:SyncIssue)
+    private var syncWarnings by mutableStateOf<List<SyncWarning>>(emptyList())
+    private fun warning(sheet:String,tab:SheetTab,plan:PlannedDay,issue:SyncIssue)=
+        SyncWarning(sheet,tab,listOf(tab.name,plan.week.label,plan.day.title,issue.exercise).filter { it.isNotBlank() }.joinToString(" · "),issue)
     private var autoStatus by mutableStateOf<Int?>(null)
     private var autoFailures=0
     private var autoRetryAt=0L
@@ -389,28 +393,35 @@ class MainActivity : ComponentActivity() {
         val matchedIds=matched.map { it.first.id }.toSet()
         val identityConflicts=sessions.count { s->s.sheetScope==PlanParser.digest(sid) && s.context in contexts && s.id !in matchedIds &&
             (s.sets.isNotEmpty() || s.checkedItems.isNotEmpty() || s.personalNotes.isNotEmpty() || (s.finished && s.rpe.isNotBlank())) }
+        val warnings=mutableListOf<SyncWarning>()
         var conflicts=identityConflicts>0
+        if(conflicts) warnings.add(SyncWarning(sid,tab,tab.name,SyncIssue("identity")))
         if(conflicts) diagnostics.event("auto_sync_plan_session_identity",identityConflicts)
         var job:AutoJob?=null
         for((s,p) in matched) {
             val state=syncLedger.state(sid,tab.id,s)
-            if(state.blocked || state.inFlight) { conflicts=true;diagnostics.event("auto_sync_plan_journal");continue }
+            if(state.blocked || state.inFlight) { warnings.add(warning(sid,tab,p,SyncIssue("journal")));conflicts=true;diagnostics.event("auto_sync_plan_journal");continue }
             val actuals=p.exercises.flatMap { e->e.sets.mapNotNull { set->
                 val k=WorkoutChecklist.key(e,set)
                 s.sets[k]?.takeIf { k !in s.reopenedKeys && it.name==e.name && it.number==set.index && it.total==e.sets.size }?.let { k to it.actual }
             } }.toMap()
             if(s.personalNotes.values.any { it.writeBaseline==null && it.text.isNotBlank() }) {
-                conflicts=true;diagnostics.event("auto_sync_plan_note_baseline")
+                warnings.add(warning(sid,tab,p,SyncIssue("note")));conflicts=true;diagnostics.event("auto_sync_plan_note_baseline")
             }
             val notes=s.personalNotes.mapNotNull { (k,n)->n.writeBaseline?.let { k to (n.text to it) } }.toMap()
             val batch=AutoWritePlan.build(p,data.grid,actuals,s.checkedItems-s.sets.keys,s.reopenedKeys,notes,state.owned,sessionRpe=s.rpe.takeIf { s.finished }?.let(PlanParser::decimal))
             if(batch.conflicts>0) {
                 conflicts=true
+                batch.issues.ifEmpty { listOf(SyncIssue("layout")) }.forEach { issue->
+                    warnings.add(warning(sid,tab,p,issue))
+                    if(issue.reason in setOf("duration","ambiguous","prescription")) diagnostics.event("auto_sync_detail_"+issue.reason)
+                }
                 batch.reasons.forEach { (reason,count)->diagnostics.event("auto_sync_plan_"+reason,count) }
             }
             if(batch.changes.isNotEmpty()) { job=AutoJob(sid,tab,s,p,data,batch,tabs,selectedFetchedAt);break }
         }
         if(job==null) {
+            syncWarnings=warnings.distinct()
             cleanGrid=data;cleanRevision=writeRevision;cleanTab=tab.id;cleanSheet=sid
             cleanStatus=if(conflicts) R.string.auto_sync_conflict else R.string.auto_sync_idle
             autoStatus=cleanStatus;return
@@ -421,7 +432,7 @@ class MainActivity : ComponentActivity() {
         val current:AutoJob=job
         autoJob=current;autoWriting=true;autoStatus=R.string.auto_sync_running
         diagnostics.event("auto_sync_requested",current.batch.changes.size)
-        val auth=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets"))).build()
+        val auth=fileAuthorization()
         // Non-Activity-scoped listeners allow a final flush on leaving the screen.
         Identity.getAuthorizationClient(this).authorize(auth).addOnSuccessListener { result->
             runOnUiThread {
@@ -517,6 +528,9 @@ class MainActivity : ComponentActivity() {
                         autoStatus=R.string.auto_sync_wait
                         scheduleAutoRetry()
                     } else {
+                        syncWarnings=j.batch.changes.map { change->
+                            warning(j.sheet,j.tab,j.plan,SyncIssue("unverified",range=SyncIssue.address(change.cell.row,change.cell.column)))
+                        }
                         autoStatus=R.string.auto_sync_conflict
                         // A verified but unpatchable result requires refresh; do not loop on old cache.
                         if(result==TestWriteResult.VERIFIED) {
@@ -571,7 +585,7 @@ class MainActivity : ComponentActivity() {
         supersedeBackgroundRead();pauseArchiveForWrite()
         pendingWrite=req;busy=true
         diagnostics.event("write_test_requested")
-        val auth=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets"))).build()
+        val auth=fileAuthorization()
         Identity.getAuthorizationClient(this).authorize(auth).addOnSuccessListener(this) { result->
             if(isDestroyed || pendingWrite!==req) return@addOnSuccessListener
             if(result.hasResolution()) {
@@ -1150,8 +1164,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun authorizeStatistics(req:StatisticsRequest) {
         statisticsRequest=req;statisticsImporting=true;statisticsOperation=OperationProgress(R.string.progress_authorize)
-        val scopes=listOf(Scope("https://www.googleapis.com/auth/spreadsheets.readonly"),Scope(DriveWorkbookExport.SCOPE))
-        val auth=AuthorizationRequest.builder().setRequestedScopes(scopes).build()
+        val auth=fileAuthorization()
         Identity.getAuthorizationClient(this).authorize(auth).addOnSuccessListener { result->
             runOnUiThread {
                 if(isDestroyed || statisticsRequest!==req) return@runOnUiThread
@@ -1244,7 +1257,7 @@ class MainActivity : ComponentActivity() {
             reviewRecheck=ReviewRecheck(sheet,tabId,message=message)
             diagnostics.event("review_recheck_failed")
         }
-        val req=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/spreadsheets.readonly"))).build()
+        val req=fileAuthorization()
         Identity.getAuthorizationClient(this).authorize(req).addOnSuccessListener(this) { result ->
             val access=result.accessToken
             if(result.hasResolution() || access.isNullOrBlank()) { failed(R.string.reconnect_needed);return@addOnSuccessListener }
@@ -1499,6 +1512,62 @@ class MainActivity : ComponentActivity() {
     private fun cacheArchive(p:CachedPlan) {
         runCatching { archive.save(p) }.onFailure { diagnostics.event("archive_cache_failed") }
     }
+    private fun fileAuthorization(picker:Boolean=false):AuthorizationRequest {
+        val builder=AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope(DriveWorkbookExport.SCOPE)))
+            .setOptOutIncludingGrantedScopes(true)
+        if(picker) {
+            builder.setPrompt(AuthorizationRequest.Prompt.CONSENT)
+                .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_OAUTH_TRIGGER,"true")
+                .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_MIMETYPES,
+                    "application/vnd.google-apps.spreadsheet")
+        }
+        return builder.build()
+    }
+
+    private var picking=false
+    private fun endPick(error:Boolean=false) {
+        if(!picking) return
+        picking=false;busy=false
+        if(error) toast(R.string.picker_drive_failed)
+    }
+    private fun acceptPick(result:com.google.android.gms.auth.api.identity.AuthorizationResult) {
+        if(!picking || isDestroyed) return
+        val id=result.tokenResponseParams?.getString("picked_file_ids")
+        val access=result.accessToken
+        if(id.isNullOrBlank() || access.isNullOrBlank() ||
+            SpreadsheetLink.parse(id)!=id || id.contains('/')) {
+            endPick(true);return
+        }
+        endPick()
+        if(!backupAllowed) { toast(R.string.plan_library_busy);return }
+        refresh("https://docs.google.com/spreadsheets/d/"+id+"/edit",true,pickedAccess=access)
+    }
+    private val pickerLauncher=registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result->
+        if(picking) {
+            val data=result.data
+            if(result.resultCode!=RESULT_OK || data==null) endPick()
+            else runCatching { acceptPick(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data)) }
+                .onFailure { endPick(true) }
+        }
+    }
+    private fun pickSpreadsheet() {
+        if(!backupAllowed || picking) { toast(R.string.plan_library_busy);return }
+        if(!online()) { toast(R.string.offline_sync);return }
+        picking=true;busy=true
+        runCatching {
+            Identity.getAuthorizationClient(this).authorize(fileAuthorization(true))
+                .addOnSuccessListener { result->
+                    if(!isDestroyed && picking) runCatching {
+                        if(result.hasResolution()) {
+                            val intent=requireNotNull(result.pendingIntent)
+                            pickerLauncher.launch(IntentSenderRequest.Builder(intent.intentSender).build())
+                        } else acceptPick(result)
+                    }.onFailure { endPick(true) }
+                }.addOnFailureListener { if(!isDestroyed) endPick(true) }
+        }.onFailure { endPick(true) }
+    }
+
     private val authLauncher=registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         try {
             val data=result.data
@@ -1631,13 +1700,13 @@ class MainActivity : ComponentActivity() {
         busy=false;request=null;token=null;fullArchiveRequested=false;switchProgress=null;status=message;offline=imported!=null && !online()
         diagnostics.event("refresh_failed")
     }
-    private fun refresh(url:String=link,interactive:Boolean=false,target:Int?=null,manualExport:ByteArray?=null) {
+    private fun refresh(url:String=link,interactive:Boolean=false,target:Int?=null,manualExport:ByteArray?=null,pickedAccess:String?=null) {
         if(backupBusy || !cacheReady || actionsBlocked || saving || url.isBlank()) return
         if(autoWriting || busy && !interactive) return
         // The archive already uses the network; automatic polling must not compete for quota.
         if(!interactive && archiveState.syncing && archiveJobNetwork) return
         val id=SpreadsheetLink.parse(url)?.takeUnless { WorkbookStore.isNative(it) }
-        if(id==null) { if(interactive) status=R.string.link_error;return }
+        if(id==null) { if(interactive) status=R.string.picker_drive_failed;return }
         if(id!=sheetId && (statisticsImporting || statisticsLoading || detachedReviewLoading || archiveState.syncing)) {
             if(interactive) toast(R.string.plan_library_busy)
             return
@@ -1668,10 +1737,8 @@ class MainActivity : ComponentActivity() {
         diagnostics.event(if(interactive) "connect_requested" else "auto_refresh_requested")
         busy=true;status=null
         if(interactive && (replacing || priorId==null)) switchProgress=OperationProgress(R.string.progress_authorize)
-        val scope=if(interactive && !autoPaused) "https://www.googleapis.com/auth/spreadsheets" else "https://www.googleapis.com/auth/spreadsheets.readonly"
-        val scopes=mutableListOf(Scope(scope))
-        if(read.driveExport && read.manualExport==null) scopes.add(Scope(DriveWorkbookExport.SCOPE))
-        val req=AuthorizationRequest.builder().setRequestedScopes(scopes).build()
+        if(pickedAccess!=null) { authorized(pickedAccess);return }
+        val req=fileAuthorization()
         Identity.getAuthorizationClient(this).authorize(req)
             .addOnSuccessListener(this) { result ->
                 if(request!==read || isDestroyed) return@addOnSuccessListener
@@ -2103,8 +2170,37 @@ class MainActivity : ComponentActivity() {
                         dismissButton={TextButton(onClick={finishTarget=null}){Text(stringResource(android.R.string.cancel))}})
                 }
                 if(autoRetry) {
-                    AlertDialog(onDismissRequest={autoRetry=false},title={FeatureTitle(stringResource(R.string.auto_sync_now),R.string.help_train_sync_body)},
-                        text={Text(stringResource(R.string.auto_sync_retry_info))},
+                    AlertDialog(onDismissRequest={autoRetry=false},title={FeatureTitle(stringResource(R.string.sync_details),R.string.help_train_sync_body)},
+                        text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                            val current=syncWarnings.filter { it.sheet==sheetId && it.tab==chosen }
+                            if(current.isEmpty()) Text(stringResource(R.string.sync_unknown))
+                            current.forEach { item->
+                                val issue=item.issue
+                                val suffix=if(issue.setNumber!=null) stringResource(R.string.sync_set_number,issue.setNumber.toString()) else ""
+                                Text(item.label+if(suffix.isEmpty()) "" else " "+suffix,style=MaterialTheme.typography.titleSmall)
+                                Text(stringResource(when(issue.reason) {
+                                    "duration" -> R.string.sync_duration
+                                    "ambiguous" -> R.string.sync_ambiguous
+                                    "prescription" -> R.string.sync_prescription
+                                    "roundtrip" -> R.string.sync_format
+                                    "target_weight" -> R.string.sync_weight
+                                    "remote_slot" -> R.string.sync_group
+                                    "session_rpe_destination","session_rpe_conflict" -> R.string.sync_score
+                                    "note" -> R.string.sync_note
+                                    "layout","identity" -> R.string.sync_layout
+                                    "destination" -> R.string.sync_destination
+                                    else -> R.string.sync_unknown
+                                }))
+                                if(issue.range.isNotEmpty()) TextButton(onClick={
+                                    val uri=Uri.parse("https://docs.google.com/spreadsheets/d/"+item.sheet+"/edit#gid="+item.tab.id+"&range="+issue.range)
+                                    runCatching { startActivity(Intent(Intent.ACTION_VIEW,uri)) }.onFailure { toast(R.string.network_error) }
+                                }) { Text(stringResource(R.string.sync_open_range,issue.range)) }
+                            }
+                            Text(stringResource(R.string.auto_sync_retry_info),style=MaterialTheme.typography.bodySmall)
+                            TextButton(enabled=!autoWriting && !actionsBlocked && !saving,onClick={autoRetry=false;refresh(interactive=true)}) {
+                                Text(stringResource(R.string.refresh_plan))
+                            }
+                        }},
                         confirmButton={TextButton(enabled=!autoWriting && !actionsBlocked && !saving,onClick={autoRetry=false;retryAutoSync()}) {
                             Text(stringResource(R.string.auto_sync_now))
                         }},
@@ -2355,9 +2451,9 @@ class MainActivity : ComponentActivity() {
                 val canImport=backupAllowed
                 ArchiveSettingsScreen(statisticsSources.filter { it.id!=sheetId && it.id!=SpreadsheetLink.parse(link) },sheetId,statisticsLoading,statisticsImporting,detachedReviewLoading,canImport,
                     ::openDetachedReview,Modifier.fillMaxSize(),
-                    currentTitle=connectedTitle,currentBlock=chosen?.name,link=link,hidden=hiddenPlans,onVisible=::setPlanVisible,
+                    currentTitle=connectedTitle,currentBlock=chosen?.name,hidden=hiddenPlans,onVisible=::setPlanVisible,
                     currentArchive=archiveState.takeIf { it.sheet==sheetId },
-                    onConnect={url->refresh(url,true)},onCurrentReview={activeReview=true},
+                    onConnect=::pickSpreadsheet,onCurrentReview={activeReview=true},
                     onImportXlsx={importXlsx.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/octet-stream"))},
                      onExportCurrent={sheetId?.let { downloadGoogleOriginal(it,connectedTitle.ifBlank { getString(R.string.plan_library_current) },true) }},
                     onDownloadOriginal={source->downloadGoogleOriginal(source.id,source.title)},onRemove=::removeArchivedPlan)
