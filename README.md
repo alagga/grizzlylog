@@ -7,6 +7,13 @@
   <a href="https://github.com/alagga/grizzlylog/releases"><img alt="Downloads aller Versionen" src="https://img.shields.io/github/downloads/alagga/grizzlylog/total?label=Downloads&amp;color=f0c064&amp;labelColor=252525&amp;style=flat-square" /></a>
 </div>
 
+<p align="center">
+  <a href="assets/screenshots/plan.png"><img src="assets/screenshots/plan.png" width="31%" alt="Trainingsplan mit abgeschlossener und anstehender Woche" /></a>
+  <a href="assets/screenshots/workout.png"><img src="assets/screenshots/workout.png" width="31%" alt="Kniebeuge und Bankdrücken mit Satzvorgaben und Vorwochenwerten" /></a>
+  <a href="assets/screenshots/statistics.png"><img src="assets/screenshots/statistics.png" width="31%" alt="Verlauf des geschätzten Maximalgewichts für Kniebeuge und Bankdrücken" /></a>
+</p>
+<p align="center"><sub>Trainingsplan · Satzeingabe · Statistik &nbsp;|&nbsp; Beispieldaten · Zum Vergrößern antippen</sub></p>
+
 ## Vom Plan zum Training
 
 - **Vor dem Training** wählst du Block und Woche aus und siehst, was du letzte Woche geschafft hast.
