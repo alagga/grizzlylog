@@ -2,7 +2,7 @@
 Read AGENTS.md, PRODUCT.md, SHEET_CONTRACT.md, DESIGN_SYSTEM.md, ARCHITECTURE.md, ROADMAP.md, GOOGLE_SETUP.md and this file before continuing in any chat.
 ## 2026-12-29 · Build 96 · GL-034
 
-feature/structure-based-blocks targets integration/feature-testing. Replace the Build 95 name exception with layout checks for live and local files. Recheck the selected grid and retain hidden section boundaries. Pending CI and Android refresh with arbitrary titles and hidden days. No release.
+feature/structure-based-blocks targets integration/feature-testing. Replace the Build 95 name exception with layout checks for live and local files. Recheck the selected grid and retain hidden section boundaries. PR #121 (28def1f9b1a5c2e04a426495b01069216d81c2ec) passed push and PR checks. Integration e0c738a461fe52778bf2e9d6be38e7bd6ea98fdf passed [CI 52538229892](https://github.com/alagga/grizzlylog/actions/runs/52538229892) including core tests, assembly, lint and pinned signing. Verified artifact 18151808217 and APK SHA-256 0b0988c456fb2430a5ab7f668b5b1a82df507de287893b06ea67c515ed07f25c. Android cloud refresh and local import with arbitrary titles and hidden days remain untested on device. No release.
 
 ## 2026-12-29 · Build 95 · Transition weeks
 
