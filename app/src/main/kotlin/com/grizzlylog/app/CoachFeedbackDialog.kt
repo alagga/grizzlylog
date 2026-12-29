@@ -52,7 +52,7 @@ fun CoachFeedbackDialog(session:LocalSession,name:String?,review:Boolean,allowLa
             if(review && !hasText) TextButton(onClick={persist("declined")},enabled=!saving) {Text(stringResource(R.string.feedback_decline))}
         }},
         confirmButton={TextButton(enabled=!saving && (!review || hasText),onClick={persist(if(review) "confirmed" else null)}) {
-            Text(stringResource(R.string.save_local))
+            Text(stringResource(R.string.save_device_only))
         }},
         dismissButton={if(!review || !allowLater) TextButton(enabled=!saving,onClick={if(singleKey==null) onClose() else persist(null)}) {Text(stringResource(if(singleKey!=null) R.string.feedback_later else android.R.string.cancel))}})
 }

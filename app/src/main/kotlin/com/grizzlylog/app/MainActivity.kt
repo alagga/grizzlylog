@@ -2173,7 +2173,7 @@ class MainActivity : ComponentActivity() {
                             saveTimingSession(finishing.copy(rpe=rpe,finished=true,timing=finishing.timing.finish(System.currentTimeMillis()))) { ok->
                                 if(ok){finishTarget=null;workoutOpen=false;workoutId=null;diagnostics.event("session_finished");refreshAfterWorkout()}
                             }
-                        }){Text(stringResource(R.string.save_local))}},
+                        }){Text(stringResource(R.string.save))}},
                         dismissButton={TextButton(onClick={finishTarget=null}){Text(stringResource(android.R.string.cancel))}})
                 }
                 if(autoRetry) {

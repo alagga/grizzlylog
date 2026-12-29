@@ -139,7 +139,7 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
                 Card(onClick={selected=if(selected==w.id) null else w.id},modifier=Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset)) {
                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Text(w.block+" · "+w.week+" · "+w.day,style=MaterialTheme.typography.titleMedium)
-                        Text(stringResource(if(w.finished) R.string.finished_local else R.string.draft_local))
+                        Text(stringResource(if(w.finished) R.string.workout_completed else R.string.workout_draft))
                         if(w.timing.startedAt!=null) Text(stringResource(R.string.workout_duration,formatWorkoutTime(w.timing.elapsed(System.currentTimeMillis()))))
                         if(w.rpe.isNotBlank()) Text("Session RPE: "+w.rpe)
                         Text(stringResource(R.string.history_set_count,w.sets.size))
