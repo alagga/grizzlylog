@@ -55,12 +55,11 @@ fun historyEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<Archive
     return local+imported
 }
 data class WorkoutNoteHistory(val id:String,val key:String,val block:String,val week:String,val day:String,val text:String,val updated:Long?=null,val revision:Boolean=false,val sessionId:String?=null)
-fun earlierWorkout(block:String,week:String,currentBlock:String,currentWeek:String):Boolean {
-    val b=PlanSelection.number(block) ?: return false
-    val current=PlanSelection.number(currentBlock) ?: return false
-    if(b!=current) return b<current
-    val w=Regex("[0-9]+").find(week)?.value?.toIntOrNull() ?: return false
-    val cw=Regex("[0-9]+").find(currentWeek)?.value?.toIntOrNull() ?: return false
+fun earlierWorkout(block:String,week:String,currentBlock:String,currentWeek:String,
+                   order:HistoryBlockOrder,currentId:Int?):Boolean {
+    if(block!=currentBlock) return order.earlier(block,null,currentBlock,currentId)
+    val w=ExerciseHistoryScope.weekNumber(week) ?: return false
+    val cw=ExerciseHistoryScope.weekNumber(currentWeek) ?: return false
     return w<cw
 }
 fun workoutNoteEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<ArchivedBlock>):List<WorkoutNoteHistory> {

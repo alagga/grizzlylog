@@ -2085,6 +2085,7 @@ class MainActivity : ComponentActivity() {
                 val saved=if(context!=null && plan!=null) sessions.firstOrNull { it.context==context && it.planFingerprint==plan.fingerprint && (workoutId==null || it.id==workoutId) } else null
                 val fresh=remember(context,plan?.fingerprint) { if(context!=null && plan!=null) LocalSession.fresh(context,chosen!!.name,(discovery!!.days.indexOf(day)+1).coerceAtLeast(1),plan) else null }
                 val active=remember(saved,fresh,workoutId,plan,scope) { (saved ?: fresh?.takeIf { workoutId==null })?.let { if(plan!=null) it.withPlan(plan) else it }?.let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it } }
+                val historyOrder=remember(tabs) { HistoryBlockOrder(tabs.map { BlockEntry(it.id,it.name) }) }
                 var workoutHistory by remember(sheetId) { mutableStateOf<List<HistoryEntry>>(emptyList()) }
                 var workoutNotes by remember(sheetId) { mutableStateOf<List<WorkoutNoteHistory>>(emptyList()) }
                 LaunchedEffect(workoutOpen,sessions,sheetId,chosen,projection,archiveState.blocks) {
@@ -2305,7 +2306,7 @@ class MainActivity : ComponentActivity() {
                         screen==1 && workoutOpen && plan!=null && active!=null && data!=null -> WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },{ s,done->saveTimingSession(s,done) },
                             ::openExerciseLink,
                             ::selectVideoKey,{ feedbackDay=active.id;screen=2;workoutOpen=false;scheduleAutoSync(flush=true) },::copyText,{ event->diagnostics.event(event) },{changeWorkoutPause(active)},
-                            {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp),restEnabled,restAsked,::setRestPreference,workoutHistory,workoutNotes,priorActuals,chosen?.id,data.grid)
+                            {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp),restEnabled,restAsked,::setRestPreference,workoutHistory,workoutNotes,priorActuals,chosen?.id,data.grid,historyOrder)
                         screen==1 -> TrainingWeekScreen(chosen?.name.orEmpty(),groups,trainingColumn,weekItems,running,saving||actionsBlocked,
                             {col->trainingWeek=col},
                             {item->detailContext=item.context;workoutOpen=false},

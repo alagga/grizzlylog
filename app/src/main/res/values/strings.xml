@@ -652,7 +652,7 @@
     <string name="help_train_record_title">Confirm a set</string>
     <string name="help_train_record_body">Tap the check to save or reopen a set. Without measurements only completion and prescribed reps remain visible.\nSelect Session RPE to finish. It describes the entire workout.</string>
     <string name="help_train_history_title">History and notes</string>
-    <string name="help_train_history_body">The previous week shows the same exercise on the same training day. Open further history when needed. Personal notes stay editable; older versions remain in history. Coach feedback is separate: add optional notes for required or filmed sets and the exercise overall.\nTriangles mark new or changed exercises and extra sets compared with last week.</string>
+    <string name="help_train_history_body">The previous week shows the same exercise on the same training day. Entire history shows earlier sessions of the same variant across loaded blocks in the order shown in the block picker. Personal notes stay editable; older versions remain in history. Coach feedback is separate: add optional notes for required or filmed sets and the exercise overall.\nTriangles mark new or changed exercises and extra sets compared with last week.</string>
     <string name="help_train_video_title">Videos and set options</string>
     <string name="help_train_video_body">Red: video required. Green: video selected. Tap to select or replace; hold the green camera to unlink. The original stays intact. Tap or hold the set number for more options.\nAfter a required set you can enter feedback immediately. Review all set notes and overall feedback when the exercise ends.</string>
     <string name="help_train_timer_title">Timer and finish</string>
