@@ -107,7 +107,7 @@ class StatisticsArchive(context:Context) {
                                      projectionProgress:(Int,Int)->Unit={_,_->},saving:()->Unit={}):StatisticsSource {
         val id=WorkbookStore.nativeId(bytes)
         if(prefs.contains(id) || workbooks.duplicate(bytes,id)) throw DuplicateWorkbookException()
-        val sheets=XlsxWorkbook.read(bytes,readProgress).filterNot { it.hidden }
+        val sheets=XlsxWorkbook.read(bytes,readProgress).filter { !it.hidden && GridDiscovery.hasBlockStructure(it.grid) }
         val tabs=sheets.map { SheetTab(it.id,it.name) }
         val candidates=PlanSelection.blocks(tabs.map { BlockEntry(it.id,it.name) }).map { it.id }.toSet()
         require(candidates.isNotEmpty())
@@ -116,7 +116,7 @@ class StatisticsArchive(context:Context) {
         }
         val plan=RetainedPlan(id,title.take(200).ifBlank { "Excel" },plans.size,plans)
         val result=source(plan,progress=projectionProgress)
-        require(result.blocks.any { it.projection.discovery.days.isNotEmpty() } || plans.any { PlanSelection.number(it.tab.name)!=null })
+        require(result.blocks.any { it.projection.discovery.days.isNotEmpty() })
         saving()
         workbooks.restore(id,WorkbookFiles(bytes),alreadyValidated=true)
         retain(plan,preferExisting=true)
@@ -225,7 +225,7 @@ class StatisticsArchive(context:Context) {
         val known=plan.snapshots.associateBy { it.tab.id }
         val oldEdited=if(workbooks.hasEdited(plan.id) && prefs.contains(plan.id)) retained(plan.id).snapshots.associateBy { it.tab.id } else emptyMap()
         val snapshots=candidates.mapNotNull { b->
-            val sheet=sheets[b.title] ?: return@mapNotNull null
+            val sheet=sheets[b.title]?.takeIf { GridDiscovery.hasBlockStructure(it.grid) } ?: return@mapNotNull null
             val tab=tabs.single { it.id==b.id }
             oldEdited[tab.id]?.takeIf { it.tab==tab } ?: reconcile(known[tab.id],CachedPlan(plan.id,tab,tabs,
                 ImportedGrid(sheet.grid,sheet.red,sheet.links),known[tab.id]?.names.orEmpty(),System.currentTimeMillis()))

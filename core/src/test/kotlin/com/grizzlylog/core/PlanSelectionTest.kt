@@ -2,31 +2,30 @@ package com.grizzlylog.core
 import kotlin.test.*
 
 class PlanSelectionTest {
-    @Test fun blockOrderingAndNewIds() {
-        val tabs=listOf(BlockEntry(1,"Block 9"),BlockEntry(2,"Block 21 "),BlockEntry(3,"RPE Table Calculator"),BlockEntry(4,"Block 10"),BlockEntry(5,"Post Wettkampf"))
-        assertEquals(listOf(2,4,1,5),PlanSelection.blocks(tabs).map { it.id })
-        assertEquals(setOf(2),PlanSelection.newBlocks(setOf(1,4,5),tabs))
-        assertTrue(PlanSelection.newBlocks(emptySet(),tabs).isEmpty())
+    @Test fun structuralCatalogKeepsNamesAndExcludesEvenNumberedHelpers() {
+        val standard=Grid(listOf(listOf("Order","Freitag","Woche 1"),
+            listOf("Nr","Übung","Sätze","Wdh","Ist-Kg","Ziel-Kg","RPE","Notizen")))
+        val legacy=Grid(listOf(listOf("Woche 1"),listOf("Montag"),
+            listOf("Übung","Schema","Ist Gewicht","Ziel Gewicht","Wdh","Ist RPE","Ziel RPE","Erklärungen")))
+        val helper=Grid(listOf(listOf("Order","Test","Woche 1"),listOf("Nr","Übung","Sätze","Wdh","RPE")))
+        val tabs=listOf(BlockEntry(1,"Block 99") to helper,BlockEntry(2,"Coach's Plan ") to standard,
+            BlockEntry(3,"Block 8") to standard,BlockEntry(4,"Übergangswoche ") to standard,
+            BlockEntry(5,"Block 7") to legacy,BlockEntry(6,"Post Wettkampf") to helper)
+        val accepted=tabs.filter { GridDiscovery.hasBlockStructure(it.second) }.map { it.first }
+        val blocks=PlanSelection.blocks(accepted)
+        assertEquals(listOf(2,3,4,5),blocks.map { it.id })
+        assertEquals("Coach's Plan ",blocks.first().title)
+        assertEquals(blocks,PlanSelection.blocks(accepted.asReversed()))
+        assertEquals(setOf(2),PlanSelection.newBlocks(setOf(3,4,5),accepted))
+        assertTrue(PlanSelection.newBlocks(emptySet(),accepted).isEmpty())
+        assertFalse(GridDiscovery.hasBlockStructure(Grid(emptyList())))
+        assertFalse(GridDiscovery.hasBlockStructure(Grid(listOf(listOf("Woche 1","Übung","RPE")))))
+        assertTrue(GridDiscovery.hasBlockStructure(Grid(List(60) { emptyList<String>() }+standard.rows)))
     }
-    @Test fun transitionWeekPreservesSheetIdentityAndBecomesCurrent() {
-        val transition=BlockEntry(41,"Übergangswoche ")
-        val tabs=listOf(BlockEntry(6,"Calculator"),transition,BlockEntry(1,"Block 8"),BlockEntry(2,"Block 7"),BlockEntry(3,"Post Wettkampf"))
-        val blocks=PlanSelection.blocks(tabs)
-        assertEquals(listOf(41,1,2,3),blocks.map { it.id })
-        assertEquals("Übergangswoche ",blocks.first().title)
-        assertNull(PlanSelection.number(transition.title))
-        assertEquals(setOf(41),PlanSelection.newBlocks(setOf(1,2,3),tabs))
-        assertEquals(blocks,PlanSelection.blocks(tabs.asReversed()))
-        assertEquals(blocks,PlanSelection.blocks(blocks))
-    }
-    @Test fun newerBlockTakesPriorityAndUnrelatedTabsStayOut() {
-        val tabs=listOf(BlockEntry(1,"Block 9"),BlockEntry(2," ÜBERGANGS-WOCHE "),BlockEntry(3,"Block 8"),
-            BlockEntry(4,"Übergangswoche Notizen"),BlockEntry(5,"Calculator"))
-        assertEquals(listOf(1,2,3),PlanSelection.blocks(tabs).map { it.id })
-        assertEquals(listOf(1,2,3),PlanSelection.blocks(tabs.asReversed()).map { it.id })
-        assertEquals(listOf(2),PlanSelection.blocks(tabs.filter { it.id in setOf(2,4,5) }).map { it.id })
-        assertTrue(PlanSelection.isTransition("Uebergangswoche"))
-        assertEquals(tabs.takeLast(2),PlanSelection.blocks(tabs.takeLast(2)))
+    @Test fun customOnlyTabsKeepPhysicalOrder() {
+        val tabs=listOf(BlockEntry(1,"A"),BlockEntry(2,"B"))
+        assertEquals(tabs,PlanSelection.blocks(tabs))
+        assertEquals(tabs.reversed(),PlanSelection.blocks(tabs.reversed()))
     }
     @Test fun singleWeekAllowsSeparateDaysWithRepeatedHeadings() {
         val rows=List(4) { i->listOf(
@@ -36,6 +35,13 @@ class PlanSelectionTest {
         ) }.flatten()
         val days=GridDiscovery.discover(Grid(rows)).days
         assertEquals(4,days.size)
+        val filtered=GridDiscovery.discover(Grid(rows,hiddenRows=setOf(9,10,11))).days
+        val visible=filtered.filter { it.publicationAt(2)==Publication.AVAILABLE }
+        assertEquals(3,visible.size)
+        assertEquals(1,visible.count { it.title=="Freitag" })
+        assertEquals(Publication.HIDDEN,filtered.last().publicationAt(2))
+        assertEquals(Publication.HIDDEN,filtered.last().publicationAt(8))
+        assertEquals(listOf(8),visible.last().weeks.single().visibleExerciseRows)
         assertEquals(4,days.map { it.headerRow }.distinct().size)
         assertTrue(days.all { it.weeks.single().publication==Publication.AVAILABLE })
         assertEquals(2,PlanSelection.newestWeek(days.flatMap { it.weeks }))

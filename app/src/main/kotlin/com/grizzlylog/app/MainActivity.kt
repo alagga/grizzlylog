@@ -1222,6 +1222,7 @@ class MainActivity : ComponentActivity() {
     private var archiveEpoch=0L
     @Volatile private var archiveGeneration=0L
     private var archiveJob:java.util.concurrent.Future<*>?=null
+    private val structureCache=BlockStructureCache()
     private var fullArchiveRequested=false
     private var archiveJobNetwork=false
     private var archiveJobTabs:List<SheetTab> = emptyList()
@@ -1780,7 +1781,7 @@ class MainActivity : ComponentActivity() {
             val started=SystemClock.elapsedRealtime()
             try {
                 val reader=SheetsReader(value) { code,ms->diagnostics.event(code,ms) }
-                val result=reader.tabs(req.id)
+                val result=reader.tabs(req.id,structureCache,req.interactive)
                 val newTitle=reader.workbookTitle
                 if(Thread.currentThread().isInterrupted) return@submit
                 val blocks=catalog(result)
@@ -1800,6 +1801,11 @@ class MainActivity : ComponentActivity() {
                 }
                 val fetchedAt=System.currentTimeMillis()
                 val grid=reader.grid(req.id,target,compact=true)
+                if(!GridDiscovery.hasBlockStructure(grid.grid)) {
+                    structureCache.clear()
+                    runOnUiThread { if(!isDestroyed && request===req) failRefresh(R.string.no_tabs) }
+                    return@submit
+                }
                 if(Thread.currentThread().isInterrupted) return@submit
                 if(!hadDeferred && req.target==null && req.url==previousLink && previousProjection!=null && grid==previousGrid && target==previousTab && result==baseline) {
                     if(req.interactive) previousProjection.log(diagnostics)
@@ -2054,13 +2060,10 @@ class MainActivity : ComponentActivity() {
                 val activeNumber=groups.firstOrNull { it.startColumn==defaultWeek }?.number
                 val weekStatuses=remember(groups,discovery,allItems,chosen,tabs,activeNumber) {
                     val items=allItems.associateBy { it.plan.day.headerRow to it.plan.week.startColumn }
-                    val olderBlock=chosen?.let { tab->
-                        (PlanSelection.number(tab.name)!=null || PlanSelection.isTransition(tab.name)) &&
-                            catalog(tabs).indexOfFirst { it.id==tab.id }>0
-                    } ?: false
+                    val olderBlock=catalog(tabs).indexOfFirst { it.id==chosen?.id }>0
                     groups.associate { w->
                     val evidence=discovery?.days.orEmpty().map { d->
-                        val pub=d.weeks.firstOrNull { it.startColumn==w.startColumn }?.publication ?: Publication.NOT_RELEASED
+                        val pub=d.publicationAt(w.startColumn)
                         items[d.headerRow to w.startColumn]?.evidence ?: DayEvidence(pub)
                     }
                     w.startColumn to WeekStatusPolicy.status(evidence,olderBlock || (activeNumber!=null && w.number<activeNumber))
@@ -2068,7 +2071,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val itemsByWeek=remember(allItems) { allItems.groupBy { it.plan.week.startColumn } }
                 val publicationsByWeek=remember(discovery,groups) { groups.associate { w->
-                    w.startColumn to discovery?.days.orEmpty().map { d->d.title to (d.weeks.firstOrNull { it.startColumn==w.startColumn }?.publication ?: Publication.NOT_RELEASED) }
+                    w.startColumn to discovery?.days.orEmpty().map { d->d.title to (d.publicationAt(w.startColumn)) }
                 } }
                 val sortedGroups=remember(groups) { groups.sortedWith(compareByDescending<WeekPreview>{it.number}.thenByDescending{it.startColumn}) }
                 val trainingColumn=trainingWeek?.takeIf { c->groups.any { it.startColumn==c } } ?: defaultWeek

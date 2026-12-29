@@ -8,7 +8,7 @@
     <string name="auth_error">Google sign-in failed. Check the account and open the FAQ in Help.</string>
     <string name="access_error">Select the plan again in Drive with the correct account. Check sharing in Sheets.</string>
     <string name="network_error">Could not load sheet. Check connection and try again.</string>
-    <string name="no_tabs">No visible spreadsheet tabs.</string>
+    <string name="no_tabs">No visible sheet with a supported training layout found.</string>
     <string name="choose_block">Select training block</string>
     <string name="week">Week</string>
     <string name="unsupported">Unsupported or ambiguous layout (read-only).</string>
@@ -640,7 +640,7 @@
     <string name="help_review_recheck_title">Check a correction</string>
     <string name="help_review_support_title">Report a problem</string>
     <string name="help_plan_blocks_title">Blocks and weeks</string>
-    <string name="help_plan_blocks_body">Select a block, then a week. Only available training days can be started. A manually selected block stays active. Enable automatic block selection again to follow the current transition week.</string>
+    <string name="help_plan_blocks_body">GrizzlyLog recognizes blocks by their layout. You can name them freely. Hidden training days stay hidden. Your selection stays active until you turn automatic block selection back on.</string>
     <string name="help_plan_refresh_title">Refresh and offline</string>
     <string name="help_plan_refresh_body">Pull down to refresh the selected block. The saved plan remains available offline.\nOlder blocks load locally. After changes in Sheets, open the block or use Sync all blocks in the Plan menu.</string>
     <string name="help_plan_library_title">All training plans</string>
