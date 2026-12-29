@@ -77,7 +77,7 @@ fun TrainingWeekScreen(block:String,weeks:List<WeekPreview>,selected:Int?,days:L
         val valid=SessionDraft(s.id,s.dayNumber,sessionRpe=PlanParser.decimal(rpe)).canFinish()
         AlertDialog(onDismissRequest={detached=null},title={FeatureTitle(stringResource(R.string.finish_session),R.string.help_training)},
             text={Column { Text(stringResource(R.string.detached_finish_info));PickerCell(rpe,{rpe=it},"Session RPE","",TrainingInputs.rpeChoices,!saving,Modifier.fillMaxWidth()) }},
-            confirmButton={TextButton(enabled=valid&&!saving,onClick={onFinishDetached(s,rpe);detached=null}) { Text(stringResource(R.string.save_local)) }},
+            confirmButton={TextButton(enabled=valid&&!saving,onClick={onFinishDetached(s,rpe);detached=null}) { Text(stringResource(R.string.save)) }},
             dismissButton={TextButton(onClick={detached=null}){Text(stringResource(android.R.string.cancel))}})
     }
 }

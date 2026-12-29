@@ -349,7 +349,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                                     if(e.label.detail.isNotBlank()) Text(e.label.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                     if(e.warmup) Text(stringResource(R.string.warmup),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                if(done) Icon(painterResource(R.drawable.ic_done),stringResource(R.string.finished_local),tint=weekStatusColor(WeekStatus.COMPLETE))
+                                if(done) Icon(painterResource(R.drawable.ic_done),stringResource(R.string.workout_completed),tint=weekStatusColor(WeekStatus.COMPLETE))
                                 IconButton(onClick={entireHistory=false;historyRow=e.row}) { Icon(painterResource(R.drawable.ic_nav_history),stringResource(R.string.exercise_history)) }
                                 if(!e.warmup) IconButton(onClick={feedbackReview=done && e.sets.any { it.film };feedback=e.name},enabled=!saving) {
                                     val status=session.feedbackReviews[e.name]
@@ -447,7 +447,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
             }},confirmButton={TextButton(enabled=!saving,onClick={
                 val baseline=openedBaseline?.takeIf { it==currentBaseline }
                 onSaveResult(session.saveNote(k,PersonalNote(content,System.currentTimeMillis(),merged.second,baseline))) { if(it){personal=null;onEvent("personal_note_saved")} }
-            }) { Text(stringResource(R.string.save_local)) }},
+            }) { Text(stringResource(R.string.save)) }},
             dismissButton={TextButton(onClick={personal=null}) { Text(stringResource(android.R.string.cancel)) }})
     }
     historyRow?.let { row ->
@@ -522,7 +522,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
             }
         },confirmButton={TextButton(enabled=valid&&!saving,onClick={
             onFinishResult(session.copy(rpe=rpe,finished=true,timing=session.timing.finish(System.currentTimeMillis()))) { if(it){finish=false;onEvent("session_finished");onFinished()} }
-        }){Text(stringResource(R.string.finish_save))}},dismissButton={TextButton(onClick={finish=false}){Text(stringResource(android.R.string.cancel))}})
+        }){Text(stringResource(R.string.save))}},dismissButton={TextButton(onClick={finish=false}){Text(stringResource(android.R.string.cancel))}})
     }
 }
 

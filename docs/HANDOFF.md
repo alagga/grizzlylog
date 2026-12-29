@@ -1,5 +1,9 @@
 # Development handoff
 Read AGENTS.md, PRODUCT.md, SHEET_CONTRACT.md, DESIGN_SYSTEM.md, ARCHITECTURE.md, ROADMAP.md, GOOGLE_SETUP.md and this file before continuing in any chat.
+## 2026-12-29 · Build 99 · GL-010
+
+feature/save-label-audit targets integration/feature-testing. Audited DE/EN workout actions against AutoWritePlan inputs. Use Save for personal notes, set repairs and all completion routes. Reserve Save locally for competitions and coach feedback. Neutral completion, draft and pending text. Preserve sync warnings and true local archive states. No changes to data paths. CI and device rendering pending.
+
 ## 2026-12-29 · Build 98 · GL-010
 
 feature/finish-copy targets integration/feature-testing. DE/EN workout finish dialog keeps the RPE selection prompt and uses Save. Sync explanation remains in Help. Personal note action, incomplete workout warning, persistence and sync unchanged. PR #123 (e994665ba7fa28b6f41da55bf6dedb67f720fec2) passed both checks. Integration 12350a15b610b110295ee01ca9f85173fca0a3b6 passed [CI 52600289431](https://github.com/alagga/grizzlylog/actions/runs/52600289431) including tests, assembly, lint and pinned signing. Verified artifact 18177623323 and APK SHA-256 90e4a1b8ac0ea54f3cdf0cb65bb48dca3458f19390cfaf9e7d757fc3aa8ece59. Device rendering untested.

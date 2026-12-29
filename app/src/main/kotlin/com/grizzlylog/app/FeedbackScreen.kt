@@ -343,7 +343,7 @@ private fun FeedbackDetail(session:LocalSession,saving:Boolean,
                 }},confirmButton={TextButton(enabled=value!=null&&!saving,onClick={
                     val v=LocalSet(slot.key,slot.exercise,slot.index,slot.total,requireNotNull(value),note,session.videoFor(slot.key),false)
                     onSave(session.confirmSet(v.key,v,slot.exercise)) { if(it) { setEditor=null;if(pickAfterRepair) { pickAfterRepair=false;onVideo(session,v) } } }
-                }){Text(stringResource(R.string.save_local))}},
+                }){Text(stringResource(R.string.save))}},
                 dismissButton={TextButton(onClick={setEditor=null;pickAfterRepair=false}){Text(stringResource(android.R.string.cancel))}})
         }
         if(exerciseEditor!=null || dayEditor) {

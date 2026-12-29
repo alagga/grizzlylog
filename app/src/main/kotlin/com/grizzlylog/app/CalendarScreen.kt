@@ -172,7 +172,7 @@ fun CalendarScreen(sessions:List<LocalSession>,meets:List<Competition>?,busy:Boo
                         Text(workout.block+" · "+workout.week,style=MaterialTheme.typography.bodySmall)
                         if(workout.rpe.isNotBlank()) Text(stringResource(R.string.stats_session_value,workout.rpe))
                     }
-                    Icon(painterResource(R.drawable.ic_done),stringResource(R.string.finished_local),tint=green)
+                    Icon(painterResource(R.drawable.ic_done),stringResource(R.string.workout_completed),tint=green)
                     Icon(painterResource(R.drawable.ic_chevron_right),null)
                 }
             }
@@ -269,7 +269,7 @@ fun CalendarScreen(sessions:List<LocalSession>,meets:List<Competition>?,busy:Boo
                 }
                 if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-        },confirmButton={TextButton(onClick={parsed?.let(onSave)},enabled=parsed!=null&&!busy) { Text(stringResource(R.string.save_local)) }},
+        },confirmButton={TextButton(onClick={parsed?.let(onSave)},enabled=parsed!=null&&!busy) { Text(stringResource(R.string.save_device_only)) }},
         dismissButton={TextButton(onClick=onClose,enabled=!busy) { Text(stringResource(android.R.string.cancel)) }})
     if(pickDate) {
         val state=rememberDatePickerState(initialSelectedDateMillis=(parsedDate ?: initialDate).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),yearRange=1900..2200)
