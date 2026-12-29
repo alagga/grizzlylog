@@ -1,5 +1,9 @@
 # Development handoff
 Read AGENTS.md, PRODUCT.md, SHEET_CONTRACT.md, DESIGN_SYSTEM.md, ARCHITECTURE.md, ROADMAP.md, GOOGLE_SETUP.md and this file before continuing in any chat.
+## 2026-12-29 · Build 96 · GL-034
+
+feature/structure-based-blocks targets integration/feature-testing. Replace the Build 95 name exception with layout checks for live and local files. Recheck the selected grid and retain hidden section boundaries. Pending CI and Android refresh with arbitrary titles and hidden days. No release.
+
 ## 2026-12-29 · Build 95 · Transition weeks
 
 Recognize transition weeks in the block catalog and respect tab placement among numbered blocks. Preserve the exact raw title for ranges, the sheet ID, manual selection and existing write guards. Projection revision already tracks PlanSelection. Test newest-first, oldest-first, a subsequent numbered block, repeated day headings and unavailable helper tabs. Verify refreshed selection on Android. No change to historical statistics numbering or release status.

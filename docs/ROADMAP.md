@@ -2,6 +2,7 @@
 
 ## Current priorities after 0.3.0 Beta 2
 
+- P1: verify structure-based block discovery and hidden days (GL-034).
 - P1: preserve training history across plan changes (GL-030), verify sync and backup recovery (GL-031) and check feedback sharing on a phone (GL-032).
 - Quality: include device layout and cache measurements (GL-033) in GL-009 and GL-017. Retain the existing P0–P3 order for other work.
 - Track tasks and verification in [BACKLOG.md](BACKLOG.md). The [planning archive](ISSUE_ARCHIVE.md) maps former tickets to outcomes. GitHub Issues is for app users.

@@ -39,7 +39,10 @@ data class WeekPreview(
     val legacy:Boolean=false,
     val sessionRpeText:String=""
 )
-data class DayPreview(val title: String, val headerRow: Int, val weeks: List<WeekPreview>)
+data class DayPreview(val title: String, val headerRow: Int, val weeks: List<WeekPreview>) {
+    fun publicationAt(column:Int):Publication = weeks.firstOrNull { it.startColumn==column }?.publication
+        ?: if(weeks.isNotEmpty() && weeks.all { it.publication==Publication.HIDDEN }) Publication.HIDDEN else Publication.NOT_RELEASED
+}
 data class Discovery(val days: List<DayPreview>, val warnings: List<String>)
 
 object GridDiscovery {
@@ -57,6 +60,28 @@ object GridDiscovery {
     private fun meaningful(text: String): Boolean = text.trim().lowercase(Locale.ROOT) !in
         setOf("", "/", "-", "–", "x", "off", "entfällt")
 
+    private fun validColumns(grid:Grid,row:Int,col:Int)=
+        columns.indices.all { norm(grid.cell(row+1,col+it))==columns[it] }
+
+    /** Header evidence only. Hidden days are boundaries, never evidence of a published workout. */
+    fun hasBlockStructure(grid:Grid):Boolean {
+        var modern=false
+        var legacy=false
+        for((r,cells) in grid.rows.withIndex()) for(c in cells.indices) {
+            val value=cells[c].trim()
+            if(value.equals("Übung",true)) legacy=true
+            if(!value.equals("Order",true) || !grid.isHeader(r,c)) continue
+            modern=true
+            for(col in c+2 until cells.size) {
+                val match=week.matchEntire(grid.cell(r,col)) ?: continue
+                if((match.groupValues[1].toIntOrNull() ?: 0)>0 && validColumns(grid,r,col)) return true
+            }
+        }
+        return !modern && legacy && LegacyPlanReader.discover(grid)?.days.orEmpty().any { day->
+            day.weeks.any { it.publication!=Publication.NEEDS_REVIEW }
+        }
+    }
+
     fun discover(grid: Grid): Discovery {
         val width=grid.width
         val headers = grid.rows.indices.flatMap { row ->
@@ -70,7 +95,7 @@ object GridDiscovery {
                 val label = grid.cell(row,col)
                 val match = week.matchEntire(label) ?: return@mapNotNull null
                 val number = match.groupValues[1].toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
-                val valid = columns.indices.all { norm(grid.cell(row+1,col+it)) == columns[it] }
+                val valid = validColumns(grid,row,col)
                 val headerHidden = row in grid.hiddenRows || row+1 in grid.hiddenRows ||
                     anchor in grid.hiddenColumns || anchor+1 in grid.hiddenColumns ||
                     (col until col+columns.size).any { it in grid.hiddenColumns }

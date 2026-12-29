@@ -2,6 +2,10 @@
 
 This is the canonical backlog for newly requested features. Keep stable IDs, acceptance criteria, implementation status and verification evidence here. Entries are proposals until implemented and tested. Do not remove pending requests during unrelated iterations.
 
+## GL-034 — Recognize training layouts (P1)
+
+Build 96 candidate. Accept freely named modern and historical blocks, reject helpers even with block titles, preserve repeated visible days and exclude hidden ones. Synthetic tests in PlanSelectionTest. Verify cloud refresh and XLSX import on Android.
+
 ## Open follow-ups from the December 2026 issue review
 
 See the [migration record](ISSUE_ARCHIVE.md) for all former planning tickets, their outcomes and the original acceptance criteria. Update the entries here as evidence becomes available. Do not reopen planning tickets to track these checks.

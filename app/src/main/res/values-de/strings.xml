@@ -8,7 +8,7 @@
     <string name="auth_error">Google-Anmeldung fehlgeschlagen. Prüfe das Konto und öffne unter Hilfe die häufigen Fragen.</string>
     <string name="access_error">Wähle den Plan mit dem passenden Konto erneut in Drive aus. Prüfe die Freigabe in Sheets.</string>
     <string name="network_error">Tabelle konnte nicht geladen werden. Verbindung prüfen und erneut versuchen.</string>
-    <string name="no_tabs">Keine sichtbaren Tabellenblätter.</string>
+    <string name="no_tabs">Kein sichtbares Tabellenblatt mit passender Trainingsstruktur gefunden.</string>
     <string name="choose_block">Trainingsblock auswählen</string>
     <string name="week">Woche</string>
     <string name="unsupported">Nicht unterstützte oder mehrdeutige Struktur (nur lesen).</string>
@@ -640,7 +640,7 @@
     <string name="help_review_recheck_title">Korrektur prüfen</string>
     <string name="help_review_support_title">Problem melden</string>
     <string name="help_plan_blocks_title">Blöcke und Wochen</string>
-    <string name="help_plan_blocks_body">Wähle einen Block und danach eine Woche. Nur verfügbare Trainingstage lassen sich starten. Ein manuell gewählter Block bleibt aktiv. Für die aktuelle Übergangswoche kannst du die automatische Blockauswahl wieder einschalten.</string>
+    <string name="help_plan_blocks_body">GrizzlyLog erkennt Blöcke an der Tabellenstruktur. Du kannst sie frei benennen. Ausgeblendete Trainingstage bleiben verborgen. Deine Auswahl bleibt aktiv, bis du wieder die automatische Blockauswahl einschaltest.</string>
     <string name="help_plan_refresh_title">Aktualisieren und offline</string>
     <string name="help_plan_refresh_body">Nach unten ziehen aktualisiert den gewählten Block. Offline bleibt der letzte Stand verfügbar.\nÄltere Blöcke werden lokal geladen. Nach Änderungen in Sheets den Block öffnen oder im Planmenü Alle Blöcke synchronisieren wählen.</string>
     <string name="help_plan_library_title">Alle Trainingspläne</string>

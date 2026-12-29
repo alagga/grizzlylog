@@ -4,30 +4,15 @@ data class BlockEntry(val id:Int,val title:String)
 object PlanSelection {
     private val numbered=Regex("^\\s*block\\s*(\\d+)(?:\\s.*)?\\s*$",RegexOption.IGNORE_CASE)
     fun number(title:String):Int?=numbered.matchEntire(title)?.groupValues?.get(1)?.toIntOrNull()
-    // Normalize only for classification. Sheets ranges and cached identities need the exact title.
-    private val transition=Regex("^(?:ü|ue)bergangs[\\s-]*woche$",RegexOption.IGNORE_CASE)
-    fun isTransition(title:String)=transition.matches(title.trim())
+    /** Input has already passed GridDiscovery.hasBlockStructure at the import boundary.
+     * Titles affect ordering only. Leave custom tabs in their physical slots. */
     fun blocks(entries:List<BlockEntry>):List<BlockEntry> {
         val numberedTabs=entries.filter { number(it.title)!=null }
-        val post=entries.filter { it.title.trim().equals("Post Wettkampf",true) }
-        val weeks=entries.filter { isTransition(it.title) }
-        if(numberedTabs.isEmpty()) return (weeks+post).ifEmpty { entries }
-        val ordered=numberedTabs.sortedByDescending { number(it.title) }.toMutableList()
-        if(weeks.isNotEmpty()) {
-            // Use sheet position for an unnumbered week, never assign a synthetic block number.
-            // Respect both newest-first and oldest-first workbooks. A later Block N+1 wins.
-            val newestFirst=if(numberedTabs.size>1 && number(numberedTabs.first().title)!! <
-                number(numberedTabs.last().title)!!) entries.asReversed() else entries
-            var previous:BlockEntry?=null
-            for(tab in newestFirst) {
-                if(isTransition(tab.title)) {
-                    val index=previous?.let { ordered.indexOf(it)+1 } ?: 0
-                    ordered.add(index,tab)
-                    previous=tab
-                } else if(number(tab.title)!=null) previous=tab
-            }
-        }
-        return ordered+post
+        if(numberedTabs.size<2) return entries
+        val order=if(number(numberedTabs.first().title)!! < number(numberedTabs.last().title)!!)
+            entries.asReversed() else entries
+        val byNumber=numberedTabs.sortedByDescending { number(it.title) }.iterator()
+        return order.map { if(number(it.title)==null) it else byNumber.next() }
     }
     fun newBlocks(previous:Set<Int>,current:List<BlockEntry>):Set<Int> =
         if(previous.isEmpty()) emptySet() else blocks(current).map { it.id }.toSet()-previous
