@@ -640,7 +640,7 @@
     <string name="help_review_recheck_title">Korrektur prüfen</string>
     <string name="help_review_support_title">Problem melden</string>
     <string name="help_plan_blocks_title">Blöcke und Wochen</string>
-    <string name="help_plan_blocks_body">Wähle einen Block und danach eine Woche. Nur verfügbare Trainingstage lassen sich starten.</string>
+    <string name="help_plan_blocks_body">Wähle einen Block und danach eine Woche. Nur verfügbare Trainingstage lassen sich starten. Ein manuell gewählter Block bleibt aktiv. Für die aktuelle Übergangswoche kannst du die automatische Blockauswahl wieder einschalten.</string>
     <string name="help_plan_refresh_title">Aktualisieren und offline</string>
     <string name="help_plan_refresh_body">Nach unten ziehen aktualisiert den gewählten Block. Offline bleibt der letzte Stand verfügbar.\nÄltere Blöcke werden lokal geladen. Nach Änderungen in Sheets den Block öffnen oder im Planmenü Alle Blöcke synchronisieren wählen.</string>
     <string name="help_plan_library_title">Alle Trainingspläne</string>

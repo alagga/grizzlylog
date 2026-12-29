@@ -1,6 +1,10 @@
 # Development handoff
 Read AGENTS.md, PRODUCT.md, SHEET_CONTRACT.md, DESIGN_SYSTEM.md, ARCHITECTURE.md, ROADMAP.md, GOOGLE_SETUP.md and this file before continuing in any chat.
-## 2026-12-27 · Current handoff
+## 2026-12-29 · Build 95 · Transition weeks
+
+Recognize transition weeks in the block catalog and respect tab placement among numbered blocks. Preserve the exact raw title for ranges, the sheet ID, manual selection and existing write guards. Projection revision already tracks PlanSelection. Test newest-first, oldest-first, a subsequent numbered block, repeated day headings and unavailable helper tabs. Verify refreshed selection on Android. No change to historical statistics numbering or release status.
+
+## 2026-12-27 · Previous handoff
 
 The owner reserves GitHub Issues for app users. Keep internal work in [BACKLOG.md](BACKLOG.md), including GL-030 through GL-033. The [archive](ISSUE_ARCHIVE.md) preserves the scope of all 36 reviewed issues. Keep this workflow across branches. No app or CI changes in this documentation update.
 

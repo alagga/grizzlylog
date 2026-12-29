@@ -173,3 +173,5 @@ Owner requested a public release on main. P1 usability and GL-009 review. See [a
 ## Build 92 · per-file authorization trial (#115)
 
 Only drive.file is requested, excluding previously granted scopes. Use the Android Google Picker for exactly one native Sheet. The optional link filters choices and never grants access. Reselect the connected file before switching or exporting. Keep the same account. Existing grants are not revoked by updating. Enable Google Picker API, Sheets API and Drive API in the same project. Keep the production beta unchanged pending acceptance. Test cancellation, existing connection, cold restart, read, guarded write and export with a disposable copy. No fallback to broad scopes.
+
+Build 95: Plan → Blocks help explains manual selection and automatic selection for transition weeks in both languages. Existing routes unchanged.

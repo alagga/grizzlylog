@@ -640,7 +640,7 @@
     <string name="help_review_recheck_title">Check a correction</string>
     <string name="help_review_support_title">Report a problem</string>
     <string name="help_plan_blocks_title">Blocks and weeks</string>
-    <string name="help_plan_blocks_body">Select a block, then a week. Only available training days can be started.</string>
+    <string name="help_plan_blocks_body">Select a block, then a week. Only available training days can be started. A manually selected block stays active. Enable automatic block selection again to follow the current transition week.</string>
     <string name="help_plan_refresh_title">Refresh and offline</string>
     <string name="help_plan_refresh_body">Pull down to refresh the selected block. The saved plan remains available offline.\nOlder blocks load locally. After changes in Sheets, open the block or use Sync all blocks in the Plan menu.</string>
     <string name="help_plan_library_title">All training plans</string>
