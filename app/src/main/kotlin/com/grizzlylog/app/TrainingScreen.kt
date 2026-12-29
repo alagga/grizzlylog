@@ -522,7 +522,7 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
             }
         },confirmButton={TextButton(enabled=valid&&!saving,onClick={
             onFinishResult(session.copy(rpe=rpe,finished=true,timing=session.timing.finish(System.currentTimeMillis()))) { if(it){finish=false;onEvent("session_finished");onFinished()} }
-        }){Text(stringResource(R.string.save_local))}},dismissButton={TextButton(onClick={finish=false}){Text(stringResource(android.R.string.cancel))}})
+        }){Text(stringResource(R.string.finish_save))}},dismissButton={TextButton(onClick={finish=false}){Text(stringResource(android.R.string.cancel))}})
     }
 }
 
