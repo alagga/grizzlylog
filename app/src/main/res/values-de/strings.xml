@@ -82,7 +82,8 @@
     <string name="set_feedback">Satzfeedback</string>
     <string name="clear_local_set">Lokalen Satz entfernen</string>
     <string name="save_local">Lokal speichern</string>
-    <string name="finish_info">Zum Abschließen die Session-RPE wählen. Bei aktivem Sync wird sie übertragen.</string>
+    <string name="finish_info">Zum Abschließen die Session-RPE wählen.</string>
+    <string name="finish_save">Speichern</string>
     <string name="incomplete_session">Noch nicht alle Sätze erfasst.</string>
     <string name="search_history">Übung oder Block suchen</string>
     <string name="archive_info">Lokale Einträge bleiben bei Planänderungen erhalten. Videolinks können ablaufen.</string>

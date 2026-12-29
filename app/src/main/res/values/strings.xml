@@ -82,7 +82,8 @@
     <string name="set_feedback">Set feedback</string>
     <string name="clear_local_set">Remove local set</string>
     <string name="save_local">Save locally</string>
-    <string name="finish_info">Select Session RPE to finish. It uploads when sync is enabled.</string>
+    <string name="finish_info">Select Session RPE to finish.</string>
+    <string name="finish_save">Save</string>
     <string name="incomplete_session">Not all sets are recorded.</string>
     <string name="search_history">Search exercise or block</string>
     <string name="archive_info">Local records, independent of plan refresh. Video links may expire.</string>

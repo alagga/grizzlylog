@@ -1,5 +1,9 @@
 # Development handoff
 Read AGENTS.md, PRODUCT.md, SHEET_CONTRACT.md, DESIGN_SYSTEM.md, ARCHITECTURE.md, ROADMAP.md, GOOGLE_SETUP.md and this file before continuing in any chat.
+## 2026-12-29 · Build 98 · GL-010
+
+feature/finish-copy targets integration/feature-testing. DE/EN workout finish dialog keeps the RPE selection prompt and uses Save. Sync explanation remains in Help. Personal note action, incomplete workout warning, persistence and sync unchanged. CI and device rendering pending.
+
 ## 2026-12-29 · Build 97 · GL-012
 
 feature/custom-block-history targets integration/feature-testing. Entire history and notes use picker order including freely named tabs. Test previous, next and current blocks, both tab directions, exact-title fallback and same-block scope. No change to exercise identity, write paths, replacement hints or release status. No extra reads. DE/EN training help updated. PR #122 (4ec33db28d9b205b81827e4ea4e98e217ebdedb6) passed push and PR checks. Integration c33537e8defefa09d9db2f5f80d3949a4053ec05 passed [CI 52590324407](https://github.com/alagga/grizzlylog/actions/runs/52590324407) including core tests, assembly, lint and pinned signing. Verified artifact 18174502511 and APK SHA-256 3e11abdcb8ebce372748129afafecdec8d27801a493aa3292f88c12b98e27788. Android first-week history and device rendering remain untested.
