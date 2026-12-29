@@ -4,6 +4,8 @@ Read AGENTS.md, PRODUCT.md, SHEET_CONTRACT.md, DESIGN_SYSTEM.md, ARCHITECTURE.md
 
 Recognize transition weeks in the block catalog and respect tab placement among numbered blocks. Preserve the exact raw title for ranges, the sheet ID, manual selection and existing write guards. Projection revision already tracks PlanSelection. Test newest-first, oldest-first, a subsequent numbered block, repeated day headings and unavailable helper tabs. Verify refreshed selection on Android. No change to historical statistics numbering or release status.
 
+Integration 1a4c742e030c2654bb34d85b0eb32160d37a73cc (#120) passed [CI 52535509670](https://github.com/alagga/grizzlylog/actions/runs/52535509670). Core tests, assembly, lint and pinned signing passed. Verified artifact 18150587343, archive checksum, CRC and certificate. APK SHA-256 d49065a1ee75b9103e11972ee4ee92e07b0920de573b0abca7daced75f274ae7. Android device check still pending.
+
 ## 2026-12-27 · Previous handoff
 
 The owner reserves GitHub Issues for app users. Keep internal work in [BACKLOG.md](BACKLOG.md), including GL-030 through GL-033. The [archive](ISSUE_ARCHIVE.md) preserves the scope of all 36 reviewed issues. Keep this workflow across branches. No app or CI changes in this documentation update.
