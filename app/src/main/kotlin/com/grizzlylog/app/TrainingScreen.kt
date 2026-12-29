@@ -226,7 +226,8 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                   onSave:(LocalSession)->Unit,onSaveResult:(LocalSession,(Boolean)->Unit)->Unit,onFinishResult:(LocalSession,(Boolean)->Unit)->Unit,onLink:(String)->Unit,
                   onVideo:(LocalSession,String)->Unit,onShare:(LocalSet)->Unit,onCopy:(String)->Unit,
                   onEvent:(String)->Unit,onPauseToggle:()->Unit,onFinished:()->Unit,modifier:Modifier=Modifier,
-                  restEnabled:Boolean=true,restAsked:Boolean=true,onRestPreference:(Boolean)->Unit={},history:List<HistoryEntry> = emptyList(),noteHistory:List<WorkoutNoteHistory> = emptyList(),priorActuals:Map<String,Actual?> = emptyMap(),tabId:Int?=null,noteGrid:Grid?=null) {
+                  restEnabled:Boolean=true,restAsked:Boolean=true,onRestPreference:(Boolean)->Unit={},history:List<HistoryEntry> = emptyList(),noteHistory:List<WorkoutNoteHistory> = emptyList(),priorActuals:Map<String,Actual?> = emptyMap(),tabId:Int?=null,noteGrid:Grid?=null,
+                  blockOrder:HistoryBlockOrder=HistoryBlockOrder.EMPTY) {
     var feedback by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var personal by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var finish by rememberSaveable(session.id) { mutableStateOf(false) }
@@ -454,9 +455,10 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
         if(exercise!=null) {
             val current=HistoryPosition(session.block,session.week,session.day,session.dayNumber,plan.day.headerRow,exercise.row,
                 plan.exercises.count { ExerciseNames.sameExercise(it.name,exercise.name) }==1,tabId,plan.week.startColumn,plan.day.weeks.count { it.number==plan.week.number }==1)
-            val groups=remember(current,history,entireHistory) {
-                history.filter { ExerciseNames.sameExercise(it.name,exercise.name) && ExerciseHistoryScope.includes(it.position,current,entireHistory) }
-                    .sortedWith(compareByDescending<HistoryEntry> { PlanSelection.number(it.block) ?: -1 }
+            val groups=remember(current,exercise.name,history,entireHistory,blockOrder) {
+                history.filter { ExerciseNames.sameExercise(it.name,exercise.name) && ExerciseHistoryScope.includes(it.position,current,entireHistory,blockOrder) }
+                    .sortedWith(compareBy<HistoryEntry> { blockOrder.index(it.block,it.position.tabId) ?: Int.MAX_VALUE }
+                        .thenByDescending { PlanSelection.number(it.block) ?: -1 }
                         .thenByDescending { ExerciseHistoryScope.weekNumber(it.week) ?: -1 }.thenByDescending { it.position.dayNumber ?: -1 }
                         .thenByDescending { it.date ?: 0L }.thenBy { it.index })
                     .groupBy { it.occurrenceId }.entries.toList()
@@ -490,7 +492,8 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     }
     noteHistoryName?.let { name ->
         val key=ExerciseNames.key(name)
-        val rows=noteHistory.filter { it.key==key && ((it.revision && it.sessionId==session.id) || earlierWorkout(it.block,it.week,session.block,session.week)) }.sortedWith(compareByDescending<WorkoutNoteHistory> { PlanSelection.number(it.block) ?: -1 }.thenByDescending { Regex("[0-9]+").find(it.week)?.value?.toIntOrNull() ?: -1 }.thenByDescending { it.updated ?: 0L })
+        val rows=noteHistory.filter { it.key==key && ((it.revision && it.sessionId==session.id) || earlierWorkout(it.block,it.week,session.block,session.week,blockOrder,tabId)) }.sortedWith(compareBy<WorkoutNoteHistory> { blockOrder.index(it.block,null) ?: Int.MAX_VALUE }
+            .thenByDescending { PlanSelection.number(it.block) ?: -1 }.thenByDescending { Regex("[0-9]+").find(it.week)?.value?.toIntOrNull() ?: -1 }.thenByDescending { it.updated ?: 0L })
         ModalBottomSheet(onDismissRequest={noteHistoryName=null}) {
             Text(stringResource(R.string.note_history)+" · "+name,style=MaterialTheme.typography.titleLarge,modifier=Modifier.padding(16.dp))
             LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
