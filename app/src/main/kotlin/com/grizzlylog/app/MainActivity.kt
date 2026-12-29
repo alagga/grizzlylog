@@ -2054,7 +2054,10 @@ class MainActivity : ComponentActivity() {
                 val activeNumber=groups.firstOrNull { it.startColumn==defaultWeek }?.number
                 val weekStatuses=remember(groups,discovery,allItems,chosen,tabs,activeNumber) {
                     val items=allItems.associateBy { it.plan.day.headerRow to it.plan.week.startColumn }
-                    val olderBlock=PlanSelection.number(chosen?.name.orEmpty())?.let { n->catalog(tabs).mapNotNull { PlanSelection.number(it.name) }.any { it>n } } ?: false
+                    val olderBlock=chosen?.let { tab->
+                        (PlanSelection.number(tab.name)!=null || PlanSelection.isTransition(tab.name)) &&
+                            catalog(tabs).indexOfFirst { it.id==tab.id }>0
+                    } ?: false
                     groups.associate { w->
                     val evidence=discovery?.days.orEmpty().map { d->
                         val pub=d.weeks.firstOrNull { it.startColumn==w.startColumn }?.publication ?: Publication.NOT_RELEASED

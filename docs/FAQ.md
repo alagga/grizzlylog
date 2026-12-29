@@ -16,6 +16,10 @@ Automatische Synchronisierung ist standardmäßig aktiv. Für einen ersten Test 
 
 Tippe auf das Ausrufezeichen. Der Dialog erklärt den Grund und verlinkt, wenn möglich, die betroffene Zelle oder Zeile in Sheets. Lass die Vorgaben deines Coaches unverändert. Aktualisiere den Plan und vergleiche die Werte. Erst dann erneut synchronisieren. Offline bleiben gespeicherte Sätze lokal. Lösche die App-Daten nicht.
 
+## Wo finde ich die Übergangswoche?
+
+Ziehe den Plan zum Aktualisieren nach unten. Öffne die Blockauswahl und wähle „Übergangswoche“. Eine manuelle Auswahl bleibt gespeichert. Mit „Automatisch neuesten Block auswählen“ folgst du wieder der aktuellen Planung.
+
 ## Wie aktualisiere ich ältere Blöcke?
 
 Gespeicherte Blöcke bleiben lokal verfügbar. Öffne einen geänderten Block oder wähle im Planmenü „Alle Blöcke synchronisieren“. Bei Lücken lädt die App zuerst fehlende oder fehlerhafte Blöcke. Wiederhole die Aktion danach für alle.
