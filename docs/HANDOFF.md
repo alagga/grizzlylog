@@ -2,7 +2,7 @@
 Read AGENTS.md, PRODUCT.md, SHEET_CONTRACT.md, DESIGN_SYSTEM.md, ARCHITECTURE.md, ROADMAP.md, GOOGLE_SETUP.md and this file before continuing in any chat.
 ## 2026-12-29 · Build 99 · GL-010
 
-feature/save-label-audit targets integration/feature-testing. Audited DE/EN workout actions against AutoWritePlan inputs. Use Save for personal notes, set repairs and all completion routes. Reserve Save locally for competitions and coach feedback. Neutral completion, draft and pending text. Preserve sync warnings and true local archive states. No changes to data paths. CI and device rendering pending.
+feature/save-label-audit targets integration/feature-testing. Audited DE/EN workout actions against AutoWritePlan inputs. Use Save for personal notes, set repairs and all completion routes. Reserve Save locally for competitions and coach feedback. Neutral completion, draft and pending text. Preserve sync warnings and true local archive states. No changes to data paths. PR #124 (d9cbd86f84d6ecc945a3a81f2883ddcb8ec62d60) passed both checks. Integration 5b65e894be2ba37ebb70d7c2e1398fb70080f0e1 passed [CI 52608617277](https://github.com/alagga/grizzlylog/actions/runs/52608617277) including tests, assembly, lint and pinned signing. DE/EN 810 matching string keys. Verified artifact 18181757097 and APK SHA-256 ef9f616c01c44da7a7004860b968d98c56196d67e0a35faebcf1209a0689d779. Device rendering untested.
 
 ## 2026-12-29 · Build 98 · GL-010
 
