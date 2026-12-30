@@ -1,5 +1,9 @@
 # Development handoff
 
+## Build 101 · GL-010 · 2026-12-30
+
+Based on Build 100 integration 00d387b. Week and workout completion now have separate labels. Feedback remains independent. Use the pencil or note text for the combined editor and collapsed read-only history. Only the exercise header opens performance history. DE/EN XML and all 817 string keys checked. Check keyboard, rotation, compact width, large type, accessibility, draft retention and long lists on device. No changes to note storage, baseline, sync or feedback. Continue P1 device verification.
+
 ## Build 100 · GL-016 · 2026-12-30
 
 Owner-confirmed exception to the Build 83/84 RPE restriction. Prefer free Ist-Kg, then free Wdh for a fixed load. With prescribed reps and a scalar Ist-Kg, use free RPE when Ziel-Kg is empty. Write explicit reps x kg with optional @RPE for individual or positional grouped results. Keep nonowned entries protected. Reattach a finished session only when one newly restored target exactly matches a verified grouped load, removing it reproduces the previous fingerprint and a dry run finds no pending writes or conflicts. No target ownership or remote repair. Device acceptance pending.

@@ -111,7 +111,7 @@
     <string name="personal_notes">Persönliche Notizen</string>
     <string name="add_note">Notiz hinzufügen</string>
     <string name="edit_note">Notiz bearbeiten</string>
-    <string name="personal_note_info">Notizen bleiben bearbeitbar; alte Stände bleiben im Verlauf. Bestätigte Änderungen synchronisieren bei aktivem Sync. Offline bleiben sie lokal.</string>
+    <string name="personal_note_info">Tippe auf den Stift und öffne „Frühere Notizen“ für ältere Einträge. Bestätigte Änderungen synchronisieren bei aktivem Sync. Offline bleiben sie lokal.</string>
     <string name="current_feedback">Coach-Feedback: %1$s</string>
     <string name="backup_count">%1$d neue Trainings importiert. Wettkämpfe falls vorhanden ergänzt; bestehende Einträge unverändert.</string>
     <string name="clear_local_confirm">Diesen lokalen Satz samt Feedback und Videolink entfernen? Die Tabelle bleibt unverändert.</string>
@@ -133,6 +133,7 @@
     <string name="stop_recording">Logaufnahme stoppen</string>
     <string name="new_recording_title">Neue Logaufnahme starten?</string>
     <string name="new_recording_warning">Die vorige Aufnahme wird ersetzt. Teile sie zuerst, wenn du sie behalten möchtest.</string>
+    <string name="training_day_completed">Training abgeschlossen</string>
     <string name="week_completed">Woche abgeschlossen</string>
     <string name="plan_connection">Planverbindung</string>
     <string name="plan_menu">Planoptionen</string>
@@ -365,7 +366,12 @@
     <string name="browser_internal">In-App-Browser für Übungslinks</string>
     <string name="browser_external_default">Aus: Links öffnen im externen Browser.</string>
     <string name="exercise_history">Übungshistorie</string>
-    <string name="note_history">Notizhistorie</string>
+    <string name="note_history">Frühere Notizen</string>
+    <string name="notes_expanded">Ausgeklappt</string>
+    <string name="notes_collapsed">Eingeklappt</string>
+    <string name="current_note">Aktuelle Notiz</string>
+    <string name="show_note_history">Frühere Notizen einblenden</string>
+    <string name="hide_note_history">Frühere Notizen ausblenden</string>
     <string name="no_note_history">Keine älteren lokalen Notizen vorhanden.</string>
     <string name="feedback_review_prompt">Überprüfe oder ergänze das Feedback zur abgeschlossenen Übung.</string>
     <string name="feedback_later">Später Feedback geben</string>
@@ -652,7 +658,7 @@
     <string name="help_train_record_title">Sätze bestätigen</string>
     <string name="help_train_record_body">Haken antippen, um den Satz zu speichern oder wieder zu öffnen. Ohne Messwerte bleibt nur der Abschluss mit den vorgegebenen Wiederholungen sichtbar.\nZum Beenden die Session-RPE wählen. Sie beschreibt die gesamte Einheit.</string>
     <string name="help_train_history_title">Verlauf und Notizen</string>
-    <string name="help_train_history_body">Die Vorwoche zeigt dieselbe Übung am selben Trainingstag. „Gesamte Historie“ zeigt frühere Einheiten derselben Variante aus allen geladenen Blöcken in der Reihenfolge der Blockauswahl. Persönliche Notizen bleiben bearbeitbar; alte Stände stehen im Verlauf. Coach Feedback ist separat: optionale Texte für Pflicht- oder gefilmte Sätze und die gesamte Übung.\nDas Dreieck markiert neue oder gewechselte Übungen und zusätzliche Sätze gegenüber der Vorwoche.</string>
+    <string name="help_train_history_body">Die Vorwoche zeigt dieselbe Übung am selben Trainingstag. „Gesamte Historie“ zeigt frühere Einheiten derselben Variante aus allen geladenen Blöcken in der Reihenfolge der Blockauswahl. Tippe auf die Notiz oder den Stift, um sie zu bearbeiten. Klappe „Frühere Notizen“ auf, um ältere Einträge zu lesen. Nur „Speichern“ übernimmt deine Änderungen. Coach Feedback ist separat: optionale Texte für Pflicht- oder gefilmte Sätze und die gesamte Übung.\nDas Dreieck markiert neue oder gewechselte Übungen und zusätzliche Sätze gegenüber der Vorwoche.</string>
     <string name="help_train_video_title">Videos und Satzoptionen</string>
     <string name="help_train_video_body">Rot: Video verlangt. Grün: Video ausgewählt. Antippen zum Auswählen oder Ersetzen, grüne Kamera halten zum Entfernen der Verknüpfung. Das Original bleibt erhalten. Satznummer antippen oder halten für weitere Optionen.\nNach einem Pflichtsatz kannst du direkt Feedback eingeben. Am Übungsende siehst du alle Satznotizen und das Übungsfeedback.</string>
     <string name="help_train_timer_title">Timer und Abschluss</string>
