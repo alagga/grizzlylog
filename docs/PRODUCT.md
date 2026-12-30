@@ -1,5 +1,10 @@
 # Approved product requirements (2026-12-06)
 
+## Build 100 · GL-016 · 2026-12-30
+
+Owner-confirmed exception to the Build 83/84 RPE restriction. Prefer free Ist-Kg, then free Wdh for a fixed load. With prescribed reps and a scalar Ist-Kg, use free RPE when Ziel-Kg is empty. Write explicit reps x kg with optional @RPE for individual or positional grouped results. Keep nonowned entries protected. Reattach a finished session only when one newly restored target exactly matches a verified grouped load, removing it reproduces the previous fingerprint and a dry run finds no pending writes or conflicts. No target ownership or remote repair. Device acceptance pending.
+
+
 Name GrizzlyLog, original geometric bear icon, black/graphite/gold palette, red filming indicator, light and dark modes. Native Android, not a WebView. User-facing README separate from engineering docs.
 
 ## Training
