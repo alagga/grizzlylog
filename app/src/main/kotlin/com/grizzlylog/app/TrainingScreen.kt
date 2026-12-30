@@ -1,6 +1,9 @@
 package com.grizzlylog.app
 
 import android.os.SystemClock
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -25,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -238,7 +242,6 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
     var hideMessage by rememberSaveable(session.id) { mutableStateOf(false) }
     var historyRow by rememberSaveable(session.id) { mutableStateOf<Int?>(null) }
     var entireHistory by rememberSaveable(session.id) { mutableStateOf(false) }
-    var noteHistoryName by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var singleKey by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var feedbackReview by rememberSaveable(session.id) { mutableStateOf(false) }
     var prompted by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
@@ -391,9 +394,8 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                             Text(stringResource(R.string.warmup_done))
                         }
                         Row(verticalAlignment=Alignment.CenterVertically) {
-                            Text(note.ifBlank { stringResource(R.string.personal_notes) },style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).clickable { personal=e.name })
+                            Text(note.ifBlank { stringResource(R.string.personal_notes) },style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).clickable(enabled=!saving) { personal=e.name })
                             IconButton(onClick={personal=e.name},enabled=!saving) { Icon(painterResource(R.drawable.ic_edit_note),stringResource(R.string.edit_note)) }
-                            IconButton(onClick={noteHistoryName=e.name}) { Icon(painterResource(R.drawable.ic_nav_history),stringResource(R.string.note_history)) }
                         }
                         if(old!=null && different && ((old.raw.isNotBlank() && old.sharedWeight==null) || old.sets.any { it.actual!=null || (it.rawActual.isNotBlank() && it.coachWeight.isBlank()) })) {
                             Surface(color=MaterialTheme.colorScheme.surfaceVariant,shape=MaterialTheme.shapes.small) {
@@ -440,15 +442,67 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
         val merged=PersonalNote.merged(persistentNotes[k],source)
         val currentBaseline=exercise?.let { e->noteGrid?.let { NoteWritePreview.capture(plan,e,it) } }
         val openedBaseline=remember(session.id,name) { currentBaseline }
-        var content by rememberSaveable(name) { mutableStateOf(merged.first) }
-        AlertDialog(onDismissRequest={personal=null},title={FeatureTitle(stringResource(R.string.personal_notes)+" · "+name,R.string.help_train_history_body)},
-            text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(content,{content=it.take(10000)},modifier=Modifier.fillMaxWidth(),minLines=4)
-            }},confirmButton={TextButton(enabled=!saving,onClick={
-                val baseline=openedBaseline?.takeIf { it==currentBaseline }
-                onSaveResult(session.saveNote(k,PersonalNote(content,System.currentTimeMillis(),merged.second,baseline))) { if(it){personal=null;onEvent("personal_note_saved")} }
-            }) { Text(stringResource(R.string.save)) }},
-            dismissButton={TextButton(onClick={personal=null}) { Text(stringResource(android.R.string.cancel)) }})
+        var content by rememberSaveable(session.id,name) { mutableStateOf(merged.first) }
+        var expanded by rememberSaveable(session.id,name) { mutableStateOf(false) }
+        val rows=remember(expanded,noteHistory,k,session.id,session.block,session.week,blockOrder,tabId) {
+            if(!expanded) emptyList() else noteHistory.filter { it.key==k && ((it.revision && it.sessionId==session.id) || earlierWorkout(it.block,it.week,session.block,session.week,blockOrder,tabId)) }.sortedWith(compareBy<WorkoutNoteHistory> { blockOrder.index(it.block,null) ?: Int.MAX_VALUE }
+            .thenByDescending { PlanSelection.number(it.block) ?: -1 }.thenByDescending { Regex("[0-9]+").find(it.week)?.value?.toIntOrNull() ?: -1 }.thenByDescending { it.updated ?: 0L })
+        }
+        ModalBottomSheet(
+            onDismissRequest={personal=null},
+            sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)
+        ) {
+            val focus=LocalFocusManager.current
+            val inset=GrizzlyLayout.pageInset
+            Column(Modifier.fillMaxWidth().imePadding().padding(horizontal=inset)) {
+                LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false),
+                    contentPadding=PaddingValues(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FeatureTitle(stringResource(R.string.personal_notes)+" · "+name,R.string.help_train_history_body)
+                    }
+                    item {
+                        OutlinedTextField(content,{content=it.take(10000)},modifier=Modifier.fillMaxWidth(),
+                            label={Text(stringResource(R.string.current_note))},minLines=4,maxLines=8,enabled=!saving)
+                    }
+                    item {
+                        val action=stringResource(if(expanded) R.string.hide_note_history else R.string.show_note_history)
+                        val state=stringResource(if(expanded) R.string.notes_expanded else R.string.notes_collapsed)
+                        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).semantics { stateDescription=state }
+                            .clickable(role=Role.Button,onClickLabel=action) {
+                            focus.clearFocus()
+                            expanded=!expanded
+                        },verticalAlignment=Alignment.CenterVertically) {
+                            Text(stringResource(R.string.note_history),Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
+                            val tint=MaterialTheme.colorScheme.primary
+                            Canvas(Modifier.size(24.dp)) {
+                                val dy=if(expanded) -3.dp.toPx() else 3.dp.toPx()
+                                val tip=Offset(center.x,center.y+dy)
+                                for(dx in listOf(-6f,6f)) drawLine(tint,Offset(center.x+dx.dp.toPx(),center.y-dy),tip,2.dp.toPx())
+                            }
+                        }
+                    }
+                    if(expanded) {
+                        if(rows.isEmpty()) item {
+                            Text(stringResource(R.string.no_note_history),style=MaterialTheme.typography.bodyMedium)
+                        }
+                        items(rows,key={it.id}) { entry->
+                            Column(Modifier.fillMaxWidth().padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Text(entry.block+" · "+entry.week+" · "+entry.day,style=MaterialTheme.typography.labelMedium,
+                                    color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(entry.text.ifBlank { "—" },style=MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.End)) {
+                    TextButton(onClick={personal=null},enabled=!saving) { Text(stringResource(android.R.string.cancel)) }
+                    Button(enabled=!saving,onClick={
+                        val baseline=openedBaseline?.takeIf { it==currentBaseline }
+                        onSaveResult(session.saveNote(k,PersonalNote(content,System.currentTimeMillis(),merged.second,baseline))) { if(it){personal=null;onEvent("personal_note_saved")} }
+                    }) { Text(stringResource(R.string.save)) }
+                }
+            }
+        }
     }
     historyRow?.let { row ->
         val exercise=plan.exercises.singleOrNull { it.row==row }
@@ -488,21 +542,6 @@ fun WorkoutScreen(plan:PlannedDay,session:LocalSession,links:Map<Pair<Int,Int>,L
                 }
             }
             if(historyHelp) GrizzlyHelpDialog(overview=R.string.help_history,onClose={historyHelp=false})
-        }
-    }
-    noteHistoryName?.let { name ->
-        val key=ExerciseNames.key(name)
-        val rows=noteHistory.filter { it.key==key && ((it.revision && it.sessionId==session.id) || earlierWorkout(it.block,it.week,session.block,session.week,blockOrder,tabId)) }.sortedWith(compareBy<WorkoutNoteHistory> { blockOrder.index(it.block,null) ?: Int.MAX_VALUE }
-            .thenByDescending { PlanSelection.number(it.block) ?: -1 }.thenByDescending { Regex("[0-9]+").find(it.week)?.value?.toIntOrNull() ?: -1 }.thenByDescending { it.updated ?: 0L })
-        ModalBottomSheet(onDismissRequest={noteHistoryName=null}) {
-            Text(stringResource(R.string.note_history)+" · "+name,style=MaterialTheme.typography.titleLarge,modifier=Modifier.padding(16.dp))
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                if(rows.isEmpty()) item { Text(stringResource(R.string.no_note_history)) }
-                items(rows,key={it.id}) { item->
-                    Text(item.block+" · "+item.week+" · "+item.day,style=MaterialTheme.typography.labelMedium)
-                    Text(item.text.ifBlank { "—" })
-                }
-            }
         }
     }
     feedback?.let { name ->
