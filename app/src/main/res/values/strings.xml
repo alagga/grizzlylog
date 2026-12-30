@@ -658,7 +658,7 @@
     <string name="help_train_timer_title">Timer and finish</string>
     <string name="help_train_timer_body">After consent, the rest timer starts when a set is confirmed. Swipe it away or disable it in Settings. Pause or stop the workout timer; saved sets remain. Finish with Session RPE.</string>
     <string name="help_train_sync_title">Synchronization and safety</string>
-    <string name="help_train_sync_body">Confirmed sets, personal exercise notes and the Session RPE on workout completion sync when enabled. Set RPE goes with actual weight (e.g. 145@8); include reps if they differ. If you change a prefilled actual weight, the original moves to the empty target-weight cell. The RPE column stays reserved for the coach. Offline or conflicting entries stay local. Tap the warning for the reason and available cell links. Compare the entries, refresh the plan and retry. Feedback stays local.</string>
+    <string name="help_train_sync_body">Confirmed sets, personal exercise notes and the Session RPE on workout completion sync when enabled. Results use an empty actual weight cell first, then free reps for a fixed load. With prescribed reps and actual weight, results go in RPE when both target weight and RPE are empty. Offline or conflicting entries stay local. Tap the warning for the reason and available cell links. Compare the entries, refresh the plan and retry. Feedback stays local.</string>
     <string name="help_feedback_edit_title">Edit feedback</string>
     <string name="help_feedback_edit_body">Saving coach feedback keeps it on your device. There are separate fields for required or attached sets and an overall exercise note. The overall note goes with the last required set, or last video if no set is required. Set notes are optional; No feedback does not waive videos. Camera: select/replace. Scissors: trim the original. Pencil: edit feedback.</string>
     <string name="help_feedback_send_title">Share with your coach</string>
@@ -818,6 +818,7 @@
     <string name="sync_group">The cell contains other sets. Compare every set of this exercise in order.</string>
     <string name="sync_score">Check the session RPE in the day header. Is the field missing or does it contain a different score?</string>
     <string name="sync_note">The note cannot be matched safely. Compare the sheet note with your local version.</string>
+    <string name="sync_identity">The saved workout no longer matches the plan. Compare the exercises, sets, reps, target weights and RPE for this day with the version used during training. Your entries are saved.</string>
     <string name="sync_layout">The layout cannot be matched. Check whether the exercises or set counts changed in this block.</string>
     <string name="sync_destination">Compare this field with your entry. A changed value, hidden row or protected cell can prevent writing.</string>
     <string name="sync_unknown">Write status is uncertain. Compare recent edits with the plan. Refresh before retrying.</string>

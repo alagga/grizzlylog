@@ -3,12 +3,12 @@ import java.math.BigDecimal
 import kotlin.test.*
 
 class AutoWritePlanTest {
-    private fun fixture(raw:String=""):Pair<Grid,PlannedDay> {
+    private fun fixture(raw:String="",coachRpe:String=""):Pair<Grid,PlannedDay> {
         val rows=MutableList(6){MutableList(9){""}}
         rows[0][1]="Order";rows[0][2]="Tag 1";rows[0][3]="Woche 1"
         rows[1][1]="Nr";rows[1][2]="Übung"
         listOf("Sätze","Wdh","Ist-Kg","Ziel-Kg","RPE","Notizen").forEachIndexed { i,v->rows[1][3+i]=v }
-        rows[2][2]="Warmup";rows[3][2]="Row";rows[3][3]="3";rows[3][4]="10";rows[3][5]=raw
+        rows[2][2]="Warmup";rows[3][2]="Row";rows[3][3]="3";rows[3][4]="10";rows[3][5]=raw;rows[3][7]=coachRpe
         val g=Grid(rows);val d=GridDiscovery.discover(g).days.single()
         return g to PlanParser.day(g,d,d.weeks.single())
     }
@@ -85,7 +85,7 @@ class AutoWritePlanTest {
         assertEquals(all.values.toList(),parse(moved).exercises.last().sets.map { it.actual })
     }
     @Test fun fixedWeightAndRepsUseCompleteIstKgGroupNotCoachRpe() {
-        val (g,p)=fixture("50")
+        val (g,p)=fixture("50","7")
         val kept=mapOf("3:1" to a,"3:2" to a.copy(reps=9),"3:3" to a.copy(rpe=null))
         val partial=AutoWritePlan.build(p,g,mapOf("3:1" to a),emptySet(),emptySet(),emptyMap(),emptyMap())
         assertTrue(partial.changes.isEmpty()) // preserve the load for still-outstanding sets
@@ -101,7 +101,7 @@ class AutoWritePlanTest {
         assertEquals(p.fingerprint,p2.fingerprint)
         assertEquals(kept.values.toList(),p2.exercises.last().sets.map { it.actual })
         assertEquals("10",after.cell(3,4))
-        assertEquals("",after.cell(3,7))
+        assertEquals("7",after.cell(3,7))
         assertTrue(AutoWritePlan.build(p2,after,kept,emptySet(),emptySet(),emptyMap(),emptyMap()).changes.isEmpty())
     }
     @Test fun ownershipAndReopen() {
@@ -197,17 +197,68 @@ class AutoWritePlanTest {
         assertTrue(writeFixed(g.copy(merges=g.merges+MergeRegion(3,4,5,6))).changes.isEmpty())
         assertTrue(writeFixed(individualFixed(dates=setOf(3 to 5))).changes.isEmpty())
     }
-    @Test fun blankOrDateFormattedCoachRpeNeverReceivesWrites() {
+    @Test fun dateFormattedFreeRpeCannotFallBackToOverwritingWeight() {
         val g=individualFixed(dates=setOf(3 to 7))
-        val c=writeFixed(g).changes.single()
-        assertEquals(NoteCell(3,5,"50"),c.cell)
-        assertEquals("50@8",c.after)
-        val after=VerifiedWritePatch.apply(g,listOf(VerifiedCellChange(3,5,"50",c.after,c.field)))!!
-        assertEquals(g.dateCells,after.dateCells)
-        assertEquals("",after.cell(3,7))
-        assertEquals(parse(g).fingerprint,parse(after).fingerprint)
-        assertTrue(writeFixed(after).changes.isEmpty())
+        assertTrue(writeFixed(g).changes.isEmpty())
         assertNull(VerifiedWritePatch.apply(g,listOf(VerifiedCellChange(3,7,"","8",AthleteField.SET_RPE))))
+    }
+    @Test fun prescribedRepsAndLoadUseFreeRpeForBothLayouts() {
+        for(g in listOf(individualFixed(),fixture("50").first)) {
+            val p=parse(g)
+            val actuals=p.exercises.last().sets.mapIndexed { i,s->
+                WorkoutChecklist.key(p.exercises.last(),s) to if(i==0) a.copy(rpe=null) else a.copy(kg=BigDecimal("55"))
+            }.toMap()
+            fun sync(grid:Grid)=AutoWritePlan.build(parse(grid),grid,actuals,emptySet(),emptySet(),emptyMap(),emptyMap())
+            val out=sync(g)
+            assertEquals(0,out.conflicts)
+            assertTrue(out.changes.isNotEmpty())
+            assertTrue(out.changes.all { it.field==AthleteField.SET_RPE && it.cell.column==7 })
+            assertTrue(out.changes.first().after.startsWith("10x50"))
+            val after=VerifiedWritePatch.apply(g,out.changes.map { VerifiedCellChange(it.cell.row,7,"",it.after,it.field) })!!
+            assertEquals("10",after.cell(3,4))
+            assertEquals("50",after.cell(3,5))
+            assertEquals("",after.cell(3,6))
+            assertEquals(p.fingerprint,parse(after).fingerprint)
+            assertEquals(actuals.values.toList(),parse(after).exercises.last().sets.map { it.actual })
+            assertTrue(sync(after).changes.isEmpty())
+            assertTrue(sync(g.copy(hiddenColumns=setOf(7))).changes.isEmpty())
+        }
+    }
+    @Test fun partialRpeGroupOnlyExtendsVerifiedUnchangedResult() {
+        val (g,_)=fixture("50")
+        fun sync(grid:Grid,n:Int,receipt:Map<Pair<Int,Int>,String> = emptyMap())=
+            AutoWritePlan.build(parse(grid),grid,(1..n).associate { "3:$it" to a.copy(rpe=null) },
+                emptySet(),emptySet(),emptyMap(),receipt)
+        fun apply(grid:Grid,change:SyncCell)=VerifiedWritePatch.apply(grid,listOf(
+            VerifiedCellChange(3,7,change.cell.before,change.after,change.field)))!!
+        val one=sync(g,1).changes.single()
+        assertEquals(NoteCell(3,7,""),one.cell)
+        assertEquals("10x50 – –",one.after)
+        val after=apply(g,one)
+        val receipt=mapOf((3 to 7) to one.after)
+        assertTrue(sync(after,2).changes.isEmpty())
+        val two=sync(after,2,receipt).changes.single()
+        assertEquals("10x50 10x50 –",two.after)
+        val edited=apply(g,one.copy(after="9x50 – –"))
+        assertTrue(sync(edited,2,receipt).changes.isEmpty())
+        assertTrue(sync(edited,2,receipt).conflicts>0)
+        val done=apply(after,two)
+        assertEquals("50",done.cell(3,5))
+        assertEquals(parse(g).fingerprint,parse(done).fingerprint)
+    }
+
+    @Test fun onlyExactVerifiedRestoredTargetCanExplainChangedIdentity() {
+        val raw="10x50 10x50 10x50"
+        val (g,p)=fixture(raw)
+        val after=VerifiedWritePatch.apply(g,listOf(VerifiedCellChange(3,6,"","50")))!!
+        val owned=mapOf((3 to 5) to raw)
+        fun check(grid:Grid,prior:String=p.fingerprint,receipt:Map<Pair<Int,Int>,String> = owned)=
+            FixedWeightActualWrite.restoredTarget(parse(grid),grid,prior,receipt)
+        assertEquals(3,check(after))
+        assertNull(check(after,"other"))
+        assertNull(check(after,receipt=emptyMap()))
+        assertNull(check(after,receipt=owned+((3 to 6) to "50")))
+        assertNull(check(VerifiedWritePatch.apply(g,listOf(VerifiedCellChange(3,6,"","51")))!!))
     }
     @Test fun fixedWeightRawGuardRequiresExactLiteralOrNumericEvidence() {
         fun allow(type:String,raw:String?,shown:String="145",effectiveStr:String?=null,effectiveNum:String?=null)=
@@ -262,7 +313,7 @@ class AutoWritePlanTest {
 
     @Test fun transferBlockedWhenTargetUnsafeAndExistingTargetNeverOverwritten() {
         val different=a.copy(kg=BigDecimal("55"))
-        val g=individualFixed()
+        val g=individualFixed(rpeText="7")
         for(grid in listOf(g.copy(hiddenColumns=setOf(6)),g.copy(dateCells=setOf(3 to 6)),
             g.copy(merges=g.merges+MergeRegion(3,4,6,7)),individualFixed(kgTarget="text"))) {
             assertTrue(writeFixed(grid,different).changes.isEmpty())
@@ -276,7 +327,7 @@ class AutoWritePlanTest {
     }
 
     @Test fun sharedScalarTransferWaitsUntilAllSetsConfirmed() {
-        val (g,p)=fixture("50")
+        val (g,p)=fixture("50","7")
         val changed=a.copy(kg=BigDecimal("55"))
         val all=mapOf("3:1" to a,"3:2" to changed,"3:3" to a)
         fun build(values:Map<String,Actual>)=AutoWritePlan.build(p,g,values,emptySet(),emptySet(),emptyMap(),emptyMap())

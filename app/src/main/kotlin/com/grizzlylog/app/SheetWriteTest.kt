@@ -222,7 +222,7 @@ class SheetWriteTest(private val token:String,private val timing:(String,Int)->U
                 val offset=when(t.field) {
                     AthleteField.ACTUAL -> 2
                     AthleteField.VARIABLE_REPS -> 1
-                    AthleteField.SET_RPE -> return false // reserved for coach prescriptions
+                    AthleteField.SET_RPE -> return FreeRpeResult.valid(plan,cached.grid,t)
                     AthleteField.FIXED_WEIGHT_ACTUAL, AthleteField.PRESERVE_TARGET_WEIGHT -> return true // validated together below
                     AthleteField.NOTES -> return n.column==plan.week.startColumn+5
                     AthleteField.SESSION_RPE -> return SessionRpeWrite.destination(plan,cached.grid)==n &&

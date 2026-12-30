@@ -40,6 +40,15 @@ class AutoSyncLedger(context:Context) {
         if(transition!=null) edit.putString(transitionKey(s),JSONArray(transition).toString())
         check(edit.commit())
     }
+    /** Persist only a proven identity transition. No new cell ownership. */
+    fun acceptRestoredTarget(sheet:String,tab:Int,s:LocalSession,expected:State,next:String):Boolean=synchronized(lock) {
+        val current=state(sheet,tab,s)
+        if(current!=expected || current.blocked || current.inFlight || key(sheet,tab,s) in active) return@synchronized false
+        val prior=chain(s).ifEmpty { listOf(s.planFingerprint) }
+        if(prior.last()!=s.planFingerprint || next in prior || prior.size>=1000) return@synchronized false
+        put(sheet,tab,s,current,prior+next)
+        true
+    }
     fun begin(sheet:String,tab:Int,s:LocalSession)=synchronized(lock) {
         val k=key(sheet,tab,s);val old=state(sheet,tab,s)
         check(!old.blocked && !old.inFlight && k !in active)
