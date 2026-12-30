@@ -1,6 +1,6 @@
 # Roadmap
 
-## Current priorities after 0.3.0 Beta 2
+## Current priorities for 0.3.0 Beta 3
 
 - P1: verify structure-based block discovery and hidden days (GL-034).
 - P1: preserve training history across plan changes (GL-030), verify sync and backup recovery (GL-031) and check feedback sharing on a phone (GL-032).

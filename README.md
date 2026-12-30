@@ -2,8 +2,8 @@
   <img src="assets/grizzlylog.svg" width="92" alt="" />
   <h1>GrizzlyLog</h1>
   <p>Dein Powerlifting-Training auf Android. Dein Coach plant in Google Sheets,<br/>du protokollierst deine Sätze direkt im Gym.</p>
-  <a href="https://github.com/alagga/grizzlylog/releases/download/v0.3.0-beta.2/GrizzlyLog-0.3.0-beta.2.apk"><img src="assets/download.svg" width="268" alt="APK herunterladen · 0.3.0 Beta 2" /></a>
-  <p>Android ab 8.0 · Deutsch &amp; Englisch · <a href="https://github.com/alagga/grizzlylog/releases/tag/v0.3.0-beta.2">Was ist neu?</a></p>
+  <a href="https://github.com/alagga/grizzlylog/releases/download/v0.3.0-beta.3/GrizzlyLog-0.3.0-beta.3.apk"><img src="assets/download.svg" width="268" alt="APK herunterladen · 0.3.0 Beta 3" /></a>
+  <p>Android ab 8.0 · Deutsch &amp; Englisch · <a href="https://github.com/alagga/grizzlylog/releases/tag/v0.3.0-beta.3">Was ist neu?</a></p>
   <a href="https://github.com/alagga/grizzlylog/releases"><img alt="Downloads aller Versionen" src="https://img.shields.io/github/downloads/alagga/grizzlylog/total?label=Downloads&amp;color=f0c064&amp;labelColor=252525&amp;style=flat-square" /></a>
 </div>
 
@@ -22,14 +22,14 @@
 
 ## So startest du
 
-1. [APK herunterladen](https://github.com/alagga/grizzlylog/releases/download/v0.3.0-beta.2/GrizzlyLog-0.3.0-beta.2.apk) und installieren. Die Einführung mit Beispieldaten funktioniert ohne Anmeldung.
+1. [APK herunterladen](https://github.com/alagga/grizzlylog/releases/download/v0.3.0-beta.3/GrizzlyLog-0.3.0-beta.3.apk) und installieren. Die Einführung mit Beispieldaten funktioniert ohne Anmeldung.
 2. Unter **Einstellungen → Trainingspläne** deinen Plan in Google Drive auswählen. GrizzlyLog erwartet einen Plan mit Trainingsblöcken, Wochen und Satzvorgaben. Für die Synchronisierung brauchst du Bearbeitungsrechte.
 3. Block und Woche prüfen, den Trainingstag öffnen und den ersten Satz eintragen. Offline bleiben deine Eingaben bis zum Abgleich auf dem Gerät.
 
 > [!IMPORTANT]
 > **GrizzlyLog schreibt bestätigte Ergebnisse automatisch in den Plan.** Teste zuerst mit einer Kopie oder pausiere die Synchronisierung vor dem Verbinden unter **Einstellungen → Training**.
 
-**Update von Beta 1?** Erstelle eine Sicherung, installiere das Update über die vorhandene App und wähle deinen bisherigen Plan einmal in Drive aus. Einen Sheets-Link brauchst du nicht mehr.
+**Update von Beta 2?** Erstelle eine Sicherung und installiere die APK über die vorhandene App. Bei einem Wechsel von Beta 1 wählst du deinen bisherigen Plan danach einmal in Drive aus.
 
 ## Hilfe
 
