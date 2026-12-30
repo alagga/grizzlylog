@@ -371,6 +371,44 @@ class MainActivity : ComponentActivity() {
             if(raw.fingerprint!=s.planFingerprint) null else s to raw
         }.sortedWith(compareByDescending<Pair<LocalSession,PlannedDay>> { it.first.timing.running }.thenByDescending { it.first.changed })
     }
+    private var restoringTarget=false
+    private fun restoreFinishedTarget(sid:String,tab:SheetTab,data:ImportedGrid,s:LocalSession) {
+        if(restoringTarget || !s.finished || s.reopenedKeys.isNotEmpty() ||
+            sessions.count { it.context==s.context && it.sheetScope==s.sheetScope }!=1) return
+        val projected=projection?.days.orEmpty().map { it.second }.singleOrNull {
+            LocalSession.context(sid,tab.id,it)==s.context
+        } ?: return
+        val p=PlanParser.day(data.grid,projected.day,projected.week,data.redCells)
+        if(p.fingerprint!=projected.fingerprint) return
+        val state=syncLedger.state(sid,tab.id,s)
+        if(state.blocked || state.inFlight || state.owned.any { (pos,value)->data.grid.cell(pos.first,pos.second)!=value }) return
+        val row=FixedWeightActualWrite.restoredTarget(p,data.grid,s.planFingerprint,state.owned) ?: return
+        val group=p.exercises.singleOrNull { it.row==row } ?: return
+        val actuals=p.exercises.flatMap { e->e.sets.mapNotNull { set->
+            val k=WorkoutChecklist.key(e,set)
+            s.sets[k]?.takeIf { it.name==e.name && it.number==set.index && it.total==e.sets.size }?.let { k to it.actual }
+        } }.toMap()
+        if(actuals.keys!=s.sets.keys || group.sets.any { WorkoutChecklist.key(group,it) !in actuals }) return
+        val adjusted=s.withVerifiedFingerprint(listOf(s.planFingerprint,p.fingerprint))
+        if(adjusted.personalNotes.values.any { it.writeBaseline==null && it.text.isNotBlank() }) return
+        val notes=adjusted.personalNotes.mapNotNull { (k,n)->n.writeBaseline?.let { k to (n.text to it) } }.toMap()
+        val dry=AutoWritePlan.build(p,data.grid,actuals,s.checkedItems-s.sets.keys,emptySet(),notes,state.owned,
+            sessionRpe=PlanParser.decimal(s.rpe))
+        if(dry.conflicts!=0 || dry.changes.isNotEmpty()) return
+        restoringTarget=true
+        sessionExecutor.execute {
+            val accepted=runCatching { syncLedger.acceptRestoredTarget(sid,tab.id,s,state,p.fingerprint) }.getOrDefault(false)
+            runOnUiThread {
+                restoringTarget=false
+                if(!isDestroyed && accepted) {
+                    diagnostics.event("auto_sync_target_restored")
+                    publishSessions(sessions,schedule=false)
+                    cleanGrid=null
+                    scheduleAutoSync(flush=true)
+                }
+            }
+        }
+    }
     private fun runAutoSync(interactive:Boolean=false) {
         if(backupBusy || !autoEnabled || !cacheReady || isDestroyed || autoWriting) return
         if(interactive) autoAuthRequired=false
@@ -391,11 +429,15 @@ class MainActivity : ComponentActivity() {
         val matched=autoSessions(sid,tab)
         val contexts=projection?.days.orEmpty().map { LocalSession.context(sid,tab.id,it.second) }.toSet()
         val matchedIds=matched.map { it.first.id }.toSet()
-        val identityConflicts=sessions.count { s->s.sheetScope==PlanParser.digest(sid) && s.context in contexts && s.id !in matchedIds &&
+        val unmatched=sessions.filter { s->s.sheetScope==PlanParser.digest(sid) && s.context in contexts && s.id !in matchedIds &&
             (s.sets.isNotEmpty() || s.checkedItems.isNotEmpty() || s.personalNotes.isNotEmpty() || (s.finished && s.rpe.isNotBlank())) }
         val warnings=mutableListOf<SyncWarning>()
+        val identityConflicts=unmatched.size
         var conflicts=identityConflicts>0
-        if(conflicts) warnings.add(SyncWarning(sid,tab,tab.name,SyncIssue("identity")))
+        unmatched.forEach { s->
+            restoreFinishedTarget(sid,tab,data,s)
+            warnings.add(SyncWarning(sid,tab,listOf(tab.name,s.week,s.day).joinToString(" · "),SyncIssue("identity")))
+        }
         if(conflicts) diagnostics.event("auto_sync_plan_session_identity",identityConflicts)
         var job:AutoJob?=null
         for((s,p) in matched) {
@@ -1222,6 +1264,7 @@ class MainActivity : ComponentActivity() {
     private var archiveEpoch=0L
     @Volatile private var archiveGeneration=0L
     private var archiveJob:java.util.concurrent.Future<*>?=null
+    private val structureCache=BlockStructureCache()
     private var fullArchiveRequested=false
     private var archiveJobNetwork=false
     private var archiveJobTabs:List<SheetTab> = emptyList()
@@ -1780,7 +1823,7 @@ class MainActivity : ComponentActivity() {
             val started=SystemClock.elapsedRealtime()
             try {
                 val reader=SheetsReader(value) { code,ms->diagnostics.event(code,ms) }
-                val result=reader.tabs(req.id)
+                val result=reader.tabs(req.id,structureCache,req.interactive)
                 val newTitle=reader.workbookTitle
                 if(Thread.currentThread().isInterrupted) return@submit
                 val blocks=catalog(result)
@@ -1800,6 +1843,11 @@ class MainActivity : ComponentActivity() {
                 }
                 val fetchedAt=System.currentTimeMillis()
                 val grid=reader.grid(req.id,target,compact=true)
+                if(!GridDiscovery.hasBlockStructure(grid.grid)) {
+                    structureCache.clear()
+                    runOnUiThread { if(!isDestroyed && request===req) failRefresh(R.string.no_tabs) }
+                    return@submit
+                }
                 if(Thread.currentThread().isInterrupted) return@submit
                 if(!hadDeferred && req.target==null && req.url==previousLink && previousProjection!=null && grid==previousGrid && target==previousTab && result==baseline) {
                     if(req.interactive) previousProjection.log(diagnostics)
@@ -2054,10 +2102,10 @@ class MainActivity : ComponentActivity() {
                 val activeNumber=groups.firstOrNull { it.startColumn==defaultWeek }?.number
                 val weekStatuses=remember(groups,discovery,allItems,chosen,tabs,activeNumber) {
                     val items=allItems.associateBy { it.plan.day.headerRow to it.plan.week.startColumn }
-                    val olderBlock=PlanSelection.number(chosen?.name.orEmpty())?.let { n->catalog(tabs).mapNotNull { PlanSelection.number(it.name) }.any { it>n } } ?: false
+                    val olderBlock=catalog(tabs).indexOfFirst { it.id==chosen?.id }>0
                     groups.associate { w->
                     val evidence=discovery?.days.orEmpty().map { d->
-                        val pub=d.weeks.firstOrNull { it.startColumn==w.startColumn }?.publication ?: Publication.NOT_RELEASED
+                        val pub=d.publicationAt(w.startColumn)
                         items[d.headerRow to w.startColumn]?.evidence ?: DayEvidence(pub)
                     }
                     w.startColumn to WeekStatusPolicy.status(evidence,olderBlock || (activeNumber!=null && w.number<activeNumber))
@@ -2065,7 +2113,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val itemsByWeek=remember(allItems) { allItems.groupBy { it.plan.week.startColumn } }
                 val publicationsByWeek=remember(discovery,groups) { groups.associate { w->
-                    w.startColumn to discovery?.days.orEmpty().map { d->d.title to (d.weeks.firstOrNull { it.startColumn==w.startColumn }?.publication ?: Publication.NOT_RELEASED) }
+                    w.startColumn to discovery?.days.orEmpty().map { d->d.title to (d.publicationAt(w.startColumn)) }
                 } }
                 val sortedGroups=remember(groups) { groups.sortedWith(compareByDescending<WeekPreview>{it.number}.thenByDescending{it.startColumn}) }
                 val trainingColumn=trainingWeek?.takeIf { c->groups.any { it.startColumn==c } } ?: defaultWeek
@@ -2079,6 +2127,7 @@ class MainActivity : ComponentActivity() {
                 val saved=if(context!=null && plan!=null) sessions.firstOrNull { it.context==context && it.planFingerprint==plan.fingerprint && (workoutId==null || it.id==workoutId) } else null
                 val fresh=remember(context,plan?.fingerprint) { if(context!=null && plan!=null) LocalSession.fresh(context,chosen!!.name,(discovery!!.days.indexOf(day)+1).coerceAtLeast(1),plan) else null }
                 val active=remember(saved,fresh,workoutId,plan,scope) { (saved ?: fresh?.takeIf { workoutId==null })?.let { if(plan!=null) it.withPlan(plan) else it }?.let { if(it.sheetScope.isBlank()) it.copy(sheetScope=scope) else it } }
+                val historyOrder=remember(tabs) { HistoryBlockOrder(tabs.map { BlockEntry(it.id,it.name) }) }
                 var workoutHistory by remember(sheetId) { mutableStateOf<List<HistoryEntry>>(emptyList()) }
                 var workoutNotes by remember(sheetId) { mutableStateOf<List<WorkoutNoteHistory>>(emptyList()) }
                 LaunchedEffect(workoutOpen,sessions,sheetId,chosen,projection,archiveState.blocks) {
@@ -2166,7 +2215,7 @@ class MainActivity : ComponentActivity() {
                             saveTimingSession(finishing.copy(rpe=rpe,finished=true,timing=finishing.timing.finish(System.currentTimeMillis()))) { ok->
                                 if(ok){finishTarget=null;workoutOpen=false;workoutId=null;diagnostics.event("session_finished");refreshAfterWorkout()}
                             }
-                        }){Text(stringResource(R.string.save_local))}},
+                        }){Text(stringResource(R.string.save))}},
                         dismissButton={TextButton(onClick={finishTarget=null}){Text(stringResource(android.R.string.cancel))}})
                 }
                 if(autoRetry) {
@@ -2187,7 +2236,8 @@ class MainActivity : ComponentActivity() {
                                     "remote_slot" -> R.string.sync_group
                                     "session_rpe_destination","session_rpe_conflict" -> R.string.sync_score
                                     "note" -> R.string.sync_note
-                                    "layout","identity" -> R.string.sync_layout
+                                    "layout" -> R.string.sync_layout
+                                    "identity" -> R.string.sync_identity
                                     "destination" -> R.string.sync_destination
                                     else -> R.string.sync_unknown
                                 }))
@@ -2299,7 +2349,7 @@ class MainActivity : ComponentActivity() {
                         screen==1 && workoutOpen && plan!=null && active!=null && data!=null -> WorkoutScreen(plan,active,data.links,persistentNotes,changed,saving,{ s->saveSession(s) },{ s,done->saveSession(s,done) },{ s,done->saveTimingSession(s,done) },
                             ::openExerciseLink,
                             ::selectVideoKey,{ feedbackDay=active.id;screen=2;workoutOpen=false;scheduleAutoSync(flush=true) },::copyText,{ event->diagnostics.event(event) },{changeWorkoutPause(active)},
-                            {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp),restEnabled,restAsked,::setRestPreference,workoutHistory,workoutNotes,priorActuals,chosen?.id,data.grid)
+                            {workoutOpen=false;workoutId=null;refreshAfterWorkout()},Modifier.fillMaxSize().padding(horizontal=12.dp),restEnabled,restAsked,::setRestPreference,workoutHistory,workoutNotes,priorActuals,chosen?.id,data.grid,historyOrder)
                         screen==1 -> TrainingWeekScreen(chosen?.name.orEmpty(),groups,trainingColumn,weekItems,running,saving||actionsBlocked,
                             {col->trainingWeek=col},
                             {item->detailContext=item.context;workoutOpen=false},

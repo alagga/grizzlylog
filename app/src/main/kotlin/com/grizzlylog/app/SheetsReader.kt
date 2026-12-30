@@ -1,6 +1,7 @@
 package com.grizzlylog.app
 
 import com.grizzlylog.core.Grid
+import com.grizzlylog.core.GridDiscovery
 import com.grizzlylog.core.MergeRegion
 import com.grizzlylog.core.ExerciseLinks
 import com.grizzlylog.core.PlanParser
@@ -18,6 +19,19 @@ import java.net.URLEncoder
 data class SheetTab(val id: Int,val name: String)
 data class ImportedGrid(val grid: Grid, val redCells: Set<Pair<Int,Int>>, val links: Map<Pair<Int,Int>,List<String>> = emptyMap())
 class SheetsFailure(val status: Int,val retryAfterSeconds:Long?=null): Exception("Sheets HTTP $status")
+
+/** Cache only identities, never values. Manual refresh always rechecks the layout. */
+class BlockStructureCache {
+    private data class Snapshot(val id:String,val tabs:List<SheetTab>,val blocks:List<SheetTab>,val time:Long)
+    @Volatile private var last:Snapshot?=null
+    fun lookup(id:String,tabs:List<SheetTab>)=last?.takeIf {
+        it.id==id && it.tabs==tabs && SystemClock.elapsedRealtime()-it.time<300_000L
+    }?.blocks
+    fun remember(id:String,tabs:List<SheetTab>,blocks:List<SheetTab>) {
+        last=Snapshot(id,tabs,blocks,SystemClock.elapsedRealtime())
+    }
+    fun clear() { last=null }
+}
 
 /** Network-only read adapter. No mutation endpoints. Token never logged or persisted. */
 class SheetsReader(private val token: String,private val timing:(String,Int)->Unit={_,_->}) {
@@ -72,15 +86,47 @@ class SheetsReader(private val token: String,private val timing:(String,Int)->Un
 
     var workbookTitle:String?=null
         private set
-    fun tabs(id: String): List<SheetTab> {
-        val result=get(id,mapOf("fields" to "properties(title),sheets(properties(sheetId,title,sheetType,hidden))"))
+    fun tabs(id:String,cache:BlockStructureCache?=null,force:Boolean=false):List<SheetTab> {
+        val result=get(id,mapOf("fields" to "properties(title),sheets(properties(sheetId,title,sheetType,hidden,gridProperties(rowCount,columnCount)))"))
         workbookTitle=result.optJSONObject("properties")?.optString("title")?.takeIf { it.isNotBlank() }?.take(200)
         val sheets=result.getJSONArray("sheets")
-        return (0 until sheets.length()).mapNotNull { i ->
+        val windows=mutableMapOf<Int,GridReadWindow>()
+        val candidates=(0 until sheets.length()).mapNotNull { i ->
             val p=sheets.getJSONObject(i).getJSONObject("properties")
             if (p.optBoolean("hidden") || p.optString("sheetType")!="GRID") null
-            else SheetTab(p.getInt("sheetId"),p.getString("title"))
+            else SheetTab(p.getInt("sheetId"),p.getString("title")).also { tab->
+                val grid=p.getJSONObject("gridProperties")
+                val rows=grid.getInt("rowCount")
+                val cols=grid.getInt("columnCount")
+                if(rows>48 || cols>24) windows[tab.id]=GridReadWindow(0,minOf(48,rows),0,minOf(24,cols))
+            }
         }
+        if(!force) cache?.lookup(id,candidates)?.let { return it }
+        val accepted=mutableSetOf<Int>()
+        fun inspect(batch:List<SheetTab>,preview:Boolean) {
+            val ranges=batch.map { tab->
+                val title="'"+tab.name.replace("'","''")+"'"
+                title+if(preview) windows[tab.id]?.let { "!"+it.a1() }.orEmpty() else ""
+            }
+            val resultRows=get(id,mapOf("valueRenderOption" to "FORMATTED_VALUE","majorDimension" to "ROWS"),
+                "/values:batchGet",ranges).getJSONArray("valueRanges")
+            check(resultRows.length()==batch.size)
+            batch.forEachIndexed { index,tab->
+                val values=resultRows.getJSONObject(index).optJSONArray("values") ?: return@forEachIndexed
+                val rows=List(values.length()) { r->
+                    val row=values.getJSONArray(r)
+                    List(row.length()) { c->row.optString(c,"") }
+                }
+                if(GridDiscovery.hasBlockStructure(Grid(rows))) accepted.add(tab.id)
+            }
+        }
+        candidates.chunked(16).forEach { inspect(it,true) }
+        // Headers may start below or to the right of the preview. Fetch values only,
+        // one unresolved tab at a time, keeping exact titles and workbook order.
+        candidates.filter { it.id !in accepted && it.id in windows }.forEach { inspect(listOf(it),false) }
+        val blocks=candidates.filter { it.id in accepted }
+        if(blocks.isNotEmpty()) cache?.remember(id,candidates,blocks) else cache?.clear()
+        return blocks
     }
     private fun red(format: JSONObject?): Boolean {
         val c=format?.optJSONObject("textFormat") ?: return false

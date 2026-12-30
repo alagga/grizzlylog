@@ -55,12 +55,11 @@ fun historyEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<Archive
     return local+imported
 }
 data class WorkoutNoteHistory(val id:String,val key:String,val block:String,val week:String,val day:String,val text:String,val updated:Long?=null,val revision:Boolean=false,val sessionId:String?=null)
-fun earlierWorkout(block:String,week:String,currentBlock:String,currentWeek:String):Boolean {
-    val b=PlanSelection.number(block) ?: return false
-    val current=PlanSelection.number(currentBlock) ?: return false
-    if(b!=current) return b<current
-    val w=Regex("[0-9]+").find(week)?.value?.toIntOrNull() ?: return false
-    val cw=Regex("[0-9]+").find(currentWeek)?.value?.toIntOrNull() ?: return false
+fun earlierWorkout(block:String,week:String,currentBlock:String,currentWeek:String,
+                   order:HistoryBlockOrder,currentId:Int?):Boolean {
+    if(block!=currentBlock) return order.earlier(block,null,currentBlock,currentId)
+    val w=ExerciseHistoryScope.weekNumber(week) ?: return false
+    val cw=ExerciseHistoryScope.weekNumber(currentWeek) ?: return false
     return w<cw
 }
 fun workoutNoteEntries(sessions:List<LocalSession>,sheet:String?,blocks:List<ArchivedBlock>):List<WorkoutNoteHistory> {
@@ -140,7 +139,7 @@ fun HistoryScreen(sessions:List<LocalSession>,sheet:String?,selectedTab:SheetTab
                 Card(onClick={selected=if(selected==w.id) null else w.id},modifier=Modifier.fillMaxWidth().padding(horizontal=GrizzlyLayout.pageInset)) {
                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Text(w.block+" · "+w.week+" · "+w.day,style=MaterialTheme.typography.titleMedium)
-                        Text(stringResource(if(w.finished) R.string.finished_local else R.string.draft_local))
+                        Text(stringResource(if(w.finished) R.string.workout_completed else R.string.workout_draft))
                         if(w.timing.startedAt!=null) Text(stringResource(R.string.workout_duration,formatWorkoutTime(w.timing.elapsed(System.currentTimeMillis()))))
                         if(w.rpe.isNotBlank()) Text("Session RPE: "+w.rpe)
                         Text(stringResource(R.string.history_set_count,w.sets.size))

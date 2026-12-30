@@ -14,6 +14,7 @@ class PlanCache(context:Context,path:String="last-plan-v1.json") {
     fun encode(p:CachedPlan):JSONObject {
         val g=p.data.grid
         return JSONObject().put("fetchedAt",p.fetchedAt).put("sheet",p.sheet).put("tab",JSONObject().put("id",p.tab.id).put("name",p.tab.name))
+            .put("structureChecked",true)
             .put("tabs",JSONArray(p.tabs.map { JSONObject().put("id",it.id).put("name",it.name) }))
             .put("rows",JSONArray(g.rows.map { JSONArray(it.dropLastWhile { v->v.isEmpty() }) }))
             .put("hiddenRows",JSONArray(g.hiddenRows.toList())).put("hiddenColumns",JSONArray(g.hiddenColumns.toList()))
@@ -50,6 +51,14 @@ class PlanCache(context:Context,path:String="last-plan-v1.json") {
             (a.getInt(0) to a.getInt(1)) to a.getJSONArray(2).let { x->(0 until x.length()).map { x.getString(it) } }.mapNotNull(ExerciseLinks::safe)
         }
         val names=list("names").map { it as JSONArray }.associate { (it.getInt(0) to it.getInt(1)) to it.getString(2) }
-        return CachedPlan(o.getString("sheet"),tab(o.getJSONObject("tab")),list("tabs").map { tab(it as JSONObject) },ImportedGrid(grid,pairs("red"),links),names,o.optLong("fetchedAt",0))
+        val active=tab(o.getJSONObject("tab"))
+        val tabs=list("tabs").map { tab(it as JSONObject) }
+        // Old snapshots contain unfiltered workbook tabs. Preserve known offline blocks
+        // until the first structural refresh, without promoting unknown helper sheets.
+        val checked=if(o.optBoolean("structureChecked")) tabs else tabs.filter {
+            it.id==active.id || PlanSelection.number(it.name)!=null ||
+                it.name.trim().equals("Post Wettkampf",true) || it.name.trim().equals("Übergangswoche",true)
+        }
+        return CachedPlan(o.getString("sheet"),active,checked,ImportedGrid(grid,pairs("red"),links),names,o.optLong("fetchedAt",0))
     }
 }

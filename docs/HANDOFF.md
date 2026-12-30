@@ -1,6 +1,43 @@
 # Development handoff
+
+## Beta 3 · GL-010 / GL-012 / GL-016 / GL-034
+
+Build 102 packages Build 101 with updated download links, FAQ and [release notes](releases/0.3.0-beta.3.md). Owner approved main and a new prerelease. See [audit](audits/2026-12-30-beta-3.md) for verification scope and remaining P1 device work.
+
+## Build 101 · GL-010 · 2026-12-30
+
+Integrated feature/workout-notes-sheet (PR #126, 6f218c7) at integration/feature-testing b8bf8045198e5d03d895fd40c0a964ed4930fd21 on top of Build 100 (PR #125, 00d387b). Feature and PR checks passed. Integration CI #52850125707 passed core tests, debug assembly, lint and pinned signing checks. Verified artifact digest, APK integrity and signer before delivery. APK SHA-256 `32da7f9629ddad32f99e95ded3eeeced2865e1a6faa241bdd4adba268d4fa020`.
+
+ Week and workout completion now have separate labels. Feedback remains independent. Use the pencil or note text for the combined editor and collapsed read-only history. Only the exercise header opens performance history. DE/EN XML and all 817 string keys checked. Check keyboard, rotation, compact width, large type, accessibility, draft retention and long lists on device. No changes to note storage, baseline, sync or feedback. Continue P1 device verification.
+
+## Build 100 · GL-016 · 2026-12-30
+
+Owner-confirmed exception to the Build 83/84 RPE restriction. Prefer free Ist-Kg, then free Wdh for a fixed load. With prescribed reps and a scalar Ist-Kg, use free RPE when Ziel-Kg is empty. Write explicit reps x kg with optional @RPE for individual or positional grouped results. Keep nonowned entries protected. Reattach a finished session only when one newly restored target exactly matches a verified grouped load, removing it reproduces the previous fingerprint and a dry run finds no pending writes or conflicts. No target ownership or remote repair. Device acceptance pending.
+
 Read AGENTS.md, PRODUCT.md, SHEET_CONTRACT.md, DESIGN_SYSTEM.md, ARCHITECTURE.md, ROADMAP.md, GOOGLE_SETUP.md and this file before continuing in any chat.
-## 2026-12-27 · Current handoff
+## 2026-12-29 · Build 99 · GL-010
+
+feature/save-label-audit targets integration/feature-testing. Audited DE/EN workout actions against AutoWritePlan inputs. Use Save for personal notes, set repairs and all completion routes. Reserve Save locally for competitions and coach feedback. Neutral completion, draft and pending text. Preserve sync warnings and true local archive states. No changes to data paths. PR #124 (d9cbd86f84d6ecc945a3a81f2883ddcb8ec62d60) passed both checks. Integration 5b65e894be2ba37ebb70d7c2e1398fb70080f0e1 passed [CI 52608617277](https://github.com/alagga/grizzlylog/actions/runs/52608617277) including tests, assembly, lint and pinned signing. DE/EN 810 matching string keys. Verified artifact 18181757097 and APK SHA-256 ef9f616c01c44da7a7004860b968d98c56196d67e0a35faebcf1209a0689d779. Device rendering untested.
+
+## 2026-12-29 · Build 98 · GL-010
+
+feature/finish-copy targets integration/feature-testing. DE/EN workout finish dialog keeps the RPE selection prompt and uses Save. Sync explanation remains in Help. Personal note action, incomplete workout warning, persistence and sync unchanged. PR #123 (e994665ba7fa28b6f41da55bf6dedb67f720fec2) passed both checks. Integration 12350a15b610b110295ee01ca9f85173fca0a3b6 passed [CI 52600289431](https://github.com/alagga/grizzlylog/actions/runs/52600289431) including tests, assembly, lint and pinned signing. Verified artifact 18177623323 and APK SHA-256 90e4a1b8ac0ea54f3cdf0cb65bb48dca3458f19390cfaf9e7d757fc3aa8ece59. Device rendering untested.
+
+## 2026-12-29 · Build 97 · GL-012
+
+feature/custom-block-history targets integration/feature-testing. Entire history and notes use picker order including freely named tabs. Test previous, next and current blocks, both tab directions, exact-title fallback and same-block scope. No change to exercise identity, write paths, replacement hints or release status. No extra reads. DE/EN training help updated. PR #122 (4ec33db28d9b205b81827e4ea4e98e217ebdedb6) passed push and PR checks. Integration c33537e8defefa09d9db2f5f80d3949a4053ec05 passed [CI 52590324407](https://github.com/alagga/grizzlylog/actions/runs/52590324407) including core tests, assembly, lint and pinned signing. Verified artifact 18174502511 and APK SHA-256 3e11abdcb8ebce372748129afafecdec8d27801a493aa3292f88c12b98e27788. Android first-week history and device rendering remain untested.
+
+## 2026-12-29 · Build 96 · GL-034
+
+feature/structure-based-blocks targets integration/feature-testing. Replace the Build 95 name exception with layout checks for live and local files. Recheck the selected grid and retain hidden section boundaries. PR #121 (28def1f9b1a5c2e04a426495b01069216d81c2ec) passed push and PR checks. Integration e0c738a461fe52778bf2e9d6be38e7bd6ea98fdf passed [CI 52538229892](https://github.com/alagga/grizzlylog/actions/runs/52538229892) including core tests, assembly, lint and pinned signing. Verified artifact 18151808217 and APK SHA-256 0b0988c456fb2430a5ab7f668b5b1a82df507de287893b06ea67c515ed07f25c. Android cloud refresh and local import with arbitrary titles and hidden days remain untested on device. No release.
+
+## 2026-12-29 · Build 95 · Transition weeks
+
+Recognize transition weeks in the block catalog and respect tab placement among numbered blocks. Preserve the exact raw title for ranges, the sheet ID, manual selection and existing write guards. Projection revision already tracks PlanSelection. Test newest-first, oldest-first, a subsequent numbered block, repeated day headings and unavailable helper tabs. Verify refreshed selection on Android. No change to historical statistics numbering or release status.
+
+Integration 1a4c742e030c2654bb34d85b0eb32160d37a73cc (#120) passed [CI 52535509670](https://github.com/alagga/grizzlylog/actions/runs/52535509670). Core tests, assembly, lint and pinned signing passed. Verified artifact 18150587343, archive checksum, CRC and certificate. APK SHA-256 d49065a1ee75b9103e11972ee4ee92e07b0920de573b0abca7daced75f274ae7. Android device check still pending.
+
+## 2026-12-27 · Previous handoff
 
 The owner reserves GitHub Issues for app users. Keep internal work in [BACKLOG.md](BACKLOG.md), including GL-030 through GL-033. The [archive](ISSUE_ARCHIVE.md) preserves the scope of all 36 reviewed issues. Keep this workflow across branches. No app or CI changes in this documentation update.
 

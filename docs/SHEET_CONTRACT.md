@@ -1,5 +1,10 @@
 # Sheet adapter contract
 
+## Build 100 · GL-016 · 2026-12-30
+
+Owner-confirmed exception to the Build 83/84 RPE restriction. Prefer free Ist-Kg, then free Wdh for a fixed load. With prescribed reps and a scalar Ist-Kg, use free RPE when Ziel-Kg is empty. Write explicit reps x kg with optional @RPE for individual or positional grouped results. Keep nonowned entries protected. Reattach a finished session only when one newly restored target exactly matches a verified grouped load, removing it reproduces the previous fingerprint and a dry run finds no pending writes or conflicts. No target ownership or remote repair. Device acceptance pending.
+
+
 Observed export: numbered blocks, weekday sections, horizontal week groups. Discover headings Order / weekday / Woche N / Session RPE and Nr / Übung / Sätze / Wdh / Ist-Kg / Ziel-Kg / RPE / Notizen. Week labels may repeat or have suffixes. Keep physical group identity, don't deduplicate on name. Planned length optional and mutable. Filter calculator/non-workout tabs.
 
 Use Sheets grid data, effective/user-entered values and formats, merged ranges, rowMetadata/columnMetadata hiddenByUser/hiddenByFilter, protection, notes, rich text runs. Ignore hidden days and exercises in active view; keep previous logs. Blank future groups are not released. A visible day with actual coach prescriptions is released; warm-up rows alone insufficient. Live examples needed to validate publication detection. Count mismatches, ambiguous merge/roles and unexpected structures are flagged rather than guessed. Red font in reps/actual cells indicates film; ambiguous grouped red marker needs confirmation. Never infer numeric values from dates.
@@ -64,3 +69,7 @@ Build 62 revised (#78, PR #79; supersedes Build 61 and the initial Build 62 scal
 
 ## Build 74 candidate — uniform grouped result separators
 - Owner clarification: all newly written grouped Sheet results use one space between complete slots, including all-numeric Ist-Kg groups, manual test previews, omitted-RPE entries, Wdh/RPE alternative routing, checks and positional gaps. Previous inconsistency came from the Sheet-only full-group encoder retaining `; ` while the alternative/partial path used spaces. Keep old semicolon parsing, the internal local backup codec and multiline note handling unchanged. Do not rewrite equivalent historical remote data merely to change separators. Regression tests cover mixed known/missing RPE, half reps, old semicolons, exact roundtrip and idempotence. Build 73 (53c38f1bff4877dd6fc934c8435326322e268639) push and PR CI succeeded, including stable signing; superseded by Build 74 before merge/delivery. VersionCode 74, unchanged versionName. CI and real-copy/device acceptance for Build 74 pending; no remote sheet edits or main release.
+
+## GL-034 · Block detection (Build 96)
+
+A visible sheet needs a modern day header with a positive week and all six week columns, or a supported historical day/week group. Names only affect ordering. Preserve ID, raw title and physical boundaries, including hidden headers. Never merge days by name. Manual refresh bypasses the five-minute in-memory catalog cache. Historical data remains read-only.

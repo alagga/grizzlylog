@@ -45,9 +45,10 @@ object AutoWritePlan {
         fun raw(r:Int,c:Int)=grid.rows.getOrNull(r)?.getOrNull(c).orEmpty()
         fun add(r:Int,value:String,already:Boolean=false,offset:Int=2,fixed:Pair<PlanExercise,PlanSet>?=null) {
             row=r
-            column=if(offset in 1..2) plan.week.startColumn+offset else null
+            column=if(offset in listOf(1,2,4)) plan.week.startColumn+offset else null
             val field=when(offset) {
                 1 -> AthleteField.VARIABLE_REPS
+                4 -> AthleteField.SET_RPE
                 2 -> if(fixed==null) AthleteField.ACTUAL else AthleteField.FIXED_WEIGHT_ACTUAL
                 else -> { conflict("prescription");return }
             }
@@ -68,7 +69,11 @@ object AutoWritePlan {
                     cells.add(SyncCell(NoteCell(r,targetCol,""),original,AthleteField.PRESERVE_TARGET_WEIGHT))
                 }
             } else if((before.isNotEmpty() && owned[p]!=before) || (before.isEmpty() && p in owned)) { conflict("destination");return }
-            cells.add(SyncCell(NoteCell(r,col,before),value,field))
+            val proposed=SyncCell(NoteCell(r,col,before),value,field)
+            if(offset==4 && ((r to col-1) in owned || !FreeRpeResult.valid(plan,grid,proposed))) {
+                conflict("destination");return
+            }
+            cells.add(proposed)
         }
         fun alternative(a:Actual,s:PlanSet):String {
             val full=EntryCodec.encodeSheet(a,Prescription(null,null,null),Layout.GROUPED)
@@ -94,13 +99,13 @@ object AutoWritePlan {
             if(e.layout==Layout.INDIVIDUAL) {
                 for(s in e.sets) {
                     setNumber=s.index;row=s.row
-                    column=if(s.resultOffset in 1..2) plan.week.startColumn+s.resultOffset else null
+                    column=if(s.resultOffset in listOf(1,2,4)) plan.week.startColumn+s.resultOffset else null
                     val k=WorkoutChecklist.key(e,s)
                     if(k in reopened) continue
                     val a=actuals[k]
                     if(a!=null) {
                         if(same(s.actual,a)) continue
-                        if(s.resultOffset !in listOf(1,2)) { conflict("prescription");continue }
+                        if(s.resultOffset !in listOf(1,2,4)) { conflict("prescription");continue }
                         val value=if(s.resultOffset==2) EntryCodec.encodeSheet(a,s.target,if(s.ambiguousReps) Layout.GROUPED else Layout.INDIVIDUAL) else alternative(a,s)
                         val decoded=if(s.resultOffset==2) ImportMeasurements.individual(value,s.target.reps) else alternateRead(value,s,1)?.singleOrNull()
                         if(!same(decoded?.editableActual,a)) { conflict("roundtrip");continue }
@@ -121,7 +126,7 @@ object AutoWritePlan {
                     if(a!=null) same(s.actual,a) else if(keys[i] in checks) s.measurement?.completionMarker==true else s.measurement==null
                 }
                 if(already) continue
-                if(offset !in listOf(1,2)) { conflict("prescription");continue }
+                if(offset !in listOf(1,2,4)) { conflict("prescription");continue }
                 column=plan.week.startColumn+offset
                 val unclear=e.sets.withIndex().firstOrNull { (i,s)->actuals[keys[i]]!=null && (s.durationSeconds!=null || (s.ambiguousReps && !PlanParser.isRange(s.reps))) }
                 if(unclear!=null) {
