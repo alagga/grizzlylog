@@ -1,16 +1,20 @@
 # Häufige Fragen
 
-## Wie verbinde ich den Plan nach dem Update?
+## Wie verbinde ich den Plan nach dem Update von Beta 1?
 
 Wähle deinen bisherigen Plan einmal unter Trainingspläne in Google Drive aus. Nutze das Konto, mit dem du die Datei in Sheets bearbeiten kannst. Ein Link allein erteilt keine Berechtigung. Bei einem Planwechsel muss der bisherige Plan für den Export zugänglich sein.
 
 ## Wie entferne ich frühere Google-Berechtigungen?
 
-Entferne GrizzlyLog in den [Google-Kontoverbindungen](https://myaccount.google.com/connections). Wähle danach deinen Plan in Beta 2 erneut aus. Die Datei bleibt in Drive erhalten.
+Entferne GrizzlyLog in den [Google-Kontoverbindungen](https://myaccount.google.com/connections). Wähle danach deinen Plan erneut aus. Die Datei bleibt in Drive erhalten.
 
 ## Wann schreibt GrizzlyLog in den Plan?
 
 Automatische Synchronisierung ist standardmäßig aktiv. Für einen ersten Test kannst du sie vor dem Verbinden unter Einstellungen → Training ausschalten. Beim Einschalten können auch zuvor bestätigte passende Einträge übertragen werden.
+
+## Wo finde ich frühere Notizen?
+
+Tippe im Training auf die Notiz oder den Stift und klappe „Frühere Notizen“ auf. Das Verlaufssymbol neben der Übung zeigt dir die früheren Sätze.
 
 ## Was mache ich bei einem Konflikt?
 

@@ -1,5 +1,9 @@
 # Development handoff
 
+## Beta 3 · GL-010 / GL-012 / GL-016 / GL-034
+
+Build 102 packages Build 101 with updated download links, FAQ and [release notes](releases/0.3.0-beta.3.md). Owner approved main and a new prerelease. See [audit](audits/2026-12-30-beta-3.md) for verification scope and remaining P1 device work.
+
 ## Build 101 · GL-010 · 2026-12-30
 
 Integrated feature/workout-notes-sheet (PR #126, 6f218c7) at integration/feature-testing b8bf8045198e5d03d895fd40c0a964ed4930fd21 on top of Build 100 (PR #125, 00d387b). Feature and PR checks passed. Integration CI #52850125707 passed core tests, debug assembly, lint and pinned signing checks. Verified artifact digest, APK integrity and signer before delivery. APK SHA-256 `32da7f9629ddad32f99e95ded3eeeced2865e1a6faa241bdd4adba268d4fa020`.
