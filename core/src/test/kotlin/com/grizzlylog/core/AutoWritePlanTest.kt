@@ -224,6 +224,29 @@ class AutoWritePlanTest {
             assertTrue(sync(g.copy(hiddenColumns=setOf(7))).changes.isEmpty())
         }
     }
+    @Test fun partialRpeGroupOnlyExtendsVerifiedUnchangedResult() {
+        val (g,_)=fixture("50")
+        fun sync(grid:Grid,n:Int,receipt:Map<Pair<Int,Int>,String> = emptyMap())=
+            AutoWritePlan.build(parse(grid),grid,(1..n).associate { "3:$it" to a.copy(rpe=null) },
+                emptySet(),emptySet(),emptyMap(),receipt)
+        fun apply(grid:Grid,change:SyncCell)=VerifiedWritePatch.apply(grid,listOf(
+            VerifiedCellChange(3,7,change.cell.before,change.after,change.field)))!!
+        val one=sync(g,1).changes.single()
+        assertEquals(NoteCell(3,7,""),one.cell)
+        assertEquals("10x50 – –",one.after)
+        val after=apply(g,one)
+        val receipt=mapOf((3 to 7) to one.after)
+        assertTrue(sync(after,2).changes.isEmpty())
+        val two=sync(after,2,receipt).changes.single()
+        assertEquals("10x50 10x50 –",two.after)
+        val edited=apply(g,one.copy(after="9x50 – –"))
+        assertTrue(sync(edited,2,receipt).changes.isEmpty())
+        assertTrue(sync(edited,2,receipt).conflicts>0)
+        val done=apply(after,two)
+        assertEquals("50",done.cell(3,5))
+        assertEquals(parse(g).fingerprint,parse(done).fingerprint)
+    }
+
     @Test fun onlyExactVerifiedRestoredTargetCanExplainChangedIdentity() {
         val raw="10x50 10x50 10x50"
         val (g,p)=fixture(raw)
