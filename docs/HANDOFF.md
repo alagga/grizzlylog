@@ -2,6 +2,8 @@
 
 ## Beta 3 · GL-010 / GL-012 / GL-016 / GL-034
 
+Published [v0.3.0-beta.3](https://github.com/alagga/grizzlylog/releases/tag/v0.3.0-beta.3) as a prerelease from main 43af9b5c192b684d96a388a72fd1830fa8af8db6 via PR #128. Candidate 8410cac9424b5f000666132fb87048daa24c5fce and the release had identical source trees. Integration PR #127 passed push and PR checks. [Candidate validation](https://github.com/alagga/grizzlylog/actions/runs/52853944302), [main validation and publishing](https://github.com/alagga/grizzlylog/actions/runs/52855579444) and [Android CI](https://github.com/alagga/grizzlylog/actions/runs/52855579635) succeeded.
+
 Build 102 packages Build 101 with updated download links, FAQ and [release notes](releases/0.3.0-beta.3.md). Owner approved main and a new prerelease. See [audit](audits/2026-12-30-beta-3.md) for verification scope and remaining P1 device work.
 
 ## Build 101 · GL-010 · 2026-12-30
